@@ -44,6 +44,9 @@ namespace GTX.Controllers
         };
         private static readonly HttpClient OpenAiClient = new HttpClient { Timeout = System.Threading.Timeout.InfiniteTimeSpan };
         private static readonly Regex ResponseIdPattern = new Regex(@"^resp_[A-Za-z0-9_-]+$", RegexOptions.Compiled);
+        private static readonly Regex InventoryYearRange = new Regex(
+            @"(?<![\w$.,])(?:(?:model\s+)?years?\s+)?(?:(?<between>between)\s+|from\s+)?(?<first>(?:18|19|20)[0-9]{2})\s*(?<separator>[-\u2010-\u2015]|to\b|through\b|and\b)\s*(?<last>(?:18|19|20)[0-9]{2})(?!\w|[.,][0-9]|\s*(?:miles?|mi|km|dollars?|usd)\b)",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         private static readonly JArray AssistantTools = BuildTools();
         private static readonly MemoryCache RateLimitCache = MemoryCache.Default;
 
@@ -510,7 +513,7 @@ namespace GTX.Controllers
                 foreach (var call in functionCalls)
                 {
                     var toolName = (string)call["name"];
-                    var toolOutput = ExecuteTool(toolName, (string)call["arguments"]);
+                    var toolOutput = ExecuteTool(toolName, (string)call["arguments"], message);
                     CaptureVehicleResults(
                         toolName,
                         toolOutput,
@@ -1094,7 +1097,7 @@ namespace GTX.Controllers
             }
         }
 
-        private string ExecuteTool(string name, string argumentsJson)
+        private string ExecuteTool(string name, string argumentsJson, string message)
         {
             JObject arguments;
             try
@@ -1109,7 +1112,7 @@ namespace GTX.Controllers
             switch (name)
             {
                 case "search_inventory":
-                    return SearchInventory(arguments);
+                    return SearchInventory(arguments, message);
                 case "get_vehicle":
                     return GetVehicle(arguments);
                 case "get_dealership_hours":
@@ -1119,7 +1122,7 @@ namespace GTX.Controllers
             }
         }
 
-        private string SearchInventory(JObject arguments)
+        private string SearchInventory(JObject arguments, string message)
         {
             var snapshot = GetChatInventorySnapshot();
             var inventory = snapshot.Vehicles;
@@ -1128,6 +1131,7 @@ namespace GTX.Controllers
             var bodyType = NormalizeBodyTypeFilter((string)arguments["body_type"]);
             if (string.IsNullOrWhiteSpace(bodyType)) bodyType = InferBodyType(freeText);
 
+            query = FilterModelYears(query, arguments, message, ref freeText);
             query = FilterContains(query, (string)arguments["make"], vehicle => vehicle.Make);
             query = FilterContains(query, (string)arguments["model"], vehicle => vehicle.Model);
             query = FilterContains(query, (string)arguments["color"], vehicle => Join(vehicle.Color, vehicle.Color2));
@@ -1182,6 +1186,54 @@ namespace GTX.Controllers
                 inventory_url = inventoryUrl,
                 vehicles = matches
             });
+        }
+
+        private static IEnumerable<GTXDTO> FilterModelYears(
+            IEnumerable<GTXDTO> source, JObject arguments, string message, ref string freeText)
+        {
+            var minimum = PositiveInt(arguments["minimum_year"]);
+            var maximum = PositiveInt(arguments["maximum_year"]);
+            if (!IsModelYear(minimum)) minimum = null;
+            if (!IsModelYear(maximum)) maximum = null;
+
+            // The latest shopper's explicit range takes priority over earlier chat criteria.
+            var range = InventoryYearRange.Matches(message ?? string.Empty).Cast<Match>().FirstOrDefault(IsModelYearRange)
+                ?? InventoryYearRange.Matches(freeText ?? string.Empty).Cast<Match>().FirstOrDefault(IsModelYearRange);
+            if (range != null)
+            {
+                minimum = int.Parse(range.Groups["first"].Value);
+                maximum = int.Parse(range.Groups["last"].Value);
+                if (!string.IsNullOrWhiteSpace(freeText))
+                {
+                    freeText = InventoryYearRange.Replace(freeText, match => IsModelYearRange(match) ? " " : match.Value);
+                    freeText = Regex.Replace(freeText, $@"\b(?:{minimum}|{maximum})\b", " ");
+                    freeText = Regex.Replace(freeText, @"\ball\s+(?=vehicles?\b|cars?\b|inventory\b)", " ", RegexOptions.IgnoreCase);
+                }
+            }
+
+            if (minimum.HasValue && maximum.HasValue && minimum.Value > maximum.Value)
+            {
+                var earlier = maximum;
+                maximum = minimum;
+                minimum = earlier;
+            }
+
+            if (!minimum.HasValue && !maximum.HasValue) return source;
+            return source.Where(vehicle => (!minimum.HasValue || vehicle.Year >= minimum.Value)
+                && (!maximum.HasValue || vehicle.Year <= maximum.Value));
+        }
+
+        private static bool IsModelYear(int? year)
+        {
+            return year >= 1886 && year <= DateTime.UtcNow.Year + 2;
+        }
+
+        private static bool IsModelYearRange(Match match)
+        {
+            return (!string.Equals(match.Groups["separator"].Value, "and", StringComparison.OrdinalIgnoreCase)
+                    || match.Groups["between"].Success)
+                && IsModelYear(int.Parse(match.Groups["first"].Value))
+                && IsModelYear(int.Parse(match.Groups["last"].Value));
         }
 
         private string MatchingInventoryUrl(IEnumerable<GTXDTO> vehicles)
@@ -1461,6 +1513,8 @@ namespace GTX.Controllers
                             'query':{'type':'string'},
                             'make':{'type':'string'},
                             'model':{'type':'string'},
+                            'minimum_year':{'type':'integer','description':'Earliest requested vehicle model year, inclusive.'},
+                            'maximum_year':{'type':'integer','description':'Latest requested vehicle model year, inclusive.'},
                             'color':{'type':'string','description':'Exterior or interior vehicle color, such as red, black, white, or silver.'},
                             'body_type':{'type':'string'},
                             'transmission':{'type':'string','description':'Transmission type such as manual, automatic, or CVT.'},
@@ -2137,6 +2191,7 @@ namespace GTX.Controllers
 Be concise, friendly, factual, and respond in the language used by the shopper.
 Write every shopper-facing reply as one compact, natural rhyming verse, normally two short lines with no heading or blank lines. Preserve exact vehicle facts, prices, phone numbers, and other factual details.
 Use the inventory tools for every question about current availability, price, mileage, features, or vehicle details. Never invent inventory or claim a vehicle is available without a tool result.
+For vehicle model years, pass inclusive minimum_year and maximum_year to search_inventory. For 2012-2019, pass 2012 and 2019 respectively. For exactly one year, set both to that year. Keep model-year expressions out of query.
 Use get_dealership_hours for every question about business hours, working hours, opening or closing times, or whether the dealership is open. Never guess the schedule.
 Never claim that you changed or reset controls, filters, or other state on the shopper's page.
 Do not claim that you can create, edit, or delete chatbot commands from the chat window.
