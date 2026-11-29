@@ -775,8 +775,7 @@ html[data-theme-finish="solid"] #themeGroupColors .theme-swatch {
 
     #inventorySidebarPane .inventory-check-hit,
     #inventorySidebarPane .inventory-range-output,
-    #inventorySidebarPane .inventory-filter-panel-count,
-    #majordomeManagementLogMenu .majordome-management-log-date-count {
+    #inventorySidebarPane .inventory-filter-panel-count {
         border: 1px solid rgba(15, 23, 42, .08);
         background-color: #eef2f7;
     }
@@ -4898,7 +4897,7 @@ html.theme-silver .home-quick-icon {
 
 /* Shared inventory, management, and theme picker accordions. */
 .inventory-filter-panel-title,
-:where(html[data-background-theme="dark"]) #majordomeManagementLogMenu .majordome-management-log-date-main {
+#majordomeManagementLogMenu .majordome-management-log-date-main {
     display: inline-flex;
     align-items: center;
     gap: .5rem;
@@ -4986,8 +4985,7 @@ html[data-background-theme="dark"] .pg-search-bar {
     }
 }
 
-.inventory-filter-panel-count,
-.majordome-management-log-date-count {
+.inventory-filter-panel-count {
     margin-left: auto;
     color: #1f2937;
     font-size: .78rem;

@@ -2462,6 +2462,7 @@ html[data-background-theme="dark"] .majordome-workspace > #myTab.nav.nav-tabs.no
 
     .majordome-management-log-tree {
         color: var(--bs-body-color);
+        scrollbar-gutter: stable;
     }
 
     html[data-background-theme="light"] .majordome-management-sidebar-pane {
@@ -2474,12 +2475,34 @@ html[data-background-theme="dark"] .majordome-workspace > #myTab.nav.nav-tabs.no
         background: linear-gradient(180deg, #f8fafc, #eef2f7);
     }
 
+    .majordome-management-log-period,
+    .majordome-management-log-tree {
+        padding-inline: .55rem;
+    }
+
     .majordome-management-log-period {
         flex: 0 0 auto;
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
-        gap: .4rem;
+        display: flex;
         padding-bottom: .4rem;
+    }
+
+    .majordome-management-log-period > .dropdown {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .majordome-management-log-period > .dropdown + .dropdown {
+        flex: 1.35;
+        margin-inline-start: .4rem;
+    }
+
+    /* Match the history scrollbar gutter without clipping the dropdown controls. */
+    .majordome-management-log-period::after {
+        content: "";
+        flex: none;
+        overflow: hidden;
+        scrollbar-gutter: stable;
+        scrollbar-width: thin;
     }
 
     .majordome-management-log-period .dropdown-toggle::after {
@@ -2511,6 +2534,10 @@ html[data-background-theme="dark"] .majordome-workspace > #myTab.nav.nav-tabs.no
         padding-inline: .45rem;
     }
 
+    .majordome-management-log-date-toggle::after {
+        flex-shrink: 0;
+    }
+
     html[data-background-theme="light"] #majordomeManagementLogMenu .majordome-management-log-date-toggle {
         background: var(--gtx-gradient-base);
         background: linear-gradient(180deg,
@@ -2519,44 +2546,23 @@ html[data-background-theme="dark"] .majordome-workspace > #myTab.nav.nav-tabs.no
             var(--gtx-gradient-base);
     }
 
-    :where(html[data-background-theme="light"]) .majordome-management-log-date-toggle[aria-current="true"] .majordome-management-log-option-date {
-        text-decoration: underline;
-        text-underline-offset: .2em;
-    }
-
-    :where(html[data-background-theme="light"]) .majordome-management-log-date-main {
-        min-width: 0;
-        flex: 1 1 auto;
-        display: flex;
-        align-items: center;
-    }
-
     .majordome-management-log-date-icon {
         flex-shrink: 0;
-    }
-
-    :where(html[data-background-theme="light"]) .majordome-management-log-date-icon {
-        display: none;
-    }
-
-    .majordome-management-log-date-count {
-        flex: 0 0 auto;
-        font-variant-numeric: tabular-nums;
-    }
-
-    :where(html[data-background-theme="light"]) .majordome-management-log-date-count {
-        font-size: 1rem;
     }
 
     .majordome-management-log-status-list {
         display: grid;
     }
 
+    .majordome-management-log-status-list > time {
+        translate: 0 -.2rem;
+    }
+
     :where(html[data-background-theme="light"]) .majordome-management-log-status-list {
         gap: .25rem;
         padding: .45rem;
         border-top: 1px solid var(--inventory-line);
-        background: #f8fafc;
+        background: var(--inventory-surface);
     }
 
     .majordome-management-log-status {
@@ -2622,11 +2628,6 @@ html[data-background-theme="dark"] .majordome-workspace > #myTab.nav.nav-tabs.no
     .majordome-management-log-option-date {
         min-width: 0;
         white-space: normal;
-    }
-
-    :where(html[data-background-theme="light"]) .majordome-management-log-option-date {
-        font-size: .9rem;
-        line-height: 1.35;
     }
 
     .majordome-management-table-wrap {
