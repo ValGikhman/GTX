@@ -1,0 +1,39 @@
+@model GTX.Models.SiteProfileModel
+@{
+    var directionsUrl = "https://www.google.com/maps/search/?api=1&query=" + Uri.EscapeDataString(Model.FullAddress);
+}
+
+<div class="open-hours-visit-card">
+    <span class="open-hours-location-icon" aria-hidden="true"><i class="bi bi-geo-alt-fill"></i></span>
+    <span class="open-hours-address-text">
+        <small>Our showroom</small>
+        <strong>@Model.StreetAddress</strong>
+        @if (!string.IsNullOrWhiteSpace(Model.AddressLine2)) {
+            <span>@Model.AddressLine2</span>
+        }
+        <span>@Model.City, @Model.State @Model.ZipCode</span>
+    </span>
+    <button type="button"
+            class="open-hours-copy-address mobile-menu-copy-address"
+            data-copy-address="@Model.FullAddress"
+            aria-label="Copy address">
+        <i class="bi bi-copy" aria-hidden="true"></i>
+        <span>Copy</span>
+    </button>
+</div>
+
+<div class="open-hours-actions">
+    <a class="open-hours-action open-hours-action-call" href="@Model.PhoneUri">
+        <i class="bi bi-telephone-fill" aria-hidden="true"></i>
+        <span><small>Questions?</small><strong>@Model.Phone</strong></span>
+    </a>
+    <a class="open-hours-action open-hours-action-directions"
+       href="@directionsUrl"
+       target="_blank"
+       rel="noopener noreferrer">
+        <i class="bi bi-sign-turn-right-fill" aria-hidden="true"></i>
+        <span><small>Ready to go?</small><strong>Get directions</strong></span>
+    </a>
+</div>
+
+<p class="open-hours-footnote"><i class="bi bi-info-circle" aria-hidden="true"></i> Holiday hours may vary. A quick call before your visit is always welcome.</p>

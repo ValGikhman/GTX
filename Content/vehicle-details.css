@@ -90,6 +90,27 @@ html.theme-silver .vdp-record-status-icon {
     white-space: nowrap;
 }
 
+@media (max-width: 767.98px) {
+    .page-title:has(> .vdp-page-title-status-slot) {
+        --vdp-mobile-nav-size: 2.8rem;
+    }
+
+    .vdp-page-title-status-slot {
+        width: min(13.5rem, calc(100% - 4 * var(--vdp-mobile-nav-size) - 3.8rem));
+    }
+
+    .vdp-record-status {
+        height: var(--vdp-mobile-nav-size);
+        min-height: var(--vdp-mobile-nav-size);
+        padding-block: .2rem;
+    }
+
+    .vdp-record-status-text {
+        white-space: normal;
+        line-height: 1.2;
+    }
+}
+
 .vdp-record-status-number {
     color: inherit;
     font-weight: 850;

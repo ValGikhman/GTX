@@ -794,7 +794,20 @@
         function renderMajordomeManagementLogTreeItem(log, index) {
             const id = managementText(managementValue(log, "Id", ""));
             const dateCreated = managementValue(log, "DateCreated", "");
-            const dateLabel = managementFormatShortDate(dateCreated) || "No date";
+            const date = managementParseDate(dateCreated);
+            const dateLabel = date ? managementFormatDateOnly(date) : managementText(dateCreated) || "No date";
+            let uploadTimeHtml = "";
+            if (date) {
+                const weekday = date.toLocaleDateString("en-US", { weekday: "long" });
+                const uploadTime = `${weekday}, ${managementFormatTimeOnly(date)}`;
+                uploadTimeHtml = `
+                    <time class="badge rounded-pill btn-gradient-grey bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle fw-medium d-inline-flex align-items-center gap-1 mx-auto"
+                          style="--bs-badge-font-size: max(.75em, 10px)"
+                          datetime="${date.toISOString()}">
+                        <i class="bi bi-clock" aria-hidden="true"></i>
+                        ${managementEscapeHtml(uploadTime)}
+                    </time>`;
+            }
             const collapseId = managementLogTreeId(id);
             const expanded = index === 0 ? "true" : "false";
             const showClass = index === 0 ? " show" : "";
@@ -830,10 +843,13 @@
                             <i class="bi bi-calendar3 majordome-management-log-date-icon text-shadow-small" aria-hidden="true"></i>
                             <span class="majordome-management-log-option-date text-shadow-small">${managementEscapeHtml(dateLabel)}</span>
                         </span>
-                        <span class="majordome-management-log-date-count">${managementEscapeHtml(managementFormatInteger(total))}</span>
+                        <span class="mx-auto flex-shrink-0 rounded-pill px-2 btn-gradient-grey bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle text-shadow-small">
+                            ${managementEscapeHtml(managementFormatInteger(total))}
+                        </span>
                     </button>
                     <div id="${managementEscapeHtml(collapseId)}" class="collapse${showClass}" data-bs-parent="#majordomeManagementLogMenu">
                         <div class="majordome-management-log-status-list" role="group">
+                            ${uploadTimeHtml}
                             ${statusesHtml}
                             ${rollbackHtml}
                         </div>

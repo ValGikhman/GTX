@@ -447,8 +447,7 @@ html[data-background-theme]:not([data-background-theme="light"]) #inventorySideb
     color: var(--bs-body-color);
 }
 
-html[data-background-theme]:not([data-background-theme="light"]) #inventorySidebarPane :is(.inventory-filter-panel-count, .inventory-range-values, .inventory-range-output, .inventory-check-row),
-html[data-background-theme]:not([data-background-theme="light"]) #majordomeManagementLogMenu .majordome-management-log-date-count {
+html[data-background-theme]:not([data-background-theme="light"]) #inventorySidebarPane :is(.inventory-filter-panel-count, .inventory-range-values, .inventory-range-output, .inventory-check-row) {
     color: var(--gtx-gradient-ink);
 }
 
@@ -494,8 +493,7 @@ html[data-background-theme]:not([data-background-theme="light"]) .inventory-empt
 }
 
 @media (max-width: 991.98px) {
-    html[data-background-theme="dark"] #inventorySidebarPane :is(.inventory-filter-panel-count, .inventory-range-output),
-    html[data-background-theme="dark"] #majordomeManagementLogMenu .majordome-management-log-date-count {
+    html[data-background-theme="dark"] #inventorySidebarPane :is(.inventory-filter-panel-count, .inventory-range-output) {
         background: var(--bs-secondary-bg);
     }
 }
@@ -577,7 +575,7 @@ html[data-background-theme="dark"] .marketing-section-label > small,
 html[data-background-theme="dark"] :where(.majordome-inventory-appraisal) :is(.inventory-appraisal-intro, .pr-market-overview, .pr-demand, .pr-grid-section),
 html[data-background-theme="dark"] .testimonials-page .t-card,
 html[data-background-theme="dark"] .health-card-col > .health-card,
-html[data-background-theme="dark"] #openHours .open-hours-content {
+html[data-background-theme="dark"] :is(#openHours, #menuScheduleMobile, #mobileMenuVisit) .open-hours-content {
     background: var(--gtx-tinted-steel-panel-background);
     color: var(--gtx-steel-panel-ink);
 }
@@ -636,7 +634,7 @@ html[data-background-theme="dark"] .gtx-palette-badge {
     border-color: color-mix(in srgb, currentColor 28%, transparent) !important;
 }
 
-html[data-background-theme="dark"] #openHours .open-hours-content > :is(.open-hours-content-heading, .open-hours-days, .open-hours-footnote) {
+html[data-background-theme="dark"] :is(#openHours, #menuScheduleMobile, #mobileMenuVisit) .open-hours-content > :is(.open-hours-content-heading, .open-hours-days, .open-hours-footnote) {
     --oh-ink: var(--gtx-steel-panel-ink);
     --oh-muted: var(--oh-ink);
     --oh-accent-ink: var(--oh-ink);
@@ -645,7 +643,7 @@ html[data-background-theme="dark"] #openHours .open-hours-content > :is(.open-ho
     --oh-accent-soft: rgb(0 0 0 / 12%);
 }
 
-html[data-background-theme="dark"] #openHours .open-hours-content .open-hours-day-name small {
+html[data-background-theme="dark"] :is(#openHours, #menuScheduleMobile) .open-hours-content .open-hours-day-name small {
     color: var(--bs-body-color);
 }
 
@@ -694,12 +692,23 @@ html[data-background-theme="dark"] .chosen-container .chosen-results .no-results
     background: var(--gtx-dropdown-hover);
 }
 
-html[data-background-theme="dark"] #menuScheduleMobile .bg-light {
-    background-color: var(--gtx-dropdown-surface) !important;
+html[data-background-theme="dark"] #mobileMenuOffcanvas .mobile-menu-address-text :is(.text-dark, .text-secondary) {
+    color: var(--bs-body-color) !important;
 }
 
-html[data-background-theme="dark"] #menuScheduleMobile .mobile-menu-address-text :is(.text-dark, .text-secondary) {
-    color: var(--bs-body-color) !important;
+html[data-background-theme] #mobileMenuOffcanvas {
+    --bs-offcanvas-bg: var(--gtx-field-background);
+    --bs-offcanvas-color: var(--gtx-field-ink);
+}
+
+html[data-background-theme] #mobileMenuOffcanvas > .offcanvas-header {
+    background: var(--gtx-palette-header-background);
+    color: var(--gtx-palette-header-ink);
+}
+
+html[data-background-theme="light"] #mobileMenuOffcanvas .mobile-menu-brand-light,
+html[data-background-theme="dark"] #mobileMenuOffcanvas .mobile-menu-brand-dark {
+    display: none;
 }
 
 html[data-background-theme]:not([data-background-theme="light"]) :is(
@@ -959,6 +968,13 @@ html[data-background-theme] :is(
     color: var(--gtx-steel-panel-ink, var(--bs-body-color));
 }
 
+@media (max-width: 767.98px) {
+    html[data-background-theme] .vehicle-detail-page .gtx-story-body {
+        background-color: var(--gtx-detail-panel-surface);
+        background-image: var(--gtx-detail-panel-finish);
+    }
+}
+
 html[data-background-theme] :is(.inventory-management-upload-log, .majordome-bulk-progress-log) > .list-group-item-light {
     --bs-list-group-bg: transparent;
     --bs-list-group-color: inherit;
@@ -1089,13 +1105,24 @@ html[data-background-theme="dark"] .main-menu.no-wrap-group .btn:not(.gradient, 
     --bs-btn-disabled-color: #212529;
 }
 
-html[data-background-theme="dark"] .page-title:is(.page-title-mobile-call-enabled, :has(> .vdp-page-title-status-slot)) {
+html[data-background-theme="dark"] .page-title:is(.standard-page-title, :has(> .vdp-page-title-status-slot)) {
     background: var(--gtx-field-background) !important;
     color: var(--gtx-field-ink) !important;
 }
 
-html[data-background-theme="dark"] .page-title:is(.page-title-mobile-call-enabled, :has(> .vdp-page-title-status-slot)) #title .main-title {
+html[data-background-theme="dark"] .page-title:is(.standard-page-title, :has(> .vdp-page-title-status-slot)) #title .main-title {
     color: var(--gtx-field-ink) !important;
+}
+
+@media (max-width: 767.98px) {
+    html[data-background-theme] .mobile-site-header {
+        background: var(--gtx-palette-header-background);
+    }
+
+    html[data-background-theme] .inventory-mobile-filter-bar > .inventory-mobile-filter-btn {
+        background: var(--gtx-dark-field-background, #fff);
+        color: var(--gtx-field-ink) !important;
+    }
 }
 
 html[data-background-theme="dark"] .page-title .btn:not(:is(.btn-gradient, .btn-gradient-grey)) {
@@ -1131,6 +1158,7 @@ html[data-background-theme="dark"] .nav.nav-tabs :is(.nav-link, .btn[role="tab"]
 /* Use the tinted gray finish for these actions in either mode. */
 html[data-background-theme] body :is(
     .header .btn.light-gradient-action,
+    #mobileMenuOffcanvas .btn.light-gradient-action,
     #myTab > .btn[role="tab"].active,
     .majordome-inventory-actions-toggle,
     #majordomeInventoryDecodeVin,
@@ -1181,6 +1209,7 @@ html[data-background-theme="dark"] body .btn:is([data-button-tone="danger"], [da
 
 html[data-background-theme] body :is(
     .header .btn.light-gradient-action,
+    #mobileMenuOffcanvas .btn.light-gradient-action,
     #myTab > .btn[role="tab"].active,
     .majordome-inventory-actions-toggle,
     #majordomeInventoryDecodeVin,
@@ -1752,6 +1781,8 @@ html[data-background-theme="dark"] #inventorySidebarPane .inventory-filter-panel
 html[data-background-theme="dark"] #majordomeManagementLogMenu .majordome-management-log-status-list {
     --inventory-ink: var(--gtx-steel-panel-ink);
     --inventory-muted: var(--gtx-steel-panel-ink);
+    background-color: rgba(var(--bs-black-rgb), .22);
+    border-top: 1px solid rgba(var(--bs-white-rgb), .24);
 }
 
 html[data-background-theme="dark"] #majordomeManagementLogMenu .inventory-management-rollback-trigger {
@@ -1761,7 +1792,7 @@ html[data-background-theme="dark"] #majordomeManagementLogMenu .inventory-manage
 html[data-background-theme="dark"] #inventorySidebarPane .inventory-filter-panel :is(.inventory-filter-panel-toggle, .inventory-filter-panel-count, .inventory-range-values, .inventory-range-output, .inventory-dependent-empty, .inventory-check-row:where(:not(:hover))),
 html[data-background-theme="dark"] .theme-group-toggle,
 html[data-background-theme="dark"] #majordomeManagementLogMenu .majordome-management-log-date,
-html[data-background-theme="dark"] #majordomeManagementLogMenu .majordome-management-log-date :is(.majordome-management-log-date-toggle, .majordome-management-log-date-count),
+html[data-background-theme="dark"] #majordomeManagementLogMenu .majordome-management-log-date .majordome-management-log-date-toggle,
 html[data-background-theme="dark"] #sitemapAccordion .accordion-button {
     color: var(--gtx-steel-panel-ink);
 }
@@ -1775,8 +1806,7 @@ html[data-background-theme="dark"] #sitemapAccordion .accordion-button::after {
 }
 
 @media (max-width: 991.98px) {
-    html[data-background-theme="dark"] #inventorySidebarPane .inventory-filter-panel :is(.inventory-filter-panel-count, .inventory-range-output),
-    html[data-background-theme="dark"] #majordomeManagementLogMenu .majordome-management-log-date .majordome-management-log-date-count {
+    html[data-background-theme="dark"] #inventorySidebarPane .inventory-filter-panel :is(.inventory-filter-panel-count, .inventory-range-output) {
         color: var(--bs-body-color);
     }
 }
