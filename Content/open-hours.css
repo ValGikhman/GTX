@@ -491,6 +491,24 @@ html.theme-silver :is(#openHours, #mobileMenuVisit) .open-hours-location-icon {
         align-items: center;
     }
 
+    #mobileMenuVisit :is(.open-hours-address-text > strong, .open-hours-address-text > span, .open-hours-copy-address, .open-hours-action strong) {
+        font-size: max(.95rem, 15px);
+    }
+
+    #mobileMenuVisit :is(.open-hours-address-text small, .open-hours-action small) {
+        font-size: max(.8rem, 12px);
+        letter-spacing: .08em;
+    }
+
+    #mobileMenuVisit .open-hours-action {
+        gap: .45rem;
+        padding-inline: .55rem;
+    }
+
+    #mobileMenuVisit .open-hours-footnote {
+        font-size: max(.85rem, 13px);
+    }
+
     #openHours .open-hours-photo-copy h2 {
         font-size: 2.6rem;
     }
@@ -522,6 +540,22 @@ html.theme-silver :is(#openHours, #mobileMenuVisit) .open-hours-location-icon {
 
     #openHours .open-hours-visual {
         grid-template-rows: 14rem 13rem;
+    }
+}
+
+@media (max-width: 389.98px) {
+    #mobileMenuVisit .open-hours-visit-card {
+        grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    #mobileMenuVisit .open-hours-copy-address {
+        grid-column: 2;
+        justify-self: start;
+        width: auto;
+    }
+
+    #mobileMenuVisit .open-hours-actions {
+        grid-template-columns: 1fr;
     }
 }
 
