@@ -956,7 +956,7 @@
             break;
     }
 }
-<div class="inventory-contact-strip shadow-sm d-lg-none">
+<div class="inventory-contact-strip shadow-sm d-none d-md-flex d-lg-none">
     <span id="inventoryAddressCopy"
           class="inventory-contact-address"
           role="button"
@@ -1011,12 +1011,12 @@
         {
             <div class="inventory-mobile-filter-bar d-lg-none">
                 <div class="btn inventory-mobile-filter-btn inventory-player-mobile-bar">
-                    <button id="inventoryMobileFilterToggle" type="button" class="inventory-mobile-filter-title"
+                    <button id="inventoryMobileFilterToggle" type="button" class="inventory-mobile-filter-title me-auto"
                             aria-controls="inventorySidebarPane" aria-label="@I18n.R("Filter_OpenFilters")">
                         <i class="bi bi-sliders2"></i>
                         <span>@I18n.R("Filter_Filters")</span>
                     </button>
-                    <span class="specials-mobile-title-slot">@Html.Partial("_SpecialsPlayerLink")</span>
+                    <span class="specials-mobile-title-slot d-none d-md-flex">@Html.Partial("_SpecialsPlayerLink")</span>
                     <span class="inventory-mobile-filter-meta">
                         <span id="inventoryMobileMatchCount">0</span> @I18n.R("All_Vehicles")
                         <span id="inventoryMobileActiveBadge" class="inventory-mobile-active-badge">0</span>

@@ -2,6 +2,7 @@
 @using System.Threading
 @{
     var siteProfile = GTX.SiteProfileStore.Current;
+    var profileDirectionsUrl = "https://www.google.com/maps/search/?api=1&query=" + Uri.EscapeDataString(siteProfile.FullAddress);
     var companyShortName = siteProfile.GetShortCompanyName();
     const string retiredTextureKey = "palette-crimson-carbon";
     const string carbonWeaveKey = "palette-carbon-weave";
@@ -302,27 +303,32 @@
             @Html.Partial("_Schedule")
         </div>
     </div>
-    <div class="offcanvas offcanvas-start" tabindex="-1" id="mobileMenuOffcanvas" aria-labelledby="mobileMenuLabel">
-        <div class="offcanvas-header">
-            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+    <div class="offcanvas offcanvas-start shadow" tabindex="-1" id="mobileMenuOffcanvas" aria-labelledby="mobileMenuLabel">
+        <div class="offcanvas-header justify-content-between py-2">
+            <h2 class="offcanvas-title fs-5 fw-semibold" id="mobileMenuLabel">Menu</h2>
+            <button type="button"
+                    class="btn btn-gradient-grey light-gradient-action rounded-3 d-inline-flex align-items-center justify-content-center p-0"
+                    data-bs-dismiss="offcanvas"
+                    aria-label="@I18n.R("All_Close")">
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
+            </button>
         </div>
         <div class="offcanvas-body p-0">
             <!-- KEEP YOUR EXISTING WRAPPER EXACTLY AS IS -->
             <div class="offcanvas-menu-wrapper p-5 active w-100">
                 <ul class="main-menu list-unstyled mb-0">
-                    <!-- Top row: Logo + Phone (pill buttons) -->
-                    <li class="d-flex align-items-center justify-content-between gap-2 mb-2">
-                        <a href="~/Home/Index" class="d-flex align-items-center text-decoration-none">
-                            <img src="@SiteImageUrl.Build("brand-dark.png")" width="100" />
-                        </a>
-
-                        <a class="btn btn-gradient-grey rounded-3 d-flex align-items-center gap-2" href="@siteProfile.PhoneUri">
-                            <i class="bi bi-telephone"></i>
-                            <span class="fw-semibold">@siteProfile.Phone</span>
+                    <li class="d-flex justify-content-center mb-2">
+                        <a href="~/Home/Index" class="mobile-menu-brand d-flex justify-content-center mw-100 px-0 py-2 rounded-3 text-decoration-none" aria-label="@siteProfile.CompanyName">
+                            <img src="@SiteImageUrl.Build("brand-dark.png")" class="mobile-menu-brand-dark img-fluid" alt="" width="160" />
+                            <img src="@SiteImageUrl.Build("brand-light.png")" class="mobile-menu-brand-light img-fluid" alt="" width="160" />
                         </a>
                     </li>
 
-                    <li><hr class="my-2"></li>
+                    <li id="mobileMenuVisit" class="mb-2">
+                        <section class="open-hours-content" aria-label="Visit our showroom">
+                            @Html.Partial("_OpenHoursVisit", siteProfile)
+                        </section>
+                    </li>
 
                     <!-- Inventory -->
                     <li class="mb-2">
@@ -341,14 +347,14 @@
 
                         <ul id="menuAboutMobile" class="collapse list-unstyled mt-2 ms-3 p-2" data-bs-parent="#mobileMenuOffcanvas">
                             <li class="mb-1 shadow-sm">@Html.ActionLink(I18n.R("Nav_AboutUs"), "About", "Home", null, new { @class = "btn btn-outline-dark w-100 text-start rounded-3" })</li>
-                            <li class="mb-1 shadow-sm"><a class="btn btn-outline-dark w-100 text-start rounded-3" data-bs-dismiss="offcanvas" href="@Url.RouteUrl("Default", new { controller = "Home", action = "Contact" })">@I18n.R("Nav_ContactUs")</a></li>
+                            <li class="mb-1 shadow-sm"><a class="btn btn-outline-dark w-100 text-start rounded-3" href="@Url.RouteUrl("Default", new { controller = "Home", action = "Contact" })">@I18n.R("Nav_ContactUs")</a></li>
                             <li class="mb-1 shadow-sm">@Html.ActionLink(I18n.R("Nav_OurStaff"), "Staff", "Home", null, new { @class = "btn btn-outline-dark w-100 text-start rounded-3" })</li>
                             <li class="mb-1 shadow-sm">@Html.ActionLink(I18n.R("Nav_Testimonials"), "Testimonials", "Home", null, new { @class = "btn btn-outline-dark w-100 text-start rounded-3" })</li>
                             <li class="mb-1 shadow-sm"><a href="@Url.Action("Reviews", "Home")" class="btn btn-outline-dark w-100 text-start rounded-3">@I18n.R("Nav_CustomerReviews")</a></li>
                         </ul>
                     </li>
 
-                    <!-- Hours / Schedule (collapsible + centered address) -->
+                    <!-- Hours / Schedule -->
                     <li class="mb-2">
                         <a class="btn btn-gradient-grey rounded-3 w-100 d-flex align-items-center justify-content-between text-dark fw-bold shadow" data-bs-toggle="collapse" href="#menuScheduleMobile" role="button" aria-expanded="false" aria-controls="menuScheduleMobile">
                             <span><i class="bi bi-stopwatch me-2"></i>Hours / Schedule</span>
@@ -356,6 +362,20 @@
                         </a>
 
                         <div id="menuScheduleMobile" class="collapse mt-2" data-bs-parent="#mobileMenuOffcanvas">
+                            <section class="open-hours-content" aria-labelledby="mobileOpenHoursWeekTitle">
+                                @Html.Partial("_WeeklyHours", siteProfile.GetOpenHours(), new ViewDataDictionary
+                                {
+                                    { "WeekTitleId", "mobileOpenHoursWeekTitle" }
+                                })
+                            </section>
+
+                            <a class="btn btn-gradient-grey rounded-3 d-flex align-items-center justify-content-center gap-2 w-100 mt-2 me-0" href="@siteProfile.PhoneUri">
+                                <i class="bi bi-telephone" aria-hidden="true"></i>
+                                <span class="fw-semibold">@siteProfile.Phone</span>
+                            </a>
+
+                            <hr class="my-2" />
+
                             <div class="mobile-menu-address-card">
                                 <div class="mobile-menu-address-text">
                                     <div class="fw-bold text-dark">@siteProfile.StreetAddress</div>
@@ -364,17 +384,20 @@
                                     }
                                     <div class="text-secondary small">@siteProfile.City, @siteProfile.State @siteProfile.ZipCode</div>
                                 </div>
-                                <button type="button"
-                                        class="btn btn-gradient-grey border-dark rounded-3 shadow-sm mobile-menu-copy-address"
-                                        data-copy-address="@siteProfile.FullAddress"
-                                        aria-label="Copy address">
-                                    <i class="bi bi-copy"></i>
-                                    <span>Copy address</span>
-                                </button>
-                            </div>
-
-                            <div class="border rounded-3 p-2 bg-light">
-                                @Html.Partial("_ScheduleMobile")
+                                <div class="d-flex flex-wrap gap-2">
+                                    <button type="button"
+                                            class="btn btn-gradient-grey border-dark rounded-3 shadow-sm mobile-menu-copy-address w-auto flex-fill"
+                                            data-copy-address="@siteProfile.FullAddress"
+                                            aria-label="Copy address">
+                                        <i class="bi bi-copy" aria-hidden="true"></i>
+                                        <span>Copy address</span>
+                                    </button>
+                                    <a href="@profileDirectionsUrl" target="_blank" rel="noopener noreferrer"
+                                       class="btn btn-gradient-grey border-dark rounded-3 shadow-sm d-inline-flex align-items-center justify-content-center gap-2 flex-fill fw-bold">
+                                        <i class="bi bi-map" aria-hidden="true"></i>
+                                        <span>Map</span>
+                                    </a>
+                                </div>
                             </div>
                         </div>
                     </li>
@@ -393,7 +416,11 @@
                     </li>
                 </ul>
             </div>
-
+        </div>
+        <div class="d-grid flex-shrink-0 border-top p-3">
+            <button type="button" class="btn btn-gradient-grey light-gradient-action rounded-3 fw-semibold" data-bs-dismiss="offcanvas">
+                @I18n.R("All_Close")
+            </button>
         </div>
     </div>
     <!-- Offcanvas Menu End -->
@@ -411,10 +438,23 @@
 
     <!-- Header Section Begin -->
     <header class="header fixed-top">
-        <div class="canvas__open">
-            <button class="btn btn-gradient-grey" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileMenuOffcanvas"><i class="bi bi-list"></i></button>
+        <div class="mobile-site-header d-grid d-md-none align-items-center gap-1 px-2">
+            <button class="btn btn-gradient-grey light-gradient-action rounded-3 d-inline-flex align-items-center justify-content-center p-0 m-0 mobile-site-header-menu"
+                    type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileMenuOffcanvas"
+                    aria-controls="mobileMenuOffcanvas" aria-label="Open menu">
+                <i class="bi bi-list" aria-hidden="true"></i>
+            </button>
+            <a href="~/Home/Index" class="d-flex justify-content-center" aria-label="@siteProfile.CompanyName home">
+                <img src="@SiteImageUrl.Build("brand-light.png")" alt="" class="mobile-site-header-logo mobile-site-header-logo-light" />
+                <img src="@SiteImageUrl.Build("brand-dark.png")" alt="" class="mobile-site-header-logo mobile-site-header-logo-dark" />
+            </a>
+            <a class="btn btn-gradient-grey light-gradient-action rounded-3 d-inline-flex align-items-center gap-1 m-0 mobile-site-header-phone"
+               href="@siteProfile.PhoneUri" aria-label="Call @siteProfile.Phone">
+                <i class="bi bi-telephone" aria-hidden="true"></i>
+                <span class="fw-semibold text-truncate">@siteProfile.Phone</span>
+            </a>
         </div>
-        <div class="menu-strip container-fluid">
+        <div class="menu-strip container-fluid d-none d-md-block">
             <div class="d-flex justify-content-between align-items-center">
                 <nav class="header__top header__menu w-100">
                     <ul class="main-menu">
@@ -508,33 +548,6 @@
                         </li>
                     </ul>
                 </nav>
-                @if (isHomeIndexPage)
-                {
-                    <div id="homeMobileMenuStripActions" class="d-md-none d-flex align-items-center gap-2 ms-auto py-1">
-                        <button type="button"
-                                id="homeMobileMenuOpenBtn"
-                                class="btn btn-gradient-grey border-dark rounded-4 d-inline-flex align-items-center gap-2"
-                                aria-label="Open menu">
-                            <i class="bi bi-list"></i>
-                            <span class="fw-semibold">Menu</span>
-                        </button>
-                        <a id="btnOpenHours"
-                           class="btn btn-gradient-grey border-dark rounded-4 d-inline-flex align-items-center gap-2 light-gradient-action"
-                           data-bs-toggle="offcanvas"
-                           data-bs-target="#openHours"
-                           aria-controls="openHours"
-                           aria-label="Open hours">
-                            <i class="bi bi-stopwatch"></i>
-                            <span class="schedule fw-semibold m-sm-1"></span>
-                        </a>
-                        <a class="btn btn-gradient-grey border-dark rounded-4 d-inline-flex align-items-center gap-2 light-gradient-action"
-                           href="@siteProfile.PhoneUri"
-                           aria-label="Call @siteProfile.Phone">
-                            <i class="bi bi-telephone"></i>
-                            <span class="fw-semibold">@siteProfile.Phone</span>
-                        </a>
-                    </div>
-                }
             </div>
         </div>
 
@@ -1321,16 +1334,6 @@
                 if (label) label.textContent = originalText || "Copy address";
             }, 1400);
         });
-    });
-
-    document.addEventListener("click", function (event) {
-        const button = event.target.closest("#homeMobileMenuOpenBtn");
-        if (!button) return;
-
-        const offcanvasElement = document.getElementById("mobileMenuOffcanvas");
-        if (!offcanvasElement || !window.bootstrap || !window.bootstrap.Offcanvas) return;
-
-        window.bootstrap.Offcanvas.getOrCreateInstance(offcanvasElement).show();
     });
 
 </script>
