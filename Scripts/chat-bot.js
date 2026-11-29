@@ -843,6 +843,8 @@
                 destination = { url: $widget.data("terms-url"), label: "terms and conditions" };
             } else if (/\babout(?: us)?(?: page)?\b/.test(normalized)) {
                 destination = { url: $widget.data("about-url"), label: "About Us page" };
+            } else if (/\bbetween\s+(?:18|19|20)[0-9]{2}\s+and\s+(?:18|19|20)[0-9]{2}\b|\b(?:18|19|20)[0-9]{2}\s*(?:[-\u2010-\u2015]|\bto\b|\bthrough\b)\s*(?:18|19|20)[0-9]{2}\b/i.test(text)) {
+                return null;
             } else if (/\b(suvs?|sport utility vehicles?)\b/.test(normalized)) {
                 destination = { url: withMaximumPrice($widget.data("suvs-url"), maximumPrice), label: "SUV inventory" };
             } else if (/\bsedans?\b/.test(normalized)) {
