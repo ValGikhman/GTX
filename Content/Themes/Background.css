@@ -447,8 +447,7 @@ html[data-background-theme]:not([data-background-theme="light"]) #inventorySideb
     color: var(--bs-body-color);
 }
 
-html[data-background-theme]:not([data-background-theme="light"]) #inventorySidebarPane :is(.inventory-filter-panel-count, .inventory-range-values, .inventory-range-output, .inventory-check-row),
-html[data-background-theme]:not([data-background-theme="light"]) #majordomeManagementLogMenu .majordome-management-log-date-count {
+html[data-background-theme]:not([data-background-theme="light"]) #inventorySidebarPane :is(.inventory-filter-panel-count, .inventory-range-values, .inventory-range-output, .inventory-check-row) {
     color: var(--gtx-gradient-ink);
 }
 
@@ -494,8 +493,7 @@ html[data-background-theme]:not([data-background-theme="light"]) .inventory-empt
 }
 
 @media (max-width: 991.98px) {
-    html[data-background-theme="dark"] #inventorySidebarPane :is(.inventory-filter-panel-count, .inventory-range-output),
-    html[data-background-theme="dark"] #majordomeManagementLogMenu .majordome-management-log-date-count {
+    html[data-background-theme="dark"] #inventorySidebarPane :is(.inventory-filter-panel-count, .inventory-range-output) {
         background: var(--bs-secondary-bg);
     }
 }
@@ -1752,6 +1750,8 @@ html[data-background-theme="dark"] #inventorySidebarPane .inventory-filter-panel
 html[data-background-theme="dark"] #majordomeManagementLogMenu .majordome-management-log-status-list {
     --inventory-ink: var(--gtx-steel-panel-ink);
     --inventory-muted: var(--gtx-steel-panel-ink);
+    background-color: rgba(var(--bs-black-rgb), .22);
+    border-top: 1px solid rgba(var(--bs-white-rgb), .24);
 }
 
 html[data-background-theme="dark"] #majordomeManagementLogMenu .inventory-management-rollback-trigger {
@@ -1761,7 +1761,7 @@ html[data-background-theme="dark"] #majordomeManagementLogMenu .inventory-manage
 html[data-background-theme="dark"] #inventorySidebarPane .inventory-filter-panel :is(.inventory-filter-panel-toggle, .inventory-filter-panel-count, .inventory-range-values, .inventory-range-output, .inventory-dependent-empty, .inventory-check-row:where(:not(:hover))),
 html[data-background-theme="dark"] .theme-group-toggle,
 html[data-background-theme="dark"] #majordomeManagementLogMenu .majordome-management-log-date,
-html[data-background-theme="dark"] #majordomeManagementLogMenu .majordome-management-log-date :is(.majordome-management-log-date-toggle, .majordome-management-log-date-count),
+html[data-background-theme="dark"] #majordomeManagementLogMenu .majordome-management-log-date .majordome-management-log-date-toggle,
 html[data-background-theme="dark"] #sitemapAccordion .accordion-button {
     color: var(--gtx-steel-panel-ink);
 }
@@ -1775,8 +1775,7 @@ html[data-background-theme="dark"] #sitemapAccordion .accordion-button::after {
 }
 
 @media (max-width: 991.98px) {
-    html[data-background-theme="dark"] #inventorySidebarPane .inventory-filter-panel :is(.inventory-filter-panel-count, .inventory-range-output),
-    html[data-background-theme="dark"] #majordomeManagementLogMenu .majordome-management-log-date .majordome-management-log-date-count {
+    html[data-background-theme="dark"] #inventorySidebarPane .inventory-filter-panel :is(.inventory-filter-panel-count, .inventory-range-output) {
         color: var(--bs-body-color);
     }
 }
