@@ -1207,6 +1207,7 @@ namespace GTX.Controllers
                 {
                     freeText = InventoryYearRange.Replace(freeText, match => IsModelYearRange(match) ? " " : match.Value);
                     freeText = Regex.Replace(freeText, $@"\b(?:{minimum}|{maximum})\b", " ");
+                    freeText = Regex.Replace(freeText, @"\ball\s+(?=vehicles?\b|cars?\b|inventory\b)", " ", RegexOptions.IgnoreCase);
                 }
             }
 
