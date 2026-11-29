@@ -1,5 +1,5 @@
-/* Open-hours experience. Scoped to the shared offcanvas. */
-#openHours {
+/* The full panel and mobile drawer share the schedule and visit details. */
+:is(#openHours, #menuScheduleMobile, #mobileMenuVisit) {
     --oh-gradient: var(--gtx-grad, linear-gradient(180deg, #155a96, #1e73be));
     --oh-accent: var(--gtx-accent-solid, #1e73be);
     --oh-accent-soft: rgba(30, 115, 190, .13);
@@ -15,12 +15,15 @@
     --oh-accent-ink: #155a96;
     --oh-accent-ink: color-mix(in srgb, var(--oh-accent) 75%, #16202a);
     color: var(--oh-ink);
+}
+
+#openHours {
     background-color: var(--bs-body-bg, #fff);
     border-color: var(--oh-line);
 }
 
 /* Follow the background preference independently of the accent theme. */
-html[data-background-theme="dark"] #openHours {
+html[data-background-theme="dark"] :is(#openHours, #menuScheduleMobile, #mobileMenuVisit) {
     --oh-ink: var(--bs-body-color);
     --oh-muted: var(--bs-secondary-color);
     --oh-line: var(--bs-border-color);
@@ -185,7 +188,7 @@ html[data-background-theme="dark"] #openHours {
     filter: saturate(.82) contrast(1.04);
 }
 
-#openHours .open-hours-content {
+:is(#openHours, #menuScheduleMobile, #mobileMenuVisit) .open-hours-content {
     min-width: 0;
     min-height: 0;
     padding: .65rem clamp(.85rem, 1.7vw, 1.2rem);
@@ -197,7 +200,7 @@ html[data-background-theme="dark"] #openHours {
         var(--oh-surface);
 }
 
-#openHours .open-hours-content-heading {
+:is(#openHours, #menuScheduleMobile) .open-hours-content-heading {
     display: flex;
     gap: 1rem;
     align-items: end;
@@ -208,15 +211,15 @@ html[data-background-theme="dark"] #openHours {
     border-radius: .75rem;
 }
 
-#openHours .open-hours-content-heading > span:first-child,
-#openHours .open-hours-today-summary {
+:is(#openHours, #menuScheduleMobile) .open-hours-content-heading > span:first-child,
+:is(#openHours, #menuScheduleMobile) .open-hours-today-summary {
     display: flex;
     flex-direction: column;
 }
 
-#openHours .open-hours-content-heading small,
-#openHours .open-hours-address-text small,
-#openHours .open-hours-action small {
+:is(#openHours, #menuScheduleMobile) .open-hours-content-heading small,
+:is(#openHours, #mobileMenuVisit) .open-hours-address-text small,
+:is(#openHours, #mobileMenuVisit) .open-hours-action small {
     color: var(--oh-muted);
     font-size: .6rem;
     font-weight: 800;
@@ -224,7 +227,7 @@ html[data-background-theme="dark"] #openHours {
     text-transform: uppercase;
 }
 
-#openHours .open-hours-content-heading h3 {
+:is(#openHours, #menuScheduleMobile) .open-hours-content-heading h3 {
     margin: .2rem 0 0;
     color: var(--oh-ink);
     font-size: clamp(1.4rem, 2.5vw, 2rem);
@@ -233,19 +236,19 @@ html[data-background-theme="dark"] #openHours {
     line-height: 1;
 }
 
-#openHours .open-hours-today-summary {
+:is(#openHours, #menuScheduleMobile) .open-hours-today-summary {
     flex: 0 0 auto;
     align-items: end;
     text-align: right;
 }
 
-#openHours .open-hours-today-summary strong {
+:is(#openHours, #menuScheduleMobile) .open-hours-today-summary strong {
     margin-top: .2rem;
     color: var(--oh-accent-ink);
     font-size: .82rem;
 }
 
-#openHours .open-hours-days {
+:is(#openHours, #menuScheduleMobile) .open-hours-days {
     display: grid !important;
     grid-template-columns: 1fr;
     gap: .2rem !important;
@@ -253,7 +256,7 @@ html[data-background-theme="dark"] #openHours {
     padding: 0 !important;
 }
 
-#openHours .open-hours-day-row {
+:is(#openHours, #menuScheduleMobile) .open-hours-day-row {
     display: grid;
     grid-template-columns: .55rem minmax(6.5rem, 1fr) minmax(7rem, auto);
     gap: .7rem;
@@ -264,29 +267,29 @@ html[data-background-theme="dark"] #openHours {
     border-radius: .7rem;
 }
 
-#openHours .open-hours-day-row:nth-child(even) {
+:is(#openHours, #menuScheduleMobile) .open-hours-day-row:nth-child(even) {
     background: var(--oh-stripe);
 }
 
-#openHours .open-hours-day-row.is-today {
+:is(#openHours, #menuScheduleMobile) .open-hours-day-row.is-today {
     border-color: color-mix(in srgb, var(--oh-accent-ink) 35%, transparent);
     background: var(--oh-accent-soft);
     box-shadow: inset .2rem 0 var(--oh-accent-ink);
 }
 
-#openHours .open-hours-day-marker {
+:is(#openHours, #menuScheduleMobile) .open-hours-day-marker {
     width: .38rem;
     height: .38rem;
     border-radius: 50%;
     background: var(--oh-marker);
 }
 
-#openHours .open-hours-day-row.is-today .open-hours-day-marker {
+:is(#openHours, #menuScheduleMobile) .open-hours-day-row.is-today .open-hours-day-marker {
     background: var(--oh-accent-ink);
     box-shadow: 0 0 0 .23rem var(--oh-accent-soft);
 }
 
-#openHours .open-hours-day-name {
+:is(#openHours, #menuScheduleMobile) .open-hours-day-name {
     display: flex;
     gap: .65rem;
     align-items: center;
@@ -295,7 +298,7 @@ html[data-background-theme="dark"] #openHours {
     font-weight: 700;
 }
 
-#openHours .open-hours-day-name small {
+:is(#openHours, #menuScheduleMobile) .open-hours-day-name small {
     padding: .2rem .4rem;
     color: var(--oh-accent-ink);
     border-radius: 999px;
@@ -306,7 +309,7 @@ html[data-background-theme="dark"] #openHours {
     text-transform: uppercase;
 }
 
-#openHours .open-hours-day-hours {
+:is(#openHours, #menuScheduleMobile) .open-hours-day-hours {
     display: block;
     width: auto;
     color: var(--oh-ink);
@@ -315,7 +318,7 @@ html[data-background-theme="dark"] #openHours {
     white-space: nowrap;
 }
 
-#openHours .open-hours-visit-card {
+:is(#openHours, #mobileMenuVisit) .open-hours-visit-card {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     gap: .55rem;
@@ -328,7 +331,7 @@ html[data-background-theme="dark"] #openHours {
     box-shadow: 0 .65rem 1.5rem rgba(22, 32, 42, .07);
 }
 
-#openHours .open-hours-location-icon {
+:is(#openHours, #mobileMenuVisit) .open-hours-location-icon {
     display: grid;
     place-items: center;
     width: 2.45rem;
@@ -339,14 +342,14 @@ html[data-background-theme="dark"] #openHours {
     box-shadow: 0 .45rem 1rem var(--oh-accent-soft);
 }
 
-#openHours .open-hours-address-text {
+:is(#openHours, #mobileMenuVisit) .open-hours-address-text {
     display: flex;
     min-width: 0;
     flex-direction: column;
 }
 
-#openHours .open-hours-address-text strong,
-#openHours .open-hours-address-text > span {
+:is(#openHours, #mobileMenuVisit) .open-hours-address-text strong,
+:is(#openHours, #mobileMenuVisit) .open-hours-address-text > span {
     overflow: hidden;
     color: var(--oh-ink);
     font-size: .75rem;
@@ -355,7 +358,7 @@ html[data-background-theme="dark"] #openHours {
     white-space: nowrap;
 }
 
-#openHours .open-hours-copy-address {
+:is(#openHours, #mobileMenuVisit) .open-hours-copy-address {
     display: inline-flex;
     gap: .35rem;
     align-items: center;
@@ -370,22 +373,22 @@ html[data-background-theme="dark"] #openHours {
     font-weight: 750;
 }
 
-#openHours .open-hours-copy-address:hover,
-#openHours .open-hours-copy-address:focus,
-#openHours .open-hours-copy-address.active {
+:is(#openHours, #mobileMenuVisit) .open-hours-copy-address:hover,
+:is(#openHours, #mobileMenuVisit) .open-hours-copy-address:focus,
+:is(#openHours, #mobileMenuVisit) .open-hours-copy-address.active {
     color: var(--oh-accent-ink);
     border-color: color-mix(in srgb, var(--oh-accent-ink) 45%, transparent);
     background: var(--oh-accent-soft);
 }
 
-#openHours .open-hours-actions {
+:is(#openHours, #mobileMenuVisit) .open-hours-actions {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: .5rem;
     margin-top: .5rem;
 }
 
-#openHours .open-hours-action {
+:is(#openHours, #mobileMenuVisit) .open-hours-action {
     display: flex;
     gap: .65rem;
     align-items: center;
@@ -398,45 +401,45 @@ html[data-background-theme="dark"] #openHours {
     transition: transform .18s ease, box-shadow .18s ease;
 }
 
-#openHours .open-hours-action:hover,
-#openHours .open-hours-action:focus-visible {
+:is(#openHours, #mobileMenuVisit) .open-hours-action:hover,
+:is(#openHours, #mobileMenuVisit) .open-hours-action:focus-visible {
     transform: translateY(-2px);
     box-shadow: 0 .6rem 1.25rem rgba(22, 32, 42, .12);
 }
 
-#openHours .open-hours-action > i {
+:is(#openHours, #mobileMenuVisit) .open-hours-action > i {
     flex: 0 0 auto;
 }
 
-#openHours .open-hours-action > span {
+:is(#openHours, #mobileMenuVisit) .open-hours-action > span {
     display: flex;
     min-width: 0;
     flex-direction: column;
 }
 
-#openHours .open-hours-action strong {
+:is(#openHours, #mobileMenuVisit) .open-hours-action strong {
     overflow: hidden;
     font-size: .76rem;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-#openHours .open-hours-action-call {
+:is(#openHours, #mobileMenuVisit) .open-hours-action-call {
     color: #fff;
     border-color: color-mix(in srgb, var(--oh-accent) 65%, #111);
     background: var(--oh-gradient);
 }
 
-#openHours .open-hours-action-call small {
+:is(#openHours, #mobileMenuVisit) .open-hours-action-call small {
     color: rgba(255, 255, 255, .68);
 }
 
-#openHours .open-hours-action-directions {
+:is(#openHours, #mobileMenuVisit) .open-hours-action-directions {
     color: var(--oh-ink);
     background: var(--oh-card);
 }
 
-#openHours .open-hours-footnote {
+:is(#openHours, #mobileMenuVisit) .open-hours-footnote {
     display: flex;
     gap: .4rem;
     margin: .5rem 0 0;
@@ -445,10 +448,19 @@ html[data-background-theme="dark"] #openHours {
     line-height: 1.4;
 }
 
-html.theme-silver #openHours .open-hours-action-call,
-html.theme-silver #openHours .open-hours-action-call small,
-html.theme-silver #openHours .open-hours-location-icon {
+html.theme-silver :is(#openHours, #mobileMenuVisit) .open-hours-action-call,
+html.theme-silver :is(#openHours, #mobileMenuVisit) .open-hours-action-call small,
+html.theme-silver :is(#openHours, #mobileMenuVisit) .open-hours-location-icon {
     color: #20262c !important;
+}
+
+#mobileMenuVisit .open-hours-visit-card {
+    margin-top: 0;
+}
+
+#mobileMenuVisit :is(.open-hours-address-text > strong, .open-hours-address-text > span, .open-hours-action strong) {
+    overflow-wrap: anywhere;
+    white-space: normal;
 }
 
 @media (max-width: 767.98px) {
@@ -458,7 +470,7 @@ html.theme-silver #openHours .open-hours-location-icon {
         flex-direction: column;
     }
 
-    #openHours .open-hours-content {
+    :is(#openHours, #menuScheduleMobile, #mobileMenuVisit) .open-hours-content {
         order: 1;
         overflow: visible;
         padding: 1rem;
@@ -475,7 +487,7 @@ html.theme-silver #openHours .open-hours-location-icon {
         display: block !important;
     }
 
-    #openHours .open-hours-content-heading {
+    :is(#openHours, #menuScheduleMobile) .open-hours-content-heading {
         align-items: center;
     }
 
@@ -485,11 +497,11 @@ html.theme-silver #openHours .open-hours-location-icon {
 }
 
 @media (max-width: 479.98px) {
-    #openHours .open-hours-content-heading {
+    :is(#openHours, #menuScheduleMobile) .open-hours-content-heading {
         align-items: flex-end;
     }
 
-    #openHours .open-hours-day-row {
+    :is(#openHours, #menuScheduleMobile) .open-hours-day-row {
         grid-template-columns: .45rem minmax(5.2rem, 1fr) auto;
         gap: .5rem;
         padding: .5rem .55rem;
@@ -515,7 +527,8 @@ html.theme-silver #openHours .open-hours-location-icon {
 
 @media (prefers-reduced-motion: reduce) {
     #openHours,
-    #openHours * {
+    #openHours *,
+    #mobileMenuVisit .open-hours-action {
         animation-duration: .01ms !important;
         transition-duration: .01ms !important;
     }

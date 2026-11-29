@@ -1,0 +1,39 @@
+@using System.Linq
+@model GTX.Models.OpenHours[]
+@{
+    var todayName = (string)ViewData["TodayName"] ?? DateTime.Now.DayOfWeek.ToString();
+    var todayHours = Model.FirstOrDefault(open => string.Equals(open.Day, todayName, StringComparison.OrdinalIgnoreCase));
+    var titleId = (string)ViewData["WeekTitleId"];
+}
+
+<header class="open-hours-content-heading">
+    <span>
+        <small>Plan your visit</small>
+        <h3 id="@titleId">This week at GTX</h3>
+    </span>
+    @if (todayHours != null)
+    {
+        <span class="open-hours-today-summary">
+            <small>Today</small>
+            <strong>@todayHours.Description</strong>
+        </span>
+    }
+</header>
+
+<div class="open-hours-days" role="list" aria-label="Weekly opening hours">
+    @foreach (var open in Model)
+    {
+        var isToday = string.Equals(open.Day, todayName, StringComparison.OrdinalIgnoreCase);
+        <div class="open-hours-day-row @(isToday ? "is-today" : string.Empty)" role="listitem">
+            <span class="open-hours-day-marker" aria-hidden="true"></span>
+            <span class="open-hours-day-name">
+                @open.Day
+                @if (isToday)
+                {
+                    <small>Today</small>
+                }
+            </span>
+            <strong class="open-hours-day-hours">@open.Description</strong>
+        </div>
+    }
+</div>

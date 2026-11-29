@@ -38,13 +38,12 @@
     var titleClass = "d-none m-0 text-dark fancy text-truncate text-center main-title"
         + (hideInventoryListTitle ? " d-none" : string.Empty)
         + (isInventoryDetailsTitle ? " inventory-details-page-title" : string.Empty);
-    var mobileLogoClass = "page-title-mobile-logo" + (hideInventoryListTitle ? " d-inline-block d-md-none" : " d-none");
     var titleHref = isInventoryDetailsTitle ? "/Inventory/Index" : "/Home";
 }
 
 @if (!isMajordomeMenuPage && !isReviewsPage)
 {
-<section class="container-fluid page-title @(showInventoryDesktopAddress ? "inventory-player-title" : string.Empty) @(isInventoryDetailsTitle ? string.Empty : "page-title-mobile-call-enabled") position-relative d-flex align-items-center justify-content-center shadow">
+<section class="container-fluid page-title @(showInventoryDesktopAddress ? "inventory-player-title" : string.Empty) @(isInventoryDetailsTitle ? "d-flex" : "standard-page-title d-none d-md-flex") position-relative align-items-center justify-content-center shadow">
 
     <!-- Prev button (far left) -->
     <span class=" position-absolute start-0 top-50 translate-middle-y ms-3">
@@ -52,7 +51,8 @@
 
         <a id="btnUp" href="/inventory/index" class="btn btn-gradient-grey border-black shadow rounded-4 d-none" type="button" title="Back to inventory">
             <span class="d-none d-lg-inline me-1">Back to inventory</span>
-            <i class="bi bi-caret-up-fill"></i>
+            <i class="bi bi-caret-up-fill d-none d-md-inline" aria-hidden="true"></i>
+            <i class="bi bi-arrow-up-circle d-md-none" aria-hidden="true"></i>
         </a>
 
         @if (showInventoryDesktopAddress)
@@ -93,8 +93,6 @@
         <h5 class="@titleClass" style="max-width: 85vw;">
             @ViewBag.Title
         </h5>
-        <img src="@SiteImageUrl.Build("brand-light.png")" alt="GTX" class="@mobileLogoClass" />
-
     </a>
 
     @if (showInventoryDesktopAddress)
@@ -109,16 +107,6 @@
     </div>
 
 
-    @if (!isInventoryDetailsTitle)
-    {
-        <a id="pageTitleMobileCallBtn"
-           href="@siteProfile.PhoneUri"
-           class="page-title-mobile-call btn btn-gradient-grey border-dark rounded-4 shadow position-absolute end-0 top-50 translate-middle-y me-2 d-inline-flex d-md-none align-items-center gap-1"
-           aria-label="Call @siteProfile.Phone">
-            <i class="bi bi-telephone"></i>
-            <span class="fw-semibold">@siteProfile.Phone</span>
-        </a>
-    }
     <!-- Next button (far right) -->
     <a id="btnNext" href="#" class="btn btn-gradient-grey scroll-button bi bi-arrow-right-circle position-absolute end-0 top-50 translate-middle-y me-3 d-none" title="Next vehicle" aria-label="Next vehicle"></a>
 </section>
