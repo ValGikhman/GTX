@@ -721,21 +721,15 @@ html[data-theme-finish="solid"] #themeGroupColors .theme-swatch {
         margin-bottom: .6rem;
     }
 
-    #inventorySidebarPane .inventory-filter-stats {
-        border-radius: .7rem;
-    }
-
     #inventorySidebarPane .inventory-filter-panel-toggle,
     #majordomeManagementLogMenu .majordome-management-log-date-toggle {
         padding: .7rem .8rem .7rem .95rem;
     }
 
-    #inventorySidebarPane .inventory-filter-panel-toggle::before,
     #majordomeManagementLogMenu .majordome-management-log-date-toggle::before {
         width: .22rem;
     }
 
-    #inventorySidebarPane .inventory-filter-panel-title i,
     html[data-background-theme="dark"] #majordomeManagementLogMenu .majordome-management-log-date-icon {
         width: 1.65rem;
         height: 1.65rem;
@@ -749,7 +743,6 @@ html[data-theme-finish="solid"] #themeGroupColors .theme-swatch {
         box-shadow: 0 .25rem .55rem rgba(15, 23, 42, .18);
     }
 
-    #inventorySidebarPane .inventory-filter-panel-toggle::after,
     #majordomeManagementLogMenu .majordome-management-log-date-toggle::after {
         width: 1.6rem;
         height: 1.6rem;
@@ -773,18 +766,12 @@ html[data-theme-finish="solid"] #themeGroupColors .theme-swatch {
         min-height: max(2.25rem, calc(20px + .76rem));
     }
 
-    #inventorySidebarPane .inventory-check-hit,
-    #inventorySidebarPane .inventory-range-output,
-    #inventorySidebarPane .inventory-filter-panel-count {
-        border: 1px solid rgba(15, 23, 42, .08);
-        background-color: #eef2f7;
-    }
-
     html[data-background-theme="dark"] #majordomeManagementLogMenu .majordome-management-log-status > .badge {
         border: 1px solid rgba(15, 23, 42, .08);
     }
 
     .inventory-results-zone #filterByTerm {
+        --inventory-toolbar-control-height: 2.75rem;
         position: static !important;
         left: auto !important;
         transform: none !important;
@@ -799,7 +786,7 @@ html[data-theme-finish="solid"] #themeGroupColors .theme-swatch {
     }
 
     .inventory-results-zone #filterTerm {
-        min-height: 2.75rem;
+        min-height: var(--inventory-toolbar-control-height);
     }
 
     .inventory-results-zone #inventory {
@@ -812,6 +799,21 @@ html[data-theme-finish="solid"] #themeGroupColors .theme-swatch {
     .page-title .inventory-details-page-title {
         font-size: .92rem !important;
         line-height: 1.12;
+    }
+
+    #inventoryMobileFilterToggle,
+    .inventory-mobile-filter-meta,
+    .inventory-results-zone #inventoryCardLayoutMenu .dropdown-item :is(strong, small) {
+        font-size: clamp(1.025rem, 3.4vw, 1.125rem);
+    }
+
+    .inventory-results-zone #inventoryCardLayoutDropdown {
+        min-height: var(--inventory-toolbar-control-height);
+        font-size: 1.025rem;
+    }
+
+    .inventory-results-zone #inventoryCardLayoutMenu.dropdown-menu {
+        max-height: calc(100dvh - var(--gtx-header-height) - var(--gtx-footer-height) - 7.5rem - env(safe-area-inset-bottom));
     }
 
     .inventory-results-zone #filterByTerm {
@@ -1717,7 +1719,7 @@ html.theme-silver .mobile-site-header-logo-dark {
     min-width: 0;
     max-width: 100%;
     padding: 0 .46rem;
-    font-size: .82rem;
+    font-size: 1.05rem;
 }
 
 .mobile-site-header-phone .bi {
@@ -1897,7 +1899,6 @@ html.theme-silver .mobile-site-header-logo-dark {
 
     .mobile-site-header-phone {
         padding: 0 .34rem;
-        font-size: .75rem;
     }
 
     .mobile-site-header-phone .bi {
@@ -3022,6 +3023,13 @@ a, u {
         font-weight: 800;
         white-space: nowrap !important;
     }
+
+@media (max-width: 767.98px) {
+    #mobileMenuOffcanvas .main-menu > li > .btn {
+        min-height: 44px;
+        font-size: max(1.0625rem, 16px);
+    }
+}
 
 :is(#announcementPreviewHostPopup, #announcementPreviewHostBanner) {
     --gtx-announcement-clearance: 2rem;
@@ -4874,7 +4882,6 @@ html[data-background-theme="dark"] #majordomeManagementLogMenu .majordome-manage
 }
 
 @media (max-width: 991.98px) {
-    #inventorySidebarPane .inventory-filter-panel,
     #majordomeManagementLogMenu .majordome-management-log-date {
         border-color: rgba(15, 23, 42, .11);
         border-radius: .7rem;
@@ -4910,6 +4917,7 @@ html[data-background-theme="dark"] .pg-search-bar {
 }
 
 :is(.inventory-filter-panel-toggle, .majordome-management-log-date-toggle, .theme-group-toggle) {
+    --accordion-heading-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 3px 10px rgba(15, 23, 42, .14);
     width: 100%;
     min-block-size: var(--inventory-filter-row-height);
     border: 0 !important;
@@ -4949,7 +4957,54 @@ html[data-background-theme="light"] .theme-group-toggle {
 :is(.inventory-filter-panel-toggle, .majordome-management-log-date-toggle, .theme-group-toggle):hover,
 :is(.inventory-filter-panel-toggle, .majordome-management-log-date-toggle, .theme-group-toggle):focus {
     filter: brightness(1.03);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 3px 10px rgba(15, 23, 42, .14);
+    box-shadow: var(--accordion-heading-shadow);
+}
+
+@media (max-width: 767.98px) {
+    #inventorySidebarPane.inventory-filter-offcanvas :is(.offcanvas-title, .inventory-filter-match) {
+        font-size: max(18px, 1.15rem);
+        line-height: 1.25;
+    }
+
+    #inventorySidebarPane.inventory-filter-offcanvas #inventoryFilterCount {
+        font-size: inherit;
+    }
+
+    #inventorySidebarPane.inventory-filter-offcanvas .inventory-filter-panel-toggle {
+        font-size: max(17px, 1.1rem);
+        line-height: 1.25;
+    }
+
+    #inventorySidebarPane.inventory-filter-offcanvas .inventory-clear-btn {
+        font-size: max(16px, 1.04rem);
+    }
+
+    #inventorySidebarPane.inventory-filter-offcanvas :is(.inventory-filter-panel-count, .inventory-check-row, .inventory-check-hit, .inventory-range-values, .inventory-dependent-empty) {
+        font-size: max(15px, 1.04rem);
+        line-height: 1.35;
+    }
+
+    #inventorySidebarPane.inventory-filter-offcanvas .offcanvas-title {
+        min-width: 0;
+        white-space: normal;
+    }
+
+    #inventorySidebarPane.inventory-filter-offcanvas .offcanvas-title > :is(i, #inventoryMobileFilterCount) {
+        flex-shrink: 0;
+    }
+
+    #inventorySidebarPane.inventory-filter-offcanvas :is(.inventory-filter-match > .text-truncate, .inventory-check-label, .inventory-range-output) {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    #inventorySidebarPane.inventory-filter-offcanvas .inventory-range-output {
+        max-width: none;
+    }
+
+    #inventorySidebarPane.inventory-filter-offcanvas .inventory-filter-panel-toggle[aria-expanded="true"] {
+        box-shadow: var(--accordion-heading-shadow);
+    }
 }
 
 :is(.inventory-filter-panel-toggle, .majordome-management-log-date-toggle, .theme-group-toggle)::after {

@@ -443,6 +443,10 @@ html[data-background-theme]:not([data-background-theme="light"]) .inventory-resu
     color: var(--bs-body-color);
 }
 
+html[data-background-theme] #inventorySidebarPane :is(.inventory-filter-panel-body, .inventory-dependent-panel-empty) {
+    background-color: var(--gtx-page-bg, ghostwhite);
+}
+
 html[data-background-theme]:not([data-background-theme="light"]) #inventorySidebarPane .inventory-dependent-empty {
     color: var(--bs-body-color);
 }
@@ -490,12 +494,6 @@ html[data-background-theme]:not([data-background-theme="light"]) .majordome-mana
 html[data-background-theme]:not([data-background-theme="light"]) .inventory-empty-filter {
     background: var(--bs-body-bg);
     color: var(--bs-secondary-color);
-}
-
-@media (max-width: 991.98px) {
-    html[data-background-theme="dark"] #inventorySidebarPane :is(.inventory-filter-panel-count, .inventory-range-output) {
-        background: var(--bs-secondary-bg);
-    }
 }
 
 html[data-background-theme]:not([data-background-theme="light"]) .marketing-page {
@@ -833,6 +831,65 @@ html[data-background-theme]:not([data-background-theme="light"]) :is(.about-stor
     color: var(--bs-body-color) !important;
 }
 
+html[data-background-theme="dark"] .legal-page {
+    --mp-line: var(--bs-border-color-translucent);
+}
+
+html[data-background-theme="dark"] .legal-page :is(.legal-toc, :is(.legal-toc, .legal-page-nav) .btn-outline-secondary, .legal-content .border.rounded-4:not(.alert)) {
+    background: var(--gtx-tinted-panel-background-alt);
+    color: var(--mp-ink);
+}
+
+html[data-background-theme="dark"] .legal-page .legal-document .legal-document-header::after,
+html[data-background-theme="dark"] .legal-page :is(.legal-page-nav .btn-secondary, .legal-back-to-top) {
+    background: var(--gtx-palette-header-background);
+    color: var(--gtx-palette-header-ink);
+}
+
+html[data-background-theme="dark"] .legal-page .legal-toc a.link-secondary {
+    color: var(--mp-ink) !important;
+}
+
+html[data-background-theme="dark"] .legal-page :is(.legal-toc a.link-secondary, :is(.legal-toc, .legal-page-nav) .btn-outline-secondary):is(:hover, :focus-visible) {
+    background: var(--gtx-dropdown-hover);
+}
+
+html[data-background-theme="dark"] .legal-page :is(.legal-toc a, .legal-page-nav a, .legal-back-to-top):focus-visible {
+    outline: 2px solid var(--bs-primary-text-emphasis);
+    outline-offset: 2px;
+}
+
+html[data-background-theme="dark"] .legal-page .legal-toc a.link-secondary i {
+    color: currentColor;
+}
+
+html[data-background-theme="dark"] .legal-page .legal-document a:not(.btn, .link-secondary, .legal-back-to-top) {
+    color: var(--bs-link-color);
+}
+
+html[data-background-theme="dark"] .legal-page .legal-document .alert {
+    background: var(--bs-alert-bg);
+    border-color: var(--bs-alert-border-color) !important;
+    color: var(--bs-body-color);
+}
+
+html[data-background-theme="dark"] .legal-page .legal-notice::before,
+html[data-background-theme="dark"] .legal-page .legal-document .alert :is(.fw-bold, .fw-semibold, i) {
+    color: var(--bs-alert-color);
+}
+
+html[data-background-theme="dark"] .terms-page .legal-document :is(p.text-secondary, .list-group-item .text-secondary) {
+    color: var(--mp-ink) !important;
+}
+
+html[data-background-theme="dark"] .terms-page .legal-document .list-group-item .text-danger {
+    color: var(--bs-danger-text-emphasis) !important;
+}
+
+html[data-background-theme="dark"] .legal-page .legal-back-to-top {
+    bottom: calc(var(--gtx-footer-height) + 5rem);
+}
+
 /* Home card copy stays white on dark surfaces; offers retain their accent-theme colors. */
 html[data-background-theme="dark"] .home-inventory-card .home-inventory-card-body,
 html[data-background-theme="dark"] .home-inventory-card-body :is(.home-inventory-card-heading, h2, p, dt, dd, dt i) {
@@ -969,9 +1026,25 @@ html[data-background-theme] :is(
 }
 
 @media (max-width: 767.98px) {
-    html[data-background-theme] .vehicle-detail-page .gtx-story-body {
+    html[data-background-theme] .vehicle-detail-page :is(.gtx-story-body, .vdp-photo-pending) {
         background-color: var(--gtx-detail-panel-surface);
         background-image: var(--gtx-detail-panel-finish);
+    }
+
+    html[data-background-theme] .vehicle-detail-page .vdp-photo-pending {
+        border-color: var(--vdp-line);
+        color: var(--vdp-ink);
+    }
+
+    html[data-background-theme] .vehicle-detail-page .vdp-photo-pending-camera {
+        border-color: var(--vdp-line);
+        background: var(--gtx-palette-header-background);
+        color: var(--gtx-palette-header-ink);
+    }
+
+    html[data-background-theme] .vehicle-detail-page .vdp-photo-pending :is(.vdp-photo-pending-kicker, small) {
+        color: var(--vdp-ink);
+        color: color-mix(in srgb, var(--vdp-ink) 65%, var(--vdp-muted));
     }
 }
 
@@ -1803,10 +1876,4 @@ html[data-background-theme="dark"] #sitemapAccordion .accordion-button .bi {
 
 html[data-background-theme="dark"] #sitemapAccordion .accordion-button::after {
     filter: brightness(0) invert(1);
-}
-
-@media (max-width: 991.98px) {
-    html[data-background-theme="dark"] #inventorySidebarPane .inventory-filter-panel :is(.inventory-filter-panel-count, .inventory-range-output) {
-        color: var(--bs-body-color);
-    }
 }
