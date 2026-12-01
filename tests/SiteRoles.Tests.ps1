@@ -12,6 +12,7 @@ $locationPermission = [GTX.Common.DashboardPermission]::LocationCode
 $locationKey = [GTX.Common.MajordomeMenu]::DashboardSectionKey($locationPermission)
 $profilePermission = [GTX.Common.MajordomeItem]::Profile
 $profileKey = [GTX.Common.MajordomeMenu]::PermissionKey($profilePermission)
+$crewKey = [GTX.Common.SiteAccess]::CrewMessagesPermission
 if ($locationKey -cne 'InventoryDashboard.LocationCode') { throw 'The stored Dashboard Location Code key changed.' }
 $regularItems = @($items | Where-Object { $_.Item.ToString() -notin @('Roles', 'Profile', 'Services') })
 $regularDefaults = (@($regularItems | ForEach-Object { $_.Item.ToString() }) + $locationKey) -join ','
@@ -21,6 +22,8 @@ foreach ($name in @('Owner', 'Tech', 'Manager', 'Sales', 'Support', 'Blogger', '
     $role.Name = $name
     $role.Permissions = [GTX.Common.MajordomeMenu]::Defaults($name)
     if (($role.Permissions -join ',') -ne $regularDefaults) { throw "Incorrect regular defaults for $name." }
+    if ([GTX.Common.SiteAccess]::CanReceiveCrewMessages($role) -or
+        [GTX.Common.SiteAccess]::CanSendCrewMessages($role)) { throw "Crew messages were enabled by default for $name." }
     if (![GTX.Common.SiteAccess]::CanViewDashboardSection($role, $locationPermission)) { throw "Default Location Code access missing for $name." }
     foreach ($item in $items) {
         $expected = $item.Item.ToString() -notin @('Roles', 'Profile', 'Services')
@@ -69,6 +72,24 @@ foreach ($item in $items) {
 }
 if (![GTX.Common.SiteAccess]::CanViewDashboardSection($administrator, $locationPermission)) { throw 'Majordome lacks Location Code access.' }
 
+$custom.Permissions = @($crewKey)
+if (![GTX.Common.SiteAccess]::CanReceiveCrewMessages($custom) -or
+    ![GTX.Common.SiteAccess]::CanSendCrewMessages($custom)) { throw 'An opted-in staff role should send and receive crew messages.' }
+$custom.Permissions = @()
+if ([GTX.Common.SiteAccess]::CanReceiveCrewMessages($custom) -or
+    [GTX.Common.SiteAccess]::CanSendCrewMessages($custom)) { throw 'Clearing the staff role permission must disable crew message access.' }
+if (![GTX.Common.SiteAccess]::CanSendCrewMessages($administrator) -or
+    ![GTX.Common.SiteAccess]::CanReceiveCrewMessages($administrator)) {
+    throw 'The built-in Majordome account must be able to send and receive without an explicit grant.'
+}
+foreach ($name in @('User', ' USER ', 'Majordome', 'Blog')) {
+    $reserved = New-Object GTX.Models.SiteRoleModel -Property @{ Id = 127; Name = $name; Permissions = @($crewKey) }
+    if ([GTX.Common.SiteAccess]::CanReceiveCrewMessages($reserved) -or
+        [GTX.Common.SiteAccess]::CanSendCrewMessages($reserved)) { throw "Reserved role $name received crew message access." }
+}
+if ([GTX.Common.SiteAccess]::CanReceiveCrewMessages($null) -or
+    [GTX.Common.SiteAccess]::CanSendCrewMessages($null)) { throw 'Anonymous crew message access was allowed.' }
+
 $delegate = New-Object GTX.Models.SiteRoleModel -Property @{
     Id = 125
     Name = 'Role Manager'
@@ -86,6 +107,9 @@ if ((($delegateGrants | Sort-Object) -join ',') -cne 'Appraisal,InventoryDashboa
 $administratorGrants = [GTX.Common.SiteAccess]::GrantableRolePermissions($administrator)
 if ($administratorGrants -notcontains 'Roles' -or $administratorGrants -notcontains $profileKey -or $administratorGrants -contains 'Services') {
     throw 'Majordome must be able to grant Roles and Profile while retaining exclusive Services access.'
+}
+if ($administratorGrants -notcontains $crewKey -or $delegateGrants -contains $crewKey) {
+    throw 'Crew message grants must respect the role manager permission scope.'
 }
 if (![GTX.Common.SiteAccess]::CanManageRole($delegate, $null) -or
     ![GTX.Common.SiteAccess]::CanManageRole($delegate, $ordinaryRole) -or
@@ -113,6 +137,13 @@ $delegate.Permissions += $locationKey
 if (![GTX.Common.SiteAccess]::CanManageRole($delegate, $ordinaryRole) -or
     [GTX.Common.SiteAccess]::GrantableRolePermissions($delegate) -notcontains $locationKey) {
     throw 'A delegated role manager could not assign a Dashboard child permission they hold.'
+}
+$ordinaryRole.Permissions = @('Appraisal', $crewKey)
+if ([GTX.Common.SiteAccess]::CanManageRole($delegate, $ordinaryRole)) { throw 'Role management bypassed crew message access.' }
+$delegate.Permissions += $crewKey
+if (![GTX.Common.SiteAccess]::CanManageRole($delegate, $ordinaryRole) -or
+    [GTX.Common.SiteAccess]::GrantableRolePermissions($delegate) -notcontains $crewKey) {
+    throw 'A delegated role manager could not assign crew message access they hold.'
 }
 
 if ([GTX.Common.SiteAccess]::CanViewDashboardSection($null, $locationPermission) -or
@@ -170,4 +201,4 @@ foreach ($actorName in @('Owner', 'Manager', 'Detail Team', $null)) {
         }
     }
 }
-Write-Output 'PASS: role defaults, delegated role-management scope, Dashboard child permissions, reserved identity and pages, route mapping and hidden command-row administrator identity.'
+Write-Output 'PASS: role defaults, delegated role-management scope, crew message access, Dashboard child permissions, reserved identity and pages, route mapping and hidden command-row administrator identity.'

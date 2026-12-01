@@ -85,6 +85,15 @@
                             @Html.ValidationMessageFor(m => m.ConfirmPassword, "", new { @class = "text-danger small" })
                             <div class="small mt-2 text-muted" id="rolePasswordMatch" aria-live="polite" aria-atomic="true"><i class="bi bi-dash-circle me-1" aria-hidden="true"></i><span class="visually-hidden password-rule-status">Not checked: </span>Passwords match</div>
                         </div>
+                        @if (grantablePermissions.Contains(SiteAccess.CrewMessagesPermission)) {
+                            <div class="col-12">
+                                <div class="form-check form-switch role-editor-permission">
+                                    <input class="form-check-input" type="checkbox" name="Permissions" value="@SiteAccess.CrewMessagesPermission" id="permission-CrewMessages" checked="@permissions.Contains(SiteAccess.CrewMessagesPermission)" aria-describedby="permission-CrewMessages-description" />
+                                    <label class="form-check-label" for="permission-CrewMessages">Crew messages</label>
+                                    <div class="form-text" id="permission-CrewMessages-description">Allow this role to send and receive Rabinovich alerts.</div>
+                                </div>
+                            </div>
+                        }
                         @if (!ViewData.ModelState.IsValid) {
                             <div class="col-12">
                                 @Html.ValidationSummary(false, "", new { @class = "text-danger mt-1" })

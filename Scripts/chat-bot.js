@@ -10,6 +10,16 @@
         var $messages = $widget.find("[data-chat-messages]");
         var $chatForm = $widget.find("[data-chat-form]");
         var $message = $widget.find("#gtxChatMessage");
+        var $crewComposer = $widget.find("[data-chat-crew-compose]");
+        var $crewOpenButton = $widget.find("[data-chat-crew-open]");
+        var $crewDraft = $crewComposer.find("textarea");
+        var $crewFeedback = $crewComposer.find("[data-chat-crew-feedback]");
+        var crewStorageKey = "gtx-chat-crew-v1";
+        var crewRole = String($widget.attr("data-crew-role") || "");
+        var crewSeenKey = "gtx-chat-crew-notices-v1-" + crewRole;
+        var crewState = null;
+        var crewPollTimer = null;
+        var crewPollRequest = null;
         var $commandGuide = $widget.find("#gtxChatCommandGuide");
         var $commandGuideButton = $widget.find("[data-chat-help]");
         var $lead = $widget.find("[data-chat-lead]");
@@ -248,9 +258,13 @@
             }
         }
 
-        function openChat() {
+        function revealChatPanel() {
             $panel.prop("hidden", false);
             $launcher.attr("aria-expanded", "true").addClass("d-none");
+        }
+
+        function openChat() {
+            revealChatPanel();
             requestGreeting();
             saveChat();
             window.setTimeout(function () { $message.trigger("focus"); }, 50);
@@ -258,6 +272,7 @@
 
         function closeChat() {
             closeCommandGuide(false);
+            closeCrewComposer(false);
             $panel.prop("hidden", true);
             $launcher.attr("aria-expanded", "false").removeClass("d-none").trigger("focus");
             saveChat();
@@ -1056,6 +1071,130 @@
             $chatForm.removeClass("d-none");
         }
 
+        function openCrewComposer() {
+            closeCommandGuide(false);
+            $crewFeedback.text("");
+            $crewComposer.prop("hidden", false);
+            $crewOpenButton.attr("aria-expanded", "true");
+            $crewDraft.trigger("focus");
+        }
+
+        function closeCrewComposer(restoreFocus) {
+            if (!$crewComposer.length || $crewComposer.prop("hidden")) return;
+            $crewComposer.prop("hidden", true);
+            $crewOpenButton.attr("aria-expanded", "false");
+            if (restoreFocus) $crewOpenButton.trigger("focus");
+        }
+
+        function renderCrewMessage(item) {
+            var $entry = $("<div>", { "class": "gtx-chat-crew-entry text-bg-danger rounded-3 shadow-sm p-3 mb-2" });
+            var $heading = $("<div>", { "class": "d-flex align-items-start justify-content-between gap-2 mb-1" }).appendTo($entry);
+            $("<div>", { "class": "fw-semibold", text: "Crew message" }).appendTo($heading);
+            $("<button>", {
+                "class": "btn-close btn-close-white flex-shrink-0 opacity-100",
+                type: "button",
+                "aria-label": "Dismiss crew message"
+            }).on("click", function () {
+                var returnFocus = document.activeElement === this;
+                crewState.messages = crewState.messages.filter(function (message) { return message.id !== item.id; });
+                saveCrewState();
+                $entry.remove();
+                if (returnFocus) $panel.find("[data-chat-close]").trigger("focus");
+            }).appendTo($heading);
+            $("<div>", { "class": "gtx-chat-crew-text", text: item.text }).appendTo($entry);
+            $messages.append($entry);
+            scrollMessages();
+        }
+
+        function readCrewState() {
+            try { return JSON.parse(window.sessionStorage.getItem(crewStorageKey)); }
+            catch (_) { return null; }
+        }
+
+        function saveCrewState() {
+            try {
+                if (crewState) window.sessionStorage.setItem(crewStorageKey, JSON.stringify(crewState));
+                else window.sessionStorage.removeItem(crewStorageKey);
+            } catch (_) { /* Crew messages stay in this page when storage is unavailable. */ }
+        }
+
+        function clearCrewMessages() {
+            if (crewState) crewState.messages = [];
+            saveCrewState();
+            $messages.find(".gtx-chat-crew-entry").remove();
+        }
+
+        function isCrewMessage(item) {
+            return item && /^[a-f0-9-]{32,36}$/i.test(item.id)
+                && typeof item.text === "string" && item.text.length > 0 && item.text.length <= 280;
+        }
+
+        function claimCrewAutoOpen(id) {
+            try {
+                var ids = JSON.parse(window.localStorage.getItem(crewSeenKey) || "[]");
+                if (!Array.isArray(ids)) ids = [];
+                if (ids.indexOf(id) >= 0) return false;
+                ids.push(id);
+                window.localStorage.setItem(crewSeenKey, JSON.stringify(ids.slice(-200)));
+            } catch (_) { /* The current tab can still open the chat when storage is unavailable. */ }
+            return true;
+        }
+
+        function pollCrewMessages() {
+            if (!crewState || document.hidden || crewPollRequest) return;
+            crewPollRequest = $.ajax({
+                url: $widget.attr("data-crew-url"),
+                method: "GET",
+                cache: false,
+                dataType: "json",
+                timeout: 8000,
+                data: { since: crewState.since, roleId: crewRole }
+            }).done(function (items) {
+                if (document.hidden || !Array.isArray(items)) return;
+                var changed = false;
+                items.forEach(function (item) {
+                    if (!isCrewMessage(item) || crewState.seen.indexOf(item.id) >= 0) return;
+                    crewState.seen.push(item.id);
+                    crewState.messages.push(item);
+                    if (claimCrewAutoOpen(item.id) && $panel.prop("hidden")) revealChatPanel();
+                    renderCrewMessage(item);
+                    changed = true;
+                });
+                if (changed) {
+                    crewState.seen = crewState.seen.slice(-200);
+                    saveCrewState();
+                }
+            }).fail(function (xhr) {
+                if (xhr.status !== 401 && xhr.status !== 403 && xhr.status !== 404) return;
+                window.clearInterval(crewPollTimer);
+                crewState = null;
+                clearCrewMessages();
+            }).always(function () { crewPollRequest = null; });
+        }
+
+        function initializeCrewMessages() {
+            if (!crewRole || !$widget.attr("data-crew-url")) {
+                saveCrewState();
+                return;
+            }
+            var startedAt = Number($widget.attr("data-crew-started-at"));
+            var stored = readCrewState();
+            crewState = { role: crewRole, since: startedAt, messages: [], seen: [] };
+            if (stored && stored.role === crewRole && stored.since > 0 && stored.since <= startedAt) {
+                crewState.since = stored.since;
+                if (Array.isArray(stored.messages)) crewState.messages = stored.messages.filter(isCrewMessage);
+                if (Array.isArray(stored.seen)) crewState.seen = stored.seen.slice(-200);
+            }
+            crewState.messages.forEach(renderCrewMessage);
+            saveCrewState();
+            $(document).on("visibilitychange.gtxCrew", pollCrewMessages);
+            $(window).on("focus.gtxCrew", pollCrewMessages).on("pageshow.gtxCrew", function (event) {
+                if (event.originalEvent && event.originalEvent.persisted) pollCrewMessages();
+            });
+            crewPollTimer = window.setInterval(pollCrewMessages, 10000);
+            pollCrewMessages();
+        }
+
         function requestGreeting() {
             if (greetingRequested) return;
             greetingRequested = true;
@@ -1073,7 +1212,7 @@
                 var greeting = $.trim(String(data && (data.Reply || data.reply) || ""));
                 if (!greeting || conversation.length) return;
 
-                $messages.empty();
+                $messages.children().not(".gtx-chat-crew-entry").remove();
                 addMessage("assistant", greeting);
             }).fail(function () {
                 if (requestVersion === greetingRequestVersion) greetingRequested = false;
@@ -1180,7 +1319,51 @@
                 .nextUntil(".gtx-chat-command-guide-group")
                 .prop("hidden", expanded);
         });
-        $widget.on("click", "[data-chat-reset]", resetChat);
+        $widget.on("click", "[data-chat-reset]", function () {
+            clearCrewMessages();
+            closeCrewComposer(false);
+            $crewDraft.val("");
+            resetChat();
+        });
+        $crewOpenButton.on("click", function () { openCrewComposer(); });
+        $crewComposer.on("click", "[data-chat-crew-cancel]", function () { closeCrewComposer(true); });
+        $crewComposer.on("submit", function (event) {
+            event.preventDefault();
+            var text = $.trim($crewDraft.val());
+            if (!text) {
+                $crewFeedback.text("Enter a crew message.");
+                $crewDraft.trigger("focus");
+                return;
+            }
+            if (text.length > $crewDraft.prop("maxLength")) {
+                $crewFeedback.text("Use 280 characters or fewer.");
+                $crewDraft.trigger("focus");
+                return;
+            }
+
+            var $fields = $crewComposer.find("fieldset");
+            if ($fields.prop("disabled")) return;
+            $fields.prop("disabled", true);
+            $crewFeedback.text("");
+            $.ajax({
+                url: $widget.attr("data-crew-send-url"),
+                method: "POST",
+                data: {
+                    ChatRequestToken: $chatForm.find("input[name='ChatRequestToken']").val(),
+                    Message: text
+                }
+            }).done(function (data) {
+                if (!data || !(data.Success || data.success)) {
+                    var reply = data && (data.Reply || data.reply);
+                    $crewFeedback.text(reply || "The crew message could not be sent.");
+                    return;
+                }
+                $crewDraft.val("");
+                closeCrewComposer(true);
+            }).fail(function (xhr) {
+                $crewFeedback.text(errorMessage(xhr, "The crew message could not be sent."));
+            }).always(function () { $fields.prop("disabled", false); });
+        });
         $widget.on("click", "[data-chat-contact]", function () {
             closeCommandGuide(false);
             showContactForm("");
@@ -1198,7 +1381,10 @@
         });
 
         $widget.on("keydown", function (event) {
-            if (event.key === "Escape" && !$commandGuide.prop("hidden")) {
+            if (event.key === "Escape" && $crewComposer.length && !$crewComposer.prop("hidden")) {
+                event.preventDefault();
+                closeCrewComposer(true);
+            } else if (event.key === "Escape" && !$commandGuide.prop("hidden")) {
                 event.preventDefault();
                 closeCommandGuide();
             }
@@ -1288,5 +1474,6 @@
                 scrollMessages();
             }
         })();
+        initializeCrewMessages();
     });
 })(jQuery, window, document);
