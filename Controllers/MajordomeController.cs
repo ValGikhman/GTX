@@ -1436,8 +1436,11 @@ namespace GTX.Controllers
                 return Json(new {
                     success = true,
                     canRemoveBackground = true,
+                    accountVerified = true,
                     balance = credits.HasValue ? new { amount = credits.Value, unit = "CREDITS" } : null,
-                    balanceMessage = credits.HasValue ? null : "Leonardo did not report an API credit balance."
+                    estimatedImages = LeonardoBackgroundRemoval.EstimateRemainingImages(credits),
+                    creditsPerImage = credits.HasValue ? (int?)LeonardoBackgroundRemoval.EstimatedCreditsPerImage : null,
+                    balanceMessage = credits.HasValue ? null : "Key verified. View your balance in Leonardo API Access."
                 }, JsonRequestBehavior.AllowGet);
             }
             catch (Exception ex) {
@@ -1445,7 +1448,9 @@ namespace GTX.Controllers
                 return Json(new {
                     success = true,
                     canRemoveBackground = true,
-                    balanceMessage = "The Leonardo API credit balance could not be checked."
+                    balanceMessage = ex is LeonardoBackgroundRemoval.RequestException providerError
+                        ? providerError.UserMessage
+                        : "The Leonardo API credit balance could not be checked."
                 }, JsonRequestBehavior.AllowGet);
             }
         }
@@ -1540,7 +1545,7 @@ namespace GTX.Controllers
             }
             catch (LeonardoBackgroundRemoval.RequestException ex) {
                 Log(ex);
-                return Json(new { success = false, message = ex.Message, paymentRequired = ex.PaymentRequired });
+                return Json(new { success = false, message = ex.UserMessage, paymentRequired = ex.PaymentRequired });
             }
             catch (Exception ex) {
                 Log(ex);

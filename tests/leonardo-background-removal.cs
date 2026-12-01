@@ -29,11 +29,22 @@ internal static class LeonardoBackgroundRemovalTests {
         await CheckAccount("{\"user_details\":[{\"apiPaidTokens\":37,\"apiSubscriptionTokens\":5,\"paidTokens\":999}]}", 42m);
         await CheckAccount("{\"user_details\":[{\"apiPaidTokens\":0,\"apiSubscriptionTokens\":null}]}", 0m);
         await CheckAccount("{\"user_details\":[{\"apiPaidTokens\":null,\"paidTokens\":999,\"subscriptionTokens\":40}]}", null);
+        await CheckAccountFailure(HttpStatusCode.Unauthorized, "Majordome > Services > Remove Background");
+        await CheckAccountFailure(HttpStatusCode.Forbidden, "denied access to the balance (HTTP 403)");
+
+        Check(LeonardoBackgroundRemoval.EstimateRemainingImages(33235m) == 474m, "Estimate must round down to whole removals.");
+        Check(LeonardoBackgroundRemoval.EstimateRemainingImages(70m) == 1m, "An exact image charge must count as one removal.");
+        Check(LeonardoBackgroundRemoval.EstimateRemainingImages(69m) == 0m && LeonardoBackgroundRemoval.EstimateRemainingImages(-1m) == 0m,
+            "A balance below one image must report zero removals.");
+        Check(LeonardoBackgroundRemoval.EstimateRemainingImages(null) == null, "An unreported balance must leave the estimate unavailable.");
 
         await CheckPreview(null, new JObject { ["amount"] = "0.1047", ["unit"] = "DOLLARS" }, 0.1047m, "DOLLARS");
+        await CheckPreview(null, new JObject { ["amount"] = "0.1047", ["unit"] = "DOLLARS" }, 0.1047m, "DOLLARS", wrapped: true);
         await CheckPreview(SourceUrl, new JObject { ["amount"] = 2, ["unit"] = "CREDITS" }, 2m, "CREDITS");
         await CheckPreview(SourceUrl, new JObject { ["amount"] = "0.1047", ["unit"] = "UNRECOGNIZED" }, null, null);
+        await CheckPreview(null, new JObject { ["amount"] = 2, ["unit"] = "CREDITS" }, 2m, "CREDITS", inline: true);
 
+        await CheckFailure(HttpStatusCode.Unauthorized, "{\"error\":\"Authentication hook unauthorized this request\",\"code\":\"access-denied\"}", "Majordome > Services > Remove Background");
         await CheckFailure(HttpStatusCode.Forbidden, "non-JSON provider failure", "HTTP 403");
         await CheckFailure(HttpStatusCode.OK, "{\"errors\":[{\"message\":\"Unsupported image\",\"extensions\":{\"statusCode\":400}}]}", "Unsupported image");
         await CheckFailure(HttpStatusCode.OK, "{\"errors\":[{\"extensions\":{\"code\":\"INSUFFICIENT_CREDITS\"}}]}", "insufficient API credit", true);
@@ -41,7 +52,10 @@ internal static class LeonardoBackgroundRemovalTests {
         await CheckFailure(HttpStatusCode.PaymentRequired, "{}", "insufficient API credit", true);
         await CheckFailure((HttpStatusCode)429, "{}", "rate limiting");
         await CheckFailure(HttpStatusCode.OK, "{\"results\":[],\"blockedCount\":1}", "content policy");
+        await CheckFailure(HttpStatusCode.OK, "{\"generateSync\":{\"results\":[],\"blockedCount\":1}}", "content policy");
+        await CheckFailure(HttpStatusCode.OK, "{\"results\":[]}", "did not return a background-removal image");
         await CheckFailure(HttpStatusCode.OK, "{\"results\":[{\"url\":\"http://assets.example.test/result.png\"}]}", "usable background-removal image URL");
+        await CheckFailure(HttpStatusCode.OK, "{\"results\":[{\"dataB64\":\"invalid-inline-image-data\"}]}", "unreadable image data");
         await CheckFailure(HttpStatusCode.OK, ResultBody(null), "image download returned HTTP 403", assetStatus: HttpStatusCode.Forbidden);
 
         Console.WriteLine("PASS: Leonardo API credit balances, vehicle options, local and remote sources, credential-free downloads, costs, and provider failures.");
@@ -53,6 +67,8 @@ internal static class LeonardoBackgroundRemovalTests {
                 "Balance must use the read-only Leonardo account endpoint.");
             Check(request.Headers.Authorization?.Scheme == "Bearer" && request.Headers.Authorization.Parameter == ApiKey,
                 "The account request must use the trimmed Leonardo API key.");
+            Check(request.Headers.Accept.Any(header => header.MediaType == "application/json"),
+                "The account request must ask Leonardo for JSON.");
             return Task.FromResult(JsonResponse(HttpStatusCode.OK, body));
         });
         using (var client = new HttpClient(handler)) {
@@ -61,7 +77,22 @@ internal static class LeonardoBackgroundRemovalTests {
         }
     }
 
-    private static async Task CheckPreview(string imageUrl, JObject cost, decimal? expectedAmount, string expectedUnit) {
+    private static async Task CheckAccountFailure(HttpStatusCode status, string expectedMessage) {
+        const string providerResponse = "Provider detail must not be shown.";
+        using (var client = new HttpClient(new Handler(_ => Task.FromResult(JsonResponse(status, providerResponse))))) {
+            try {
+                await new LeonardoBackgroundRemoval(client).GetAvailableCreditsAsync(ApiKey);
+                throw new InvalidOperationException("Expected Leonardo to reject the account lookup.");
+            }
+            catch (LeonardoBackgroundRemoval.RequestException ex) {
+                Check(ex.Message.Contains(expectedMessage) && !ex.Message.Contains(providerResponse),
+                    "The account lookup must explain the access error without exposing the provider response.");
+            }
+        }
+    }
+
+    private static async Task CheckPreview(string imageUrl, JObject cost, decimal? expectedAmount, string expectedUnit,
+            bool inline = false, bool wrapped = false) {
         var handler = new Handler(async request => {
             if (request.Method == HttpMethod.Get) {
                 Check(request.RequestUri.AbsoluteUri == AssetUrl, "Download must use the returned presigned result URL.");
@@ -73,6 +104,7 @@ internal static class LeonardoBackgroundRemovalTests {
                 "Generation must use the Leonardo Sync endpoint.");
             Check(request.Headers.Authorization?.Scheme == "Bearer" && request.Headers.Authorization.Parameter == ApiKey,
                 "Generation must send the trimmed Leonardo key as a Bearer credential.");
+            Check(request.Headers.Accept.Any(header => header.MediaType == "application/json"), "Generation must ask Leonardo for JSON.");
             Check(request.Content.Headers.ContentType?.MediaType == "application/json", "Generation must use JSON.");
             var body = JObject.Parse(await request.Content.ReadAsStringAsync());
             Check((string)body["model"] == "remove-bg" && (bool)body["ephemeral"], "Generation must select ephemeral background removal.");
@@ -90,12 +122,13 @@ internal static class LeonardoBackgroundRemovalTests {
                 Check((string)input["type"] == "URL" && (string)input["url"] == imageUrl && input["data"] == null,
                     "A remote image must be sent as a URL without inline data.");
             }
-            return JsonResponse(HttpStatusCode.OK, ResultBody(cost));
+            return JsonResponse(HttpStatusCode.OK, ResultBody(cost, inline, wrapped));
         });
 
         using (var client = new HttpClient(handler)) {
             var preview = await new LeonardoBackgroundRemoval(client).GenerateAsync(" " + ApiKey + " ", imageUrl, imageUrl == null ? SourceBytes : null);
-            Check(handler.Calls == 2 && preview.Bytes.SequenceEqual(PreviewBytes), "The generated preview must contain the downloaded image bytes.");
+            Check(handler.Calls == (inline ? 1 : 2) && preview.Bytes.SequenceEqual(PreviewBytes),
+                "The preview must use the returned image without requesting another generation.");
             Check(preview.CostAmount == expectedAmount && preview.CostUnit == expectedUnit, "The provider's documented amount and unit must be preserved together.");
         }
     }
@@ -110,16 +143,21 @@ internal static class LeonardoBackgroundRemovalTests {
                 throw new InvalidOperationException("Expected Leonardo to reject the request.");
             }
             catch (LeonardoBackgroundRemoval.RequestException ex) {
-                Check(ex.Message.Contains(message) && ex.PaymentRequired == paymentRequired, "Unexpected Leonardo error: " + ex.Message);
+                Check(ex.UserMessage.Contains(message) && ex.PaymentRequired == paymentRequired, "Unexpected Leonardo error: " + ex.Message);
+                Check(!ex.Message.Contains("invalid-inline-image-data") && !ex.Message.Contains("http://assets.example.test/"),
+                    "Diagnostics must exclude URLs and inline image data.");
                 Check(handler.Calls == (assetStatus.HasValue ? 2 : 1), "Provider failures must not retry a potentially billable generation.");
             }
         }
     }
 
-    private static string ResultBody(JObject cost) {
-        var payload = new JObject { ["results"] = new JArray(new JObject { ["url"] = AssetUrl }) };
+    private static string ResultBody(JObject cost, bool inline = false, bool wrapped = false) {
+        var result = inline
+            ? new JObject { ["dataB64"] = Convert.ToBase64String(PreviewBytes) }
+            : new JObject { ["url"] = AssetUrl };
+        var payload = new JObject { ["results"] = new JArray(result) };
         if (cost != null) payload["cost"] = cost;
-        return payload.ToString();
+        return wrapped ? new JObject { ["generateSync"] = payload }.ToString() : payload.ToString();
     }
 
     private static HttpResponseMessage JsonResponse(HttpStatusCode status, string body) =>

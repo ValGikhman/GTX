@@ -305,7 +305,7 @@
                 <div class="mt-4 d-flex flex-column flex-grow-1">
                     <div class="health-token-value" aria-live="polite">
                         <div id="removeBgBalanceCount" class="kpi-value">@HealthWaiting()</div>
-                        <div class="health-token-unit">API credits available</div>
+                        <div id="removeBgBalanceUnit" class="health-token-unit d-none"></div>
                     </div>
                     <div id="removeBgBalanceDetail" class="kpi-sub mt-2">Checking Leonardo balance...</div>
                     <a class="small mt-2" href="https://app.leonardo.ai/api-access" target="_blank" rel="noopener noreferrer">View USD balance in Leonardo API Access</a>
@@ -564,11 +564,14 @@
         const $button = $("#btnRefreshRemoveBgBalance");
         if (!$button.length || $button.prop("disabled")) return;
         const $count = $("#removeBgBalanceCount");
+        const $unit = $("#removeBgBalanceUnit");
         const $detail = $("#removeBgBalanceDetail");
         const originalHtml = $button.html();
 
         $button.prop("disabled", true)
             .html('<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Checking...');
+        setHealthValue($count, null, "waiting");
+        $unit.addClass("d-none");
         $detail.text("Checking Leonardo balance...");
 
         $.ajax({
@@ -587,12 +590,24 @@
 
                 const balance = response.balance;
                 const amount = balance?.amount == null || balance.amount === "" ? NaN : Number(balance.amount);
-                if (Number.isFinite(amount) && balance.unit === "CREDITS") {
-                    setHealthValue($count, amount.toLocaleString("en-US", { maximumFractionDigits: 4 }));
+                const credits = Number.isFinite(amount) && balance.unit === "CREDITS"
+                    ? amount.toLocaleString("en-US", { maximumFractionDigits: 4 }) : "";
+                const estimate = response.estimatedImages;
+                if (Number.isSafeInteger(estimate) && estimate >= 0) {
+                    setHealthValue($count, estimate.toLocaleString("en-US"));
+                    $unit.text(`estimated image${estimate === 1 ? "" : "s"} remaining`).removeClass("d-none");
+                    $detail.text(credits && response.creditsPerImage > 0
+                        ? `${credits} credits at ${response.creditsPerImage} per image` : "");
+                } else if (credits) {
+                    setHealthValue($count, credits);
+                    $unit.text("API credits available").removeClass("d-none");
+                    $detail.text("");
+                } else if (response.accountVerified === true) {
+                    setHealthValue($count, "Key verified");
                     $detail.text("");
                 } else {
                     setHealthValue($count, null);
-                    $detail.text(response.balanceMessage || "Leonardo did not report an API credit balance.");
+                    $detail.text(response.balanceMessage || "Unable to check Leonardo balance.");
                 }
             })
             .fail(function (xhr) {

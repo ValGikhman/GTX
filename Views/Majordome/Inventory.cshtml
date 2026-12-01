@@ -2213,7 +2213,8 @@
     function getMajordomeRemoveBackgroundAccountLabel(job) {
         if (job.accountError) return "Unavailable";
         if (!job.accountReady) return "Checking configuration...";
-        return job.openingBalance ? `${job.openingBalance} before this batch` : "Configured";
+        const openingLabel = job.openingEstimate || job.openingBalance;
+        return openingLabel ? `${openingLabel} before this batch` : "Configured";
     }
 
     function renderMajordomeRemoveBackgroundSelection(job) {
@@ -2919,6 +2920,7 @@
                     }
                     if (majordomeBulkJob !== job) return;
 
+                    job.openingEstimate = formatEstimatedBackgroundRemovalImages(account.estimatedImages);
                     job.openingBalance = formatBackgroundRemovalAmount(account.balance);
                     job.accountReady = true;
                     $("#majordomeBulkPreview .js-remove-bg-token-card-count").text(getMajordomeRemoveBackgroundAccountLabel(job));
