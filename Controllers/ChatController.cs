@@ -25,6 +25,7 @@ namespace GTX.Controllers
         private const string RequestTokenSessionKey = "GTX:ChatRequestToken";
         private const string PromptCacheKey = "gtx-dealership-chat-v1";
         private const string DefaultChatModel = "gpt-5-mini";
+        private const int CrewMessageLimit = 280;
         private const int MaxToolRounds = 2;
         private const string CarGurusUnavailable = "I couldn't reach CarGurus for this search. Please try again later.";
         private const string CarGurusNoListings = "CarGurus found no listings matching this search.";
@@ -261,6 +262,49 @@ namespace GTX.Controllers
             finally
             {
                 ChatProgressController.Clear(progressId);
+            }
+        }
+
+        [HttpPost]
+        public ActionResult SendCrewMessage(ChatBotRequest request)
+        {
+            Response.Cache.SetNoStore();
+            Response.TrySkipIisCustomErrors = true;
+
+            if (request == null || !HasValidRequestToken(request.ChatRequestToken))
+            {
+                Response.StatusCode = (int)HttpStatusCode.Forbidden;
+                return Json(new ChatBotResponse { Success = false, Reply = "Please refresh the page and try again." });
+            }
+
+            if (!AllowRequest("chat", 20, TimeSpan.FromMinutes(1)))
+            {
+                Response.StatusCode = 429;
+                return Json(new ChatBotResponse { Success = false, Reply = "Please wait a moment before sending another message." });
+            }
+
+            try
+            {
+                if (!SiteAccess.CanSendCrewMessages(SiteAccess.Current(Request)))
+                {
+                    Response.StatusCode = (int)HttpStatusCode.Forbidden;
+                    return Json(new ChatBotResponse { Success = false, Reply = "Your role needs crew access to send.\nAsk an admin to switch it on, my friend." });
+                }
+
+                var message = request.Message?.Trim();
+                if (!ModelState.IsValid || string.IsNullOrEmpty(message) || message.Length > CrewMessageLimit)
+                {
+                    Response.StatusCode = (int)HttpStatusCode.BadRequest;
+                    return Json(new ChatBotResponse { Success = false, Reply = "Use 1 to 280 characters in your note.\nKeep it short and we'll stay afloat." });
+                }
+
+                ChatProgressController.PublishCrewMessage(message);
+                return Json(new ChatBotResponse { Success = true });
+            }
+            catch (Exception)
+            {
+                Response.StatusCode = (int)HttpStatusCode.InternalServerError;
+                return Json(new ChatBotResponse { Success = false, Reply = "The crew message could not be sent. Please try again." });
             }
         }
 

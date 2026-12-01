@@ -84,6 +84,8 @@ INSERT dbo.SiteRole(Name,PasswordHash,Revision,Permissions) VALUES
     # Inject this connection without invoking the constructor's app-config lookup.
     $store = [Runtime.Serialization.FormatterServices]::GetUninitializedObject([GTX.SiteRoleStore])
     $store.connectionString = $testConnectionString
+    $findForAccess = [GTX.SiteRoleStore].GetMethod('FindForAccess', [Reflection.BindingFlags]'NonPublic,Instance')
+    if (!$findForAccess) { throw 'The single-role access lookup is missing.' }
     $roles = @($store.All())
     if ($roles.Count -ne 3 -or @($roles | Where-Object { $_.Name -ieq 'Majordome' }).Count) {
         throw 'The built-in account or an impostor database record appeared in editable roles.'
@@ -94,10 +96,23 @@ INSERT dbo.SiteRole(Name,PasswordHash,Revision,Permissions) VALUES
     }
     $owner = $roles | Where-Object Name -eq 'Owner'
     if ($owner.Revision -cne 'owner-before-migration') { throw 'Permission migration unnecessarily changed the Owner password revision.' }
+    $accessRole = $findForAccess.Invoke($store, [object[]]@($owner.Id))
+    if (!$accessRole -or $accessRole.Id -ne $owner.Id -or $accessRole.Name -cne 'Owner' -or
+        $accessRole.Revision -cne $owner.Revision -or ($accessRole.Permissions -join ',') -cne $expectedPermissions -or
+        $null -ne $accessRole.PasswordHash) {
+        throw 'The access lookup did not return the requested role and its current permissions without credentials.'
+    }
+    $impostorId = [int](Invoke-RoleSql $testConnectionString "SELECT Id FROM dbo.SiteRole WHERE Name=N'Majordome'" -Scalar)
+    foreach ($unavailableRoleId in @([int]::MaxValue, $builtIn.Id, $impostorId)) {
+        if ($null -ne $findForAccess.Invoke($store, [object[]]@($unavailableRoleId))) {
+            throw "The access lookup returned an unavailable role ID $unavailableRoleId."
+        }
+    }
     $initialized = [GTX.SiteRoleStore].GetField('Initialized', [Reflection.BindingFlags]'NonPublic,Static').GetValue($null)
     $locationKey = [GTX.Common.MajordomeMenu]::DashboardSectionKey([GTX.Common.DashboardPermission]::LocationCode)
     $profilePermission = [GTX.Common.MajordomeItem]::Profile
     $profileKey = [GTX.Common.MajordomeMenu]::PermissionKey($profilePermission)
+    $crewKey = [GTX.Common.SiteAccess]::CrewMessagesPermission
 
     # Simulate an existing database that already completed the ordinary menu and Dashboard migrations.
     Invoke-RoleSql $testConnectionString @'
@@ -119,14 +134,23 @@ DELETE FROM dbo.SiteRoleSetup WHERE Id=4;
     if (($owner.Permissions -join ',') -cne 'Profile,Appraisal' -or [GTX.Common.SiteAccess]::Can($owner, $profilePermission)) {
         throw 'Legacy Profile data was removed or activated without an explicit grant.'
     }
-    $owner.Permissions = @('Appraisal', $profileKey)
+    $owner.Permissions = @('Appraisal', $profileKey, $crewKey)
     $store.Save($owner, $builtIn)
-    $owner = $store.All() | Where-Object Name -eq 'Owner'
+    $owner = $findForAccess.Invoke($store, [object[]]@($owner.Id))
     if (![GTX.Common.SiteAccess]::Can($owner, $profilePermission)) { throw 'Majordome could not grant Profile to the existing Owner.' }
+    if (![GTX.Common.SiteAccess]::CanReceiveCrewMessages($owner) -or
+        ![GTX.Common.SiteAccess]::CanSendCrewMessages($owner) -or $owner.Revision -cne 'owner-before-migration') {
+        throw 'The crew message permission did not persist or the password revision changed.'
+    }
     $owner.Permissions = @('VinDecoder', 'InventoryDashboard')
     $store.Save($owner, $builtIn)
-    $owner = $store.All() | Where-Object Name -eq 'Owner'
+    $owner = $findForAccess.Invoke($store, [object[]]@($owner.Id))
+    if (!$owner -or ($owner.Permissions -join ',') -cne 'VinDecoder,InventoryDashboard') {
+        throw 'The access lookup did not return the updated role permissions after revocation.'
+    }
     if ([GTX.Common.SiteAccess]::Can($owner, $profilePermission)) { throw 'Revoked Profile access remained active for Owner.' }
+    if ([GTX.Common.SiteAccess]::CanReceiveCrewMessages($owner) -or
+        [GTX.Common.SiteAccess]::CanSendCrewMessages($owner)) { throw 'Revoked crew message access remained active for Owner.' }
     $manager.Permissions = @('Appraisal', $locationKey)
     $store.Save($manager, $builtIn)
 
@@ -161,6 +185,7 @@ DELETE FROM dbo.SiteRoleSetup WHERE Id=4;
 
     $store.Delete($owner.Id, $builtIn)
     if (@($store.All() | Where-Object Name -eq 'Owner').Count) { throw 'Owner could not be deleted as an ordinary role.' }
+    if ($null -ne $findForAccess.Invoke($store, [object[]]@($owner.Id))) { throw 'The access lookup returned the deleted role.' }
     $replacement = New-Object GTX.Models.SiteRoleModel
     $replacement.Name = 'Owner'
     $replacement.Password = 'Replacement-Owner-Test44!'
@@ -181,7 +206,7 @@ DELETE FROM dbo.SiteRoleSetup WHERE Id=4;
     Assert-RoleRejected 'editing the built-in account' { $store.Save($builtIn, $builtIn) }
     Assert-RoleRejected 'deleting the built-in account' { $store.Delete($builtIn.Id, $builtIn) }
     $impostor = New-Object GTX.Models.SiteRoleModel
-    $impostor.Id = [int](Invoke-RoleSql $testConnectionString "SELECT Id FROM dbo.SiteRole WHERE Name=N'Majordome'" -Scalar)
+    $impostor.Id = $impostorId
     $impostor.Name = 'Pretend Admin'
     Assert-RoleRejected 'editing an existing reserved-name database record' { $store.Save($impostor, $builtIn) }
     Assert-RoleRejected 'deleting an existing reserved-name database record' { $store.Delete($impostor.Id, $builtIn) }
@@ -235,7 +260,7 @@ DELETE FROM dbo.SiteRoleSetup WHERE Id=4;
     $child = $store.All() | Where-Object Name -eq 'Delegated Appraiser'
     if (!$child -or ($child.Permissions -join ',') -cne 'Appraisal') { throw 'Delegated role creation did not persist.' }
 
-    foreach ($unavailablePermission in @('Roles', 'VinDecoder', $profileKey)) {
+    foreach ($unavailablePermission in @('Roles', 'VinDecoder', $profileKey, $crewKey)) {
         $child.Permissions = @('Appraisal', $unavailablePermission)
         Assert-RoleRejected "delegating $unavailablePermission outside the manager's scope" {
             $store.Save($child, $delegate)
@@ -274,7 +299,7 @@ DELETE FROM dbo.SiteRoleSetup WHERE Id=4;
     $manager = $store.All() | Where-Object Name -eq 'Manager'
     if ([GTX.Common.SiteAccess]::Can($manager, [GTX.Common.MajordomeItem]::Roles)) { throw 'Revoked Roles access remained active.' }
 
-    Write-Output 'PASS: isolated legacy migrations, editable Owner, reserved identity, and delegated role grants, scope, and revocation.'
+    Write-Output 'PASS: isolated legacy migrations, single-role access lookup, editable Owner, reserved identity, and delegated role grants, scope, and revocation.'
 }
 finally {
     [Environment]::SetEnvironmentVariable('GTX_MAJORDOME_PASSWORD_HASH', $previousHash, 'Process')

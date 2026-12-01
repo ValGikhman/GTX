@@ -19,6 +19,9 @@
 
 .gtx-chat[data-chat-corner$="left"] { left: var(--gtx-chat-gap); right: auto; }
 .gtx-chat[data-chat-corner^="top"] { top: calc(var(--gtx-header-height, 0px) + var(--gtx-chat-gap)); bottom: auto; }
+
+.gtx-chat-crew-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+
 .gtx-chat-launcher,
 .gtx-chat-header { touch-action: none; cursor: grab; user-select: none; }
 .gtx-chat.is-dragging .gtx-chat-launcher,
