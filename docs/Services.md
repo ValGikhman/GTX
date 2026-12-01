@@ -39,6 +39,22 @@ off Cloudflare uses native images and blocks R2/cache operations. Turning off Re
 Background hides both gallery and batch actions and rejects new removal/confirmation
 requests; preview/cancellation remain available for cleanup.
 
+## Configure background removal
+
+In Leonardo's API Access page, add API credit and create an API key. Sign in to GTX
+as Majordome and open **Services**. Enter the key on the **Remove Background**
+card, turn on **Enabled**, and select **Save**. Existing `RemoveBg:Enabled` values
+carry over. The card uses `Leonardo:ApiKey` in the private settings file. It ignores
+retired remove.bg credentials and endpoint overrides. [Leonardo API setup](https://docs.leonardo.ai/docs/getting-started)
+
+Health and the removal windows show estimated images remaining and the estimated
+USD price per background removal. GTX calculates the image estimate using the observed rate
+of 70 credits per removal and uses Leonardo's published USD price. The
+single-photo window refreshes the estimate after each preview and shows the USD
+charge when Leonardo reports one. Check Leonardo API Access for the pay-as-you-go
+USD balance. [Leonardo background removal pricing](https://docs.leonardo.ai/docs/migrate-from-the-removebg-api-to-leonardoai) and
+[Leonardo billing guide](https://docs.leonardo.ai/docs/payg-guide)
+
 ## Upgrade an existing host
 
 Before publishing the cleaned Web.config, export that host's current settings:
@@ -48,10 +64,10 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File Scripts/Export-ServiceCo
 ```
 
 Run the script from the built application checkout; the path arguments identify the
-host's existing configuration. It preserves that host's credentials, URLs, flags,
+host's existing configuration. It preserves supported credentials, URLs, flags,
 and numeric settings and imports legacy R2 credential files if needed. It never
 prints credential values or overwrites an existing Services.config. If no old
-RemoveBg switch exists, its initial state follows whether an API key was configured.
+RemoveBg switch exists, its initial state follows whether a Leonardo API key was configured.
 After verifying the private file exists, deploy the new application and open Services.
 Provision this private file separately on each host and preserve it during later deployments.
 

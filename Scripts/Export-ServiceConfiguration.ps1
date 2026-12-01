@@ -30,7 +30,7 @@ foreach ($setting in $source.SelectNodes('/configuration/appSettings/add')) {
     $key = $setting.GetAttribute('key')
     if ($values.Contains($key)) { $legacy[$key] = $setting.GetAttribute('value'); $values[$key] = $legacy[$key] }
 }
-if (!$legacy.ContainsKey('RemoveBg:Enabled')) { $values['RemoveBg:Enabled'] = if ([string]::IsNullOrWhiteSpace($values['RemoveBg:ApiKey'])) { 'false' } else { 'true' } }
+if (!$legacy.ContainsKey('RemoveBg:Enabled')) { $values['RemoveBg:Enabled'] = if ([string]::IsNullOrWhiteSpace($values['Leonardo:ApiKey'])) { 'false' } else { 'true' } }
 
 # Preserve earlier R2 credential-file installations before removing that runtime fallback.
 $appRoot = [IO.Path]::GetDirectoryName($sourcePath)
@@ -66,8 +66,10 @@ finally { if ([IO.File]::Exists($temporary)) { [IO.File]::Delete($temporary) } }
 Write-Output "Exported $($values.Count) service settings to the private configuration file."
 
 if ($RemoveFromWebConfig) {
+    $retiredRemoveBgKeys = @('RemoveBg:ApiKey', 'RemoveBg:Endpoint', 'RemoveBg:AccountEndpoint')
     foreach ($setting in @($source.SelectNodes('/configuration/appSettings/add'))) {
-        if ($values.Contains($setting.GetAttribute('key'))) { [void]$setting.ParentNode.RemoveChild($setting) }
+        $key = $setting.GetAttribute('key')
+        if ($values.Contains($key) -or $retiredRemoveBgKeys -ccontains $key) { [void]$setting.ParentNode.RemoveChild($setting) }
     }
     $sourceTemporary = $sourcePath + '.' + [Guid]::NewGuid().ToString('N') + '.tmp'
     try {
@@ -75,5 +77,5 @@ if ($RemoveFromWebConfig) {
         [IO.File]::Replace($sourceTemporary, $sourcePath, [NullString]::Value)
     }
     finally { if ([IO.File]::Exists($sourceTemporary)) { [IO.File]::Delete($sourceTemporary) } }
-    Write-Output 'Removed the exported service settings from Web.config.'
+    Write-Output 'Removed exported service settings and retired remove.bg settings from Web.config.'
 }

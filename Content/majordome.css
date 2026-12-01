@@ -453,36 +453,6 @@ html[data-background-theme="dark"] .majordome-inventory-appraisal .appraisal-com
 .majordome-remove-bg-token-total {
     font-size: 1.15rem;
     line-height: 1.15;
-    transform-origin: left center;
-}
-
-.majordome-remove-bg-token-total.is-decreasing {
-    animation: majordome-token-decrease .9s ease both;
-}
-
-@keyframes majordome-token-decrease {
-    0% {
-        color: inherit;
-        transform: scale(1);
-    }
-    35% {
-        color: #dc3545;
-        transform: scale(1.2);
-    }
-    70% {
-        color: #f59e0b;
-        transform: scale(.96);
-    }
-    100% {
-        color: inherit;
-        transform: scale(1);
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .majordome-remove-bg-token-total.is-decreasing {
-        animation: none;
-    }
 }
 
 .majordome-remove-bg-switch-wrap .form-switch {
@@ -1963,11 +1933,6 @@ html[data-background-theme="dark"] .majordome-workspace > #myTab.nav.nav-tabs.no
         font-weight: 850;
         line-height: 1.2;
         margin-top: .08rem;
-        transform-origin: left center;
-    }
-
-    .majordome-remove-bg-token-card-count.is-updated {
-        animation: majordome-token-count-update .55s ease;
     }
 
     .majordome-remove-bg-token-card-detail {
@@ -2224,26 +2189,6 @@ html[data-background-theme="dark"] .majordome-workspace > #myTab.nav.nav-tabs.no
             display: inline-flex;
             height: var(--majordome-summary-control-height);
         }
-
-        #majordomeBulkProgressSummary .js-remove-bg-token-count.is-updated {
-            animation: majordome-token-count-update .55s ease;
-        }
-
-    @keyframes majordome-token-count-update {
-        0% {
-            transform: scale(1);
-        }
-
-        45% {
-            box-shadow: 0 0 0 .3rem rgba(var(--bs-primary-rgb), .18);
-            transform: scale(1.08);
-        }
-
-        100% {
-            box-shadow: var(--majordome-summary-control-shadow);
-            transform: scale(1);
-        }
-    }
 
     #majordomeBulkProgressBar {
         background: var(--gtx-grad, var(--bs-primary, #0d6efd));

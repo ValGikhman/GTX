@@ -1087,6 +1087,17 @@ async function rotateImage(file, degrees, triggerElement) {
     }
 }
 
+function formatBackgroundRemovalUsd(value) {
+    if (typeof value === "string" && value.trim()) value = Number(value);
+    if (!Number.isFinite(value) || value < 0) return "";
+    return value.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 4 });
+}
+
+function formatEstimatedBackgroundRemovalImages(count) {
+    if (!Number.isSafeInteger(count) || count < 0) return "";
+    return `${count.toLocaleString("en-US")} estimated image${count === 1 ? "" : "s"}`;
+}
+
 function showRemoveBackgroundConfirmation(options) {
     if (!(window.gtx && window.gtx.removeBgEnabled === true))
         return Promise.resolve({ useImage: false, previewToken: "" });
@@ -1126,9 +1137,13 @@ function showRemoveBackgroundConfirmation(options) {
                             <div class="majordome-remove-bg-balance" aria-live="polite">
                                 <span class="majordome-remove-bg-balance-icon" aria-hidden="true"><i class="bi bi-coin"></i></span>
                                 <div>
-                                    <div class="small text-body-secondary">Total tokens left</div>
-                                    <div class="fw-bold majordome-remove-bg-token-total">Checking...</div>
-                                    <div class="small text-body-secondary majordome-remove-bg-token-detail">Contacting remove.bg</div>
+                                    <div class="small text-body-secondary">Leonardo API</div>
+                                    <div class="fw-bold majordome-remove-bg-token-total">Checking images remaining...</div>
+                                    <div class="small text-body-secondary majordome-remove-bg-estimate-detail"></div>
+                                    <div class="small text-body-secondary">The charge applies when you click Remove, even if you keep the original.</div>
+                                    <div class="small text-body-secondary majordome-remove-bg-token-detail"></div>
+                                    <a class="small link-secondary me-2" href="https://app.leonardo.ai/api-access" target="_blank" rel="noopener noreferrer">USD balance</a>
+                                    <a class="small link-secondary" href="https://app.leonardo.ai/api-access/pricing-calculator" target="_blank" rel="noopener noreferrer">API pricing</a>
                                 </div>
                             </div>
                             <div class="majordome-remove-bg-stage is-loading" aria-live="polite">
@@ -1158,8 +1173,9 @@ function showRemoveBackgroundConfirmation(options) {
         });
         var $switch = $modal.find(".majordome-remove-bg-switch");
         var $status = $modal.find(".majordome-remove-bg-status");
-        var $tokenTotal = $modal.find(".majordome-remove-bg-token-total");
-        var $tokenDetail = $modal.find(".majordome-remove-bg-token-detail");
+        var $balance = $modal.find(".majordome-remove-bg-token-total");
+        var $estimateDetail = $modal.find(".majordome-remove-bg-estimate-detail");
+        var $billingDetail = $modal.find(".majordome-remove-bg-token-detail");
         var $stage = $modal.find(".majordome-remove-bg-stage");
         var $processing = $modal.find(".majordome-remove-bg-processing");
         var $processingText = $modal.find(".majordome-remove-bg-processing-text");
@@ -1172,9 +1188,6 @@ function showRemoveBackgroundConfirmation(options) {
         var useImage = false;
         var processing = false;
         var accountReady = false;
-        var totalTokens = 0;
-        var paidCredits = 0;
-        var freeCalls = 0;
         var originalImageLoading = true;
         var settled = false;
 
@@ -1208,74 +1221,40 @@ function showRemoveBackgroundConfirmation(options) {
             updateLoadingState();
         }
 
-        function formatTokenCount(value) {
-            var count = Number(value);
-            if (!Number.isFinite(count)) return "0";
-            return Number.isInteger(count) ? count.toString() : count.toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
-        }
-
         function updateSwitchAvailability() {
             $switch.prop("disabled", processing || !accountReady || !!previewToken);
         }
 
-        function renderTokenBalance(detailText) {
-            $tokenTotal.text(formatTokenCount(totalTokens));
-            $tokenDetail.text(detailText || `${formatTokenCount(paidCredits)} credits + ${formatTokenCount(freeCalls)} free calls`);
-        }
-
-        function animateTokenDecrement() {
-            var startTokens = Math.max(0, Number(totalTokens) || 0);
-            var endTokens = Math.max(0, startTokens - 1);
-
-            $tokenTotal.removeClass("is-decreasing");
-            void $tokenTotal.get(0).offsetWidth;
-            $tokenTotal.addClass("is-decreasing");
-            $tokenDetail.text("1 token used for this background removal");
-
-            window.setTimeout(function () {
-                totalTokens = endTokens;
-                $tokenTotal.text(formatTokenCount(totalTokens));
-            }, 300);
-
-            window.setTimeout(function () {
-                $tokenTotal.removeClass("is-decreasing");
-            }, 950);
-        }
-
-        async function loadTokenBalance() {
-            accountReady = false;
-            updateSwitchAvailability();
-            $status.text("Checking remove.bg token balance...");
-
+        async function loadAccountBalance(refreshing) {
+            if (refreshing) {
+                $balance.text("Refreshing images remaining...");
+            }
             try {
                 if (typeof settings.getAccountInfo !== "function") {
-                    throw new Error("The remove.bg balance check is unavailable.");
+                    throw new Error("The Leonardo configuration check is unavailable.");
                 }
 
                 var response = await settings.getAccountInfo();
-                if (!response || !response.success) {
-                    throw new Error((response && response.message) || "Unable to load the remove.bg balance.");
+                if (settled) return;
+                if (!response || !response.success || response.canRemoveBackground !== true) {
+                    throw new Error((response && response.message) || "Background removal is unavailable.");
                 }
 
-                totalTokens = Number(response.totalTokens) || 0;
-                paidCredits = Number(response.credits) || 0;
-                freeCalls = Number(response.freeCalls) || 0;
-                accountReady = response.canRemoveBackground === true && totalTokens > 0;
-                renderTokenBalance();
-
-                if (accountReady) {
-                    $status.text("Switch to Remove to create a preview.");
-                } else {
-                    $status.text("No remove.bg tokens are available.");
-                    $error.removeClass("d-none").text("Add remove.bg credits or wait for free calls to renew before removing a background.");
-                }
+                accountReady = true;
+                var estimate = formatEstimatedBackgroundRemovalImages(response.estimatedImages);
+                var estimatedPrice = formatBackgroundRemovalUsd(response.estimatedPricePerImageUsd);
+                var unavailableMessage = response.accountVerified !== true && response.balanceMessage;
+                $balance.text(estimate ? `${estimate} remaining` : (unavailableMessage || "Image estimate unavailable"));
+                if (estimatedPrice) $estimateDetail.text(`Estimated ${estimatedPrice} per background removal.`);
             } catch (err) {
-                $tokenTotal.text("Unavailable");
-                $tokenDetail.text("Balance check failed");
-                $status.text("Background removal is unavailable until the token balance can be verified.");
-                $error.removeClass("d-none").text(err.message || "Unable to load the remove.bg token balance.");
+                if (settled) return;
+                $balance.text("Image estimate unavailable");
+                if (!refreshing) {
+                    $status.text("Background removal is unavailable.");
+                    $error.removeClass("d-none").text(err.message || "Unable to check Leonardo configuration.");
+                }
             } finally {
-                updateSwitchAvailability();
+                if (!settled) updateSwitchAvailability();
             }
         }
 
@@ -1320,8 +1299,9 @@ function showRemoveBackgroundConfirmation(options) {
                     throw new Error("The server did not return a background-removal preview.");
                 }
 
+                var cost = response.cost?.unit === "DOLLARS" ? formatBackgroundRemovalUsd(response.cost.amount) : "";
+                $billingDetail.text(cost ? `Actual removal charge ${cost}.` : "");
                 await showPreview(previewUrl);
-                animateTokenDecrement();
                 $status.text(canSave
                     ? "Preview ready. Choose which image you want to keep."
                     : "Preview ready. Saving is available on staging or production where picture storage is connected.");
@@ -1335,7 +1315,7 @@ function showRemoveBackgroundConfirmation(options) {
                 $error.removeClass("d-none").text(err.message || "Failed to remove the image background.");
             } finally {
                 setProcessing(false);
-                updateSwitchAvailability();
+                if (previewToken) loadAccountBalance(true);
             }
         });
 
@@ -1361,7 +1341,7 @@ function showRemoveBackgroundConfirmation(options) {
         });
 
         modal.show();
-        loadTokenBalance();
+        loadAccountBalance(false);
     });
 }
 

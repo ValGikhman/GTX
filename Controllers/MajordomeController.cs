@@ -35,8 +35,7 @@ namespace GTX.Controllers
         private const int UploadPngCompressionLevel = 9;
         private const string UploadJpegExtension = ".jpg";
         private const string UploadPngExtension = ".png";
-        private static string RemoveBgEndpoint => ServiceConfiguration.Get("RemoveBg:Endpoint");
-        private static string RemoveBgAccountEndpoint => ServiceConfiguration.Get("RemoveBg:AccountEndpoint");
+        private const string MissingLeonardoKeyMessage = "Add a Leonardo API key in Majordome > Services > Remove Background.";
         private const int QrTextMaxLength = 2048;
         private static readonly HttpClient OpenAiStoryClient = new HttpClient { Timeout = System.Threading.Timeout.InfiniteTimeSpan };
 
@@ -1427,55 +1426,34 @@ namespace GTX.Controllers
         public async Task<ActionResult> GetRemoveBgAccount() {
             if (!ServiceConfiguration.Enabled("RemoveBg:Enabled"))
                 return Json(new { success = false, message = "Background removal is disabled." }, JsonRequestBehavior.AllowGet);
-            var apiKey = ServiceConfiguration.Get("RemoveBg:ApiKey");
+            var apiKey = ServiceConfiguration.Get("Leonardo:ApiKey");
             if (string.IsNullOrWhiteSpace(apiKey)) {
-                return Json(new { success = false, message = "The remove.bg API key is not configured." }, JsonRequestBehavior.AllowGet);
+                return Json(new { success = false, message = MissingLeonardoKeyMessage }, JsonRequestBehavior.AllowGet);
             }
 
             try {
-                using (var client = new HttpClient()) {
-                    client.Timeout = TimeSpan.FromSeconds(20);
-                    client.DefaultRequestHeaders.Add("X-Api-Key", apiKey.Trim());
-
-                    using (var response = await client.GetAsync(RemoveBgAccountEndpoint)) {
-                        var responseText = await response.Content.ReadAsStringAsync();
-                        if (!response.IsSuccessStatusCode) {
-                            var providerMessage = string.IsNullOrWhiteSpace(responseText)
-                                ? response.ReasonPhrase
-                                : responseText;
-                            if (providerMessage != null && providerMessage.Length > 500) {
-                                providerMessage = providerMessage.Substring(0, 500);
-                            }
-
-                            return Json(new {
-                                success = false,
-                                message = $"remove.bg returned {(int)response.StatusCode}: {providerMessage}"
-                            }, JsonRequestBehavior.AllowGet);
-                        }
-
-                        var payload = JsonConvert.DeserializeObject<JObject>(responseText);
-                        var attributes = payload?["data"]?["attributes"];
-                        var credits = attributes?["credits"];
-                        var api = attributes?["api"];
-                        var creditTotal = credits?["total"]?.Value<decimal?>() ?? 0m;
-                        var freeCalls = api?["free_calls"]?.Value<decimal?>() ?? 0m;
-
-                        return Json(new {
-                            success = true,
-                            totalTokens = creditTotal + freeCalls,
-                            credits = creditTotal,
-                            freeCalls,
-                            subscriptionCredits = credits?["subscription"]?.Value<decimal?>() ?? 0m,
-                            payAsYouGoCredits = credits?["payg"]?.Value<decimal?>() ?? 0m,
-                            enterpriseCredits = credits?["enterprise"]?.Value<decimal?>() ?? 0m,
-                            canRemoveBackground = creditTotal > 0m || freeCalls > 0m
-                        }, JsonRequestBehavior.AllowGet);
-                    }
-                }
+                var credits = await LeonardoBackgroundRemoval.Instance.GetAvailableCreditsAsync(apiKey);
+                return Json(new {
+                    success = true,
+                    canRemoveBackground = true,
+                    accountVerified = true,
+                    balance = credits.HasValue ? new { amount = credits.Value, unit = "CREDITS" } : null,
+                    estimatedImages = LeonardoBackgroundRemoval.EstimateRemainingImages(credits),
+                    creditsPerImage = credits.HasValue ? (int?)LeonardoBackgroundRemoval.EstimatedCreditsPerImage : null,
+                    estimatedPricePerImageUsd = LeonardoBackgroundRemoval.EstimatedPricePerImageUsd,
+                    balanceMessage = credits.HasValue ? null : "Key verified. View your balance in Leonardo API Access."
+                }, JsonRequestBehavior.AllowGet);
             }
             catch (Exception ex) {
                 Log(ex);
-                return Json(new { success = false, message = "Unable to load the remove.bg balance: " + ex.Message }, JsonRequestBehavior.AllowGet);
+                return Json(new {
+                    success = true,
+                    canRemoveBackground = true,
+                    estimatedPricePerImageUsd = LeonardoBackgroundRemoval.EstimatedPricePerImageUsd,
+                    balanceMessage = ex is LeonardoBackgroundRemoval.RequestException providerError
+                        ? providerError.UserMessage
+                        : "The Leonardo API credit balance could not be checked."
+                }, JsonRequestBehavior.AllowGet);
             }
         }
 
@@ -1483,9 +1461,9 @@ namespace GTX.Controllers
         public async Task<ActionResult> RemoveImageBackground(string file, string stock) {
             if (!ServiceConfiguration.Enabled("RemoveBg:Enabled"))
                 return Json(new { success = false, message = "Background removal is disabled." });
-            var apiKey = ServiceConfiguration.Get("RemoveBg:ApiKey");
+            var apiKey = ServiceConfiguration.Get("Leonardo:ApiKey");
             if (string.IsNullOrWhiteSpace(apiKey)) {
-                return Json(new { success = false, message = "The remove.bg API key is not configured." });
+                return Json(new { success = false, message = MissingLeonardoKeyMessage });
             }
 
             var normalizedStock = (stock ?? string.Empty).Trim();
@@ -1529,62 +1507,9 @@ namespace GTX.Controllers
                     Directory.CreateDirectory(Path.GetDirectoryName(temporaryPath));
                 }
 
-                byte[] resultBytes;
-                decimal creditsCharged = 0m;
-                using (var client = new HttpClient())
-                using (var formData = new MultipartFormDataContent()) {
-                    client.Timeout = TimeSpan.FromMinutes(2);
-                    client.DefaultRequestHeaders.Add("X-Api-Key", apiKey);
-
-                    if (useRemoteImage) {
-                        formData.Add(new StringContent(remoteImageUrl), "image_url");
-                    }
-                    else {
-                        var imageContent = new ByteArrayContent(System.IO.File.ReadAllBytes(path));
-                        imageContent.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(MimeMapping.GetMimeMapping(path));
-                        formData.Add(imageContent, "image_file", Path.GetFileName(path));
-                    }
-
-                    formData.Add(new StringContent("auto"), "size");
-                    formData.Add(new StringContent("car"), "type");
-                    formData.Add(new StringContent("car"), "shadow_type");
-                    formData.Add(new StringContent("80"), "shadow_opacity");
-                    formData.Add(new StringContent("d9dde2"), "bg_color");
-                    formData.Add(new StringContent("png"), "format");
-
-                    using (var response = await client.PostAsync(RemoveBgEndpoint, formData)) {
-                        if (!response.IsSuccessStatusCode) {
-                            var providerMessage = await response.Content.ReadAsStringAsync();
-                            providerMessage = string.IsNullOrWhiteSpace(providerMessage)
-                                ? response.ReasonPhrase
-                                : providerMessage;
-                            if (providerMessage != null && providerMessage.Length > 500) {
-                                providerMessage = providerMessage.Substring(0, 500);
-                            }
-
-                            return Json(new {
-                                success = false,
-                                message = $"remove.bg returned {(int)response.StatusCode}: {providerMessage}"
-                            });
-                        }
-
-                        IEnumerable<string> creditHeaders;
-                        if (response.Headers.TryGetValues("X-Credits-Charged", out creditHeaders)) {
-                            decimal.TryParse(
-                                creditHeaders.FirstOrDefault(),
-                                NumberStyles.Number,
-                                CultureInfo.InvariantCulture,
-                                out creditsCharged);
-                        }
-                        resultBytes = await response.Content.ReadAsByteArrayAsync();
-                    }
-                }
-
-                if (resultBytes == null || resultBytes.Length == 0) {
-                    return Json(new { success = false, message = "remove.bg returned an empty image." });
-                }
-
-                using (var resultImage = new MagickImage(resultBytes)) {
+                var preview = await LeonardoBackgroundRemoval.Instance.GenerateAsync(apiKey, remoteImageUrl,
+                    useRemoteImage ? null : ReadBackgroundRemovalInput(path));
+                using (var resultImage = new MagickImage(preview.Bytes)) {
                     resultImage.Strip();
                     resultImage.Depth = 8;
 
@@ -1616,13 +1541,17 @@ namespace GTX.Controllers
                         previewToken
                     }),
                     canSave = InventoryImageSettings.CloudflareEnabled || !useRemoteImage,
-                    creditsCharged,
+                    cost = preview.CostAmount.HasValue ? new { amount = preview.CostAmount.Value, unit = preview.CostUnit } : null,
                     message = "Background removal preview is ready."
                 });
             }
+            catch (LeonardoBackgroundRemoval.RequestException ex) {
+                Log(ex);
+                return Json(new { success = false, message = ex.UserMessage, paymentRequired = ex.PaymentRequired });
+            }
             catch (Exception ex) {
                 Log(ex);
-                return Json(new { success = false, message = "Error removing image background: " + ex.Message });
+                return Json(new { success = false, message = "Unable to prepare the background-removal preview. Check the application log for details." });
             }
             finally {
                 if (!keepTemporaryPreview && System.IO.File.Exists(temporaryPath)) {
@@ -1633,6 +1562,20 @@ namespace GTX.Controllers
                         // Best-effort cleanup; the original image has not been changed.
                     }
                 }
+            }
+        }
+
+        private static byte[] ReadBackgroundRemovalInput(string path) {
+            if (new FileInfo(path).Length <= LeonardoBackgroundRemoval.MaxInlineImageBytes) {
+                return System.IO.File.ReadAllBytes(path);
+            }
+
+            // Normalize unusually large local files without creating a persistent provider upload.
+            using (var image = new MagickImage(path)) {
+                image.AutoOrient();
+                ResizeInventoryUploadImage(image);
+                ConfigureInventoryUploadOutput(image, image.HasAlpha);
+                return image.ToByteArray();
             }
         }
 
