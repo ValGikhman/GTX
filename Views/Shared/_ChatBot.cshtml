@@ -5,12 +5,18 @@
     var chatRequestToken = GTX.Controllers.ChatController.GetOrCreateRequestToken(ViewContext.HttpContext.Session);
     var chatRole = GTX.Common.SiteAccess.Current(ViewContext.HttpContext.Request);
     var canAppraise = GTX.Common.SiteAccess.Can(chatRole, GTX.Common.MajordomeItem.Appraisal);
+    var canSendCrewMessages = GTX.Common.SiteAccess.CanSendCrewMessages(chatRole);
+    var canReceiveCrewMessages = GTX.Common.SiteAccess.CanReceiveCrewMessages(chatRole);
 }
 <div id="gtxChatWidget"
      class="gtx-chat"
      data-greeting-url="@Url.Action("Greeting", "Chat")"
      data-message-url="@Url.Action("Message", "Chat")"
      data-market-progress-url="@(canAppraise ? Url.Action("Market", "ChatProgress") : null)"
+     data-crew-send-url="@(canSendCrewMessages ? Url.Action("SendCrewMessage", "Chat") : null)"
+     data-crew-url="@(canReceiveCrewMessages ? Url.Action("Crew", "ChatProgress") : null)"
+     data-crew-role="@(canReceiveCrewMessages ? (int?)chatRole.Id : null)"
+     data-crew-started-at="@(canReceiveCrewMessages ? (long?)DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() : null)"
      data-lead-url="@Url.Action("SubmitLead", "Chat")"
      data-salespeople-url="@Url.Action("Salespeople", "Chat")"
      data-home-url="@Url.Action("Index", "Home")"
@@ -62,6 +68,26 @@
         @Html.Partial("_ChatCommandGuide", canAppraise)
 
         <div class="gtx-chat-messages" data-chat-messages aria-live="polite" aria-relevant="additions"></div>
+
+        @if (canSendCrewMessages)
+        {
+            <div class="px-3 pb-2">
+                <button type="button" class="btn btn-outline-danger btn-sm" data-chat-crew-open aria-expanded="false" aria-controls="gtxChatCrewComposer">
+                    <i class="bi bi-megaphone me-1" aria-hidden="true"></i>Message the Crew
+                </button>
+            </div>
+            <form id="gtxChatCrewComposer" class="p-3 border-top" data-chat-crew-compose hidden>
+                <fieldset>
+                    <label for="gtxChatCrewMessage" class="form-label fw-semibold">Message the Crew</label>
+                    <textarea id="gtxChatCrewMessage" class="form-control form-control-sm" rows="2" maxlength="280" required></textarea>
+                    <div class="small text-danger gtx-chat-crew-text" role="status" data-chat-crew-feedback></div>
+                    <div class="d-flex justify-content-end gap-2 mt-2">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-chat-crew-cancel>Cancel</button>
+                        <button type="submit" class="btn btn-danger btn-sm">Send to Crew</button>
+                    </div>
+                </fieldset>
+            </form>
+        }
 
         <div class="gtx-chat-suggestions" data-chat-suggestions>
             <button type="button" data-chat-prompt="Show me SUVs under $20,000">SUVs under $20k</button>

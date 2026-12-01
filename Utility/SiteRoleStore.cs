@@ -91,6 +91,18 @@ END", db, tx)) cmd.ExecuteNonQuery();
             }
             return result.Where(r => !MajordomeAccount.IsReservedName(r.Name)).ToList();
         }
+
+        internal SiteRoleModel FindForAccess(int id) {
+            Initialize();
+            using (var db = new SqlConnection(connectionString))
+            using (var cmd = new SqlCommand("SELECT Id,Name,Revision,Permissions FROM dbo.SiteRole WHERE Id=@id", db)) {
+                cmd.Parameters.Add("@id", SqlDbType.Int).Value = id;
+                db.Open();
+                var role = ReadAccessRole(cmd);
+                return role == null || MajordomeAccount.IsReservedName(role.Name) ? null : role;
+            }
+        }
+
         public SiteRoleModel Authenticate(string password) {
             var administrator = MajordomeAccount.Current();
             if (administrator != null && Crypto.VerifyHashedPassword(administrator.PasswordHash, password ?? "")) return administrator;
@@ -104,7 +116,9 @@ END", db, tx)) cmd.ExecuteNonQuery();
             if (model.Name.Equals("User", StringComparison.OrdinalIgnoreCase) || model.Name.Equals("Blog", StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("That role name is reserved.");
             var permissions = (model.Permissions ?? new string[0]).Distinct().ToArray();
             var dashboardSections = MajordomeMenu.DashboardSections.Keys.Select(MajordomeMenu.DashboardSectionKey).ToArray();
-            if (permissions.Any(p => !MajordomeMenu.Items.Any(i => MajordomeMenu.PermissionKey(i.Item) == p) && !dashboardSections.Contains(p))) throw new InvalidOperationException("Unknown permission.");
+            if (permissions.Any(p => p != SiteAccess.CrewMessagesPermission
+                && !MajordomeMenu.Items.Any(i => MajordomeMenu.PermissionKey(i.Item) == p)
+                && !dashboardSections.Contains(p))) throw new InvalidOperationException("Unknown permission.");
             if (permissions.Contains(nameof(MajordomeItem.Services))) throw new InvalidOperationException("Services is reserved for the built-in administrator.");
             if (!permissions.Contains(MajordomeItem.InventoryDashboard.ToString())) permissions = permissions.Except(dashboardSections).ToArray();
             var administrator = MajordomeAccount.Current();
@@ -171,11 +185,15 @@ END", db, tx)) cmd.ExecuteNonQuery();
         private static SiteRoleModel ReadRoleForUpdate(SqlConnection db, SqlTransaction tx, int id) {
             using (var cmd = new SqlCommand("SELECT Id,Name,Revision,Permissions FROM dbo.SiteRole WITH (UPDLOCK,HOLDLOCK) WHERE Id=@id", db, tx)) {
                 cmd.Parameters.AddWithValue("@id", id);
-                using (var r = cmd.ExecuteReader()) {
-                    return r.Read() ? new SiteRoleModel {
-                        Id = r.GetInt32(0), Name = r.GetString(1), Revision = r.GetString(2), Permissions = ParsePermissions(r.GetString(3))
-                    } : null;
-                }
+                return ReadAccessRole(cmd);
+            }
+        }
+
+        private static SiteRoleModel ReadAccessRole(SqlCommand cmd) {
+            using (var r = cmd.ExecuteReader()) {
+                return r.Read() ? new SiteRoleModel {
+                    Id = r.GetInt32(0), Name = r.GetString(1), Revision = r.GetString(2), Permissions = ParsePermissions(r.GetString(3))
+                } : null;
             }
         }
     }

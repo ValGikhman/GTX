@@ -7,6 +7,8 @@ using System.Web.Security;
 
 namespace GTX.Common {
     public static class SiteAccess {
+        public const string CrewMessagesPermission = "CrewMessages";
+
         private const string CookieName = "gtx_access";
         private const string RequestCacheKey = "GTX.SiteAccess";
         private sealed class RequestRole {
@@ -33,12 +35,22 @@ namespace GTX.Common {
                 int id;
                 if (parts.Length != 2 || !int.TryParse(parts[0], out id)) return null;
                 var role = id == MajordomeAccount.Id ? MajordomeAccount.Current()
-                    : id > 0 ? new SiteRoleStore().All().FirstOrDefault(r => r.Id == id) : null;
+                    : id > 0 ? new SiteRoleStore().FindForAccess(id) : null;
                 return role != null && role.Revision == parts[1] ? role : null;
             }
             return null;
         }
         public static bool IsMajordome(SiteRoleModel role) { return MajordomeAccount.IsMajordome(role); }
+        public static bool CanSendCrewMessages(SiteRoleModel role) { return CanReceiveCrewMessages(role); }
+        public static bool CanReceiveCrewMessages(SiteRoleModel role) {
+            if (IsMajordome(role)) return true;
+            var name = role?.Name?.Trim();
+            return role != null && role.Id > 0 && !string.IsNullOrEmpty(name)
+                && !MajordomeAccount.IsReservedName(name)
+                && !string.Equals(name, nameof(CommonUnit.Roles.User), StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(name, "Blog", StringComparison.OrdinalIgnoreCase)
+                && (role.Permissions?.Contains(CrewMessagesPermission) ?? false);
+        }
         public static bool Can(SiteRoleModel role, MajordomeItem item) {
             if (role == null || !MajordomeMenu.Items.Any(i => i.Item == item)) return false;
             if (IsMajordome(role)) return true;
@@ -48,7 +60,7 @@ namespace GTX.Common {
         }
         public static string[] GrantableRolePermissions(SiteRoleModel actor) {
             if (!Can(actor, MajordomeItem.Roles)) return Array.Empty<string>();
-            var ordinaryPermissions = MajordomeMenu.Defaults(string.Empty);
+            var ordinaryPermissions = MajordomeMenu.Defaults(string.Empty).Concat(new[] { CrewMessagesPermission });
             if (IsMajordome(actor)) return ordinaryPermissions.Concat(new[] {
                 nameof(MajordomeItem.Roles), MajordomeMenu.PermissionKey(MajordomeItem.Profile)
             }).ToArray();
