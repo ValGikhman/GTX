@@ -2060,24 +2060,28 @@
         $dateGroup.append($date).appendTo($controls);
         $toolbar.append($heading, $controls).appendTo($priorityRow);
 
-        const available = Math.max(0, Math.floor(Number(job?.availableTokens) || 0));
-        const $tokenCard = $("<div></div>")
+        const $billingCard = $("<div></div>")
             .addClass("majordome-remove-bg-token-card")
             .attr("aria-live", "polite")
             .append($("<span></span>")
                 .addClass("majordome-remove-bg-token-card-icon")
-                .append($("<i></i>").addClass("bi bi-cloud-check-fill")))
+                .append($("<i></i>").addClass("bi bi-coin").attr("aria-hidden", "true")))
             .append($("<div></div>")
                 .addClass("majordome-remove-bg-token-card-body")
-                .append($("<div></div>").addClass("majordome-remove-bg-token-card-label").text("Cloudflare processing"))
+                .append($("<div></div>").addClass("majordome-remove-bg-token-card-label").text("Leonardo API"))
                 .append($("<div></div>")
                     .addClass("majordome-remove-bg-token-card-count js-remove-bg-token-card-count")
-                    .text(job?.accountReady ? `${available} token${available === 1 ? "" : "s"} available` : "Checking tokens..."))
+                    .text(getMajordomeRemoveBackgroundAccountLabel(job)))
                 .append($("<div></div>")
-                    .addClass("majordome-remove-bg-token-card-detail js-remove-bg-token-card-detail")
-                    .text(job?.accountReady ? "Live remove.bg balance" : "Contacting remove.bg")));
+                    .addClass("majordome-remove-bg-token-card-detail")
+                    .text("Leonardo charges for each preview, even if it is discarded."))
+                .append($("<a></a>").addClass("small link-secondary").attr({
+                    href: "https://app.leonardo.ai/api-access/pricing-calculator",
+                    target: "_blank",
+                    rel: "noopener noreferrer"
+                }).text("API pricing")));
 
-        $priorityRow.append($tokenCard).appendTo($preview);
+        $priorityRow.append($billingCard).appendTo($preview);
     }
 
     function renderMajordomeRemoveBackgroundPreview(job) {
@@ -2206,12 +2210,16 @@
             : [];
     }
 
-    function renderMajordomeRemoveBackgroundTokenSummary(job) {
-        const available = Math.max(0, Math.floor(Number(job?.availableTokens) || 0));
-        const required = getMajordomeSelectedRemoveBackgroundItems(job).length;
+    function getMajordomeRemoveBackgroundAccountLabel(job) {
+        if (job.accountError) return "Unavailable";
+        if (!job.accountReady) return "Checking configuration...";
+        return job.openingBalance ? `${job.openingBalance} before this batch` : "Configured";
+    }
+
+    function renderMajordomeRemoveBackgroundSelection(job) {
+        const selected = getMajordomeSelectedRemoveBackgroundItems(job).length;
         const total = job?.items?.length || 0;
         const filteredTotal = getMajordomeFilteredRemoveBackgroundItems(job).length;
-        const difference = available - required;
         const $summary = $("#majordomeBulkProgressSummary").empty().removeClass("d-none");
         const $toggle = $("<button></button>")
             .addClass("btn btn-sm majordome-remove-bg-toggle-all js-remove-bg-toggle-all")
@@ -2220,22 +2228,10 @@
             .append(document.createTextNode("Toggle all"));
 
         $toggle.appendTo($summary);
-        $("<span></span>").addClass("badge text-bg-primary").text(`${required} of ${total} selected`).appendTo($summary);
+        $("<span></span>").addClass("badge text-bg-primary").text(`${selected} of ${total} selected`).appendTo($summary);
         if (filteredTotal !== total) {
             $("<span></span>").addClass("badge majordome-remove-bg-filtered-badge").text(`${filteredTotal} matching filters`).appendTo($summary);
         }
-        $("<span></span>")
-            .addClass("badge text-bg-secondary js-remove-bg-token-count")
-            .text(`${available} token${available === 1 ? "" : "s"} available`)
-            .appendTo($summary);
-        if (required === 0) {
-            $("<span></span>").addClass("badge text-bg-warning").text("Select at least one vehicle").appendTo($summary);
-        } else if (difference >= 0) {
-            $("<span></span>").addClass("badge text-bg-success").text(`${difference} remaining after batch`).appendTo($summary);
-        } else {
-            $("<span></span>").addClass("badge text-bg-danger").text(`${Math.abs(difference)} token${difference === -1 ? "" : "s"} short`).appendTo($summary);
-        }
-
         $summary
             .off("click.removeBgBatch")
             .on("click.removeBgBatch", ".js-remove-bg-toggle-all", function () {
@@ -2253,58 +2249,35 @@
     }
 
     function updateMajordomeRemoveBackgroundSelection(job) {
-        const selected = getMajordomeSelectedRemoveBackgroundItems(job);
-        const available = Math.max(0, Math.floor(Number(job?.availableTokens) || 0));
-        const required = selected.length;
-        const canStart = job?.accountReady === true && required > 0 && available >= required;
+        const selected = getMajordomeSelectedRemoveBackgroundItems(job).length;
+        const canStart = job.accountReady === true && selected > 0;
 
         job.canStart = canStart;
         $("#majordomeBulkPreview .majordome-background-preview-card").each(function () {
             const index = parseInt($(this).attr("data-remove-bg-index"), 10);
             $(this).toggleClass("is-selected", !!job.items[index]?.Selected);
         });
-        renderMajordomeRemoveBackgroundTokenSummary(job);
-        updateMajordomeBulkProgress(0, required);
+        renderMajordomeRemoveBackgroundSelection(job);
+        updateMajordomeBulkProgress(0, selected);
         $("#majordomeBulkStart")
             .toggleClass("d-none", !canStart)
             .prop("disabled", !canStart);
         setMajordomeBulkActionButton($("#majordomeBulkCancel"), canStart ? "Cancel" : "Close", "bi-x-lg");
 
-        if (!job.accountReady) {
-            setMajordomeBulkStatus("Checking the live remove.bg token balance...");
-        } else if (required === 0) {
+        if (job.accountError) {
+            setMajordomeBulkStatus(job.accountError);
+        } else if (!job.accountReady) {
+            setMajordomeBulkStatus("Checking Leonardo configuration...");
+        } else if (selected === 0) {
             setMajordomeBulkStatus("Select at least one vehicle to run the batch.");
-        } else if (available < required) {
-            setMajordomeBulkStatus(`Cannot run: ${required} selected vehicles need ${required} tokens, but only ${available} are available.`);
         } else {
-            setMajordomeBulkStatus(`Ready: ${available} tokens are available for ${required} selected vehicle${required === 1 ? "" : "s"}.`);
+            setMajordomeBulkStatus(`Ready to process ${selected} selected vehicle${selected === 1 ? "" : "s"}.`);
         }
-    }
-
-    function updateMajordomeRemoveBackgroundTokenCount(available) {
-        const tokenCount = Math.max(0, Math.floor(Number(available) || 0));
-        const $badge = $("#majordomeBulkProgressSummary .js-remove-bg-token-count");
-        $badge
-            .text(`${tokenCount} token${tokenCount === 1 ? "" : "s"} available`)
-            .removeClass("is-updated");
-        if ($badge.length) {
-            void $badge[0].offsetWidth;
-            $badge.addClass("is-updated");
-        }
-
-        const $cardCount = $("#majordomeBulkPreview .js-remove-bg-token-card-count");
-        $cardCount
-            .text(`${tokenCount} token${tokenCount === 1 ? "" : "s"} available`)
-            .removeClass("is-updated");
-        if ($cardCount.length) {
-            void $cardCount[0].offsetWidth;
-            $cardCount.addClass("is-updated");
-        }
-        $("#majordomeBulkPreview .js-remove-bg-token-card-detail").text("Live remove.bg balance");
     }
 
     async function removeMajordomeFirstImageBackground(item, job) {
         let previewToken = "";
+        let cost = "";
 
         try {
             const preview = await postMajordome(`${root}Majordome/RemoveImageBackground`, {
@@ -2312,9 +2285,11 @@
                 stock: item.Stock
             });
             if (!preview || !preview.success || !preview.previewToken) {
+                job.paymentRequired = preview?.paymentRequired === true;
                 throw new Error((preview && preview.message) || "Background removal failed.");
             }
 
+            cost = formatBackgroundRemovalAmount(preview.cost);
             previewToken = preview.previewToken;
             if (job.cancelRequested) {
                 await postMajordome(`${root}Majordome/CancelRemoveImageBackground`, {
@@ -2344,16 +2319,15 @@
                 });
             }
 
-            job.availableTokens = Math.max(0, (job.availableTokens || 0) - 1);
-            updateMajordomeRemoveBackgroundTokenCount(job.availableTokens);
             const vehicleName = getMajordomeRemoveBackgroundVehicleName(item.Vehicle);
             const originalFileName = getMajordomeImageFileLabel(item.Source);
             const savedFileName = getMajordomeImageFileLabel(response.file);
             return {
                 status: "success",
-                message: `${item.Stock} ${vehicleName} ${originalFileName} saved as ${savedFileName}.`
+                message: `${item.Stock} ${vehicleName} ${originalFileName} saved as ${savedFileName}.${cost ? ` Preview charged ${cost}.` : ""}`
             };
         } catch (error) {
+            if (cost) appendMajordomeBulkLog(`${item.Stock} preview charged ${cost}.`, "warning");
             if (previewToken) {
                 try {
                     await postMajordome(`${root}Majordome/CancelRemoveImageBackground`, {
@@ -2919,7 +2893,7 @@
                 title: "Remove first-image backgrounds",
                 iconClass: "bi bi-eraser-fill",
                 emptyText: "No vehicles have an eligible first image. Images already containing -RB are skipped.",
-                initialStatus: "Checking the live remove.bg token balance...",
+                initialStatus: "Checking Leonardo configuration...",
                 cancelMessage: "Cancel requested. The current vehicle will finish, then the remaining vehicles will stop.",
                 startText: "Run background removal",
                 largeModal: true,
@@ -2940,14 +2914,14 @@
                         cache: false,
                         dataType: "json"
                     });
-                    if (!account || !account.success) {
-                        throw new Error((account && account.message) || "The remove.bg token balance could not be loaded.");
+                    if (!account || !account.success || account.canRemoveBackground !== true) {
+                        throw new Error((account && account.message) || "Background removal is unavailable.");
                     }
+                    if (majordomeBulkJob !== job) return;
 
-                    const available = Math.max(0, Math.floor(Number(account.totalTokens) || 0));
-                    job.availableTokens = available;
+                    job.openingBalance = formatBackgroundRemovalAmount(account.balance);
                     job.accountReady = true;
-                    updateMajordomeRemoveBackgroundTokenCount(available);
+                    $("#majordomeBulkPreview .js-remove-bg-token-card-count").text(getMajordomeRemoveBackgroundAccountLabel(job));
                     updateMajordomeRemoveBackgroundSelection(job);
 
                     return {
@@ -3308,10 +3282,10 @@
 
             job.canStart = false;
             const message = (error && error.message) || "The required preflight check failed.";
-            $("#majordomeBulkPreview .js-remove-bg-token-card-count").text("Unavailable");
-            $("#majordomeBulkPreview .js-remove-bg-token-card-detail").text("remove.bg balance could not be loaded");
-            setMajordomeBulkStatus(`Cannot run: ${message}`);
-            appendMajordomeBulkLog(`Token check failed: ${message}`, "error");
+            job.accountError = message;
+            $("#majordomeBulkPreview .js-remove-bg-token-card-count").text(getMajordomeRemoveBackgroundAccountLabel(job));
+            setMajordomeBulkStatus(message);
+            appendMajordomeBulkLog(`Configuration check failed: ${message}`, "error");
             $("#majordomeBulkStart").addClass("d-none").prop("disabled", true);
             setMajordomeBulkActionButton($("#majordomeBulkCancel"), "Close", "bi-x-lg");
         }
@@ -3414,7 +3388,7 @@
 
             await runMajordomeBulkItem(job, job.items[index]);
 
-            if (job.cancelRequested) break;
+            if (job.cancelRequested || job.paymentRequired) break;
 
             if (job.config.delayAfterMs > 0 && job.processed < job.items.length) {
                 setMajordomeBulkStatus("Waiting before the next request...");
@@ -3471,6 +3445,8 @@
 
             if (job.cancelRequested) {
                 setMajordomeBulkStatus(`Canceled after ${displayProcessed} of ${displayTotal}. Completed changes were kept.`);
+            } else if (job.paymentRequired) {
+                setMajordomeBulkStatus("Stopped because Leonardo requires payment. Completed changes were kept.");
             } else if (job.failed > 0) {
                 setMajordomeBulkStatus(`Finished with ${job.failed} error${job.failed === 1 ? "" : "s"}.`);
             } else if (job.warnings > 0) {

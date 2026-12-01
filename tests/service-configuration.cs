@@ -56,7 +56,9 @@ internal static class ServiceConfigurationTests {
 
         Check(ServiceConfiguration.Enabled("OpenAI:ChatBot"), "Legacy enabled state was not imported");
         Check(ServiceConfiguration.Get("OpenAI:ApiKey") == "legacy-openai-test-key", "Legacy API key was not imported");
-        Check(ServiceConfiguration.Enabled("RemoveBg:Enabled"), "Existing remove.bg credentials must preserve the legacy enabled behavior");
+        Check(!ServiceConfiguration.Enabled("RemoveBg:Enabled"), "A retired API key must not enable the Leonardo integration");
+        Check(ServiceConfiguration.Get("Leonardo:ApiKey") == "" && ServiceConfiguration.Get("RemoveBg:ApiKey") == null,
+            "The retired Web.config credential must not be exposed or imported as a Leonardo key");
         Check(!ServiceConfiguration.Enabled("DataOne"), "A legacy disabled service must remain disabled");
         Check(!File.Exists(path), "Legacy bootstrap reads must not silently persist credentials");
 
@@ -87,9 +89,30 @@ internal static class ServiceConfigurationTests {
         Throws<ValidationException>(() => ServiceConfiguration.Save("openai", false, new Dictionary<string, string>(), firstSaved.Revision), "Incomplete service cards must be rejected");
         Check(File.ReadAllText(path) == unchanged, "Invalid service payloads changed the private file");
 
+        SetStoredValue(path, "RemoveBg:Enabled", "true");
+        document.Load(path);
+        document.DocumentElement.RemoveChild(document.SelectSingleNode("/services/add[@key='Leonardo:ApiKey']"));
+        var retiredRemoveBgKeys = new[] { "RemoveBg:ApiKey", "RemoveBg:Endpoint", "RemoveBg:AccountEndpoint" };
+        foreach (var key in retiredRemoveBgKeys) {
+            var node = document.CreateElement("add");
+            node.SetAttribute("key", key);
+            node.SetAttribute("value", "retired-setting-fixture");
+            document.DocumentElement.AppendChild(node);
+        }
+        document.Save(path);
+        var oldPrivate = ServiceConfiguration.Read();
+        Check(ServiceConfiguration.Enabled("RemoveBg:Enabled"), "An explicitly enabled background removal switch must survive the upgrade");
+        Check(ServiceConfiguration.Get("Leonardo:ApiKey") == "" && retiredRemoveBgKeys.All(key => !oldPrivate.Values.ContainsKey(key)),
+            "A pre-upgrade private file must load without importing retired remove.bg settings");
+        Throws<ValidationException>(() => ServiceConfiguration.Save("removebg", true, Fields("removebg"), oldPrivate.Revision),
+            "Saving enabled background removal requires a Leonardo API key");
+
         openai = Fields("openai");
         openai["OpenAI:ApiKey"] = "";
-        ServiceConfiguration.Save("openai", false, openai, firstSaved.Revision);
+        ServiceConfiguration.Save("openai", false, openai, oldPrivate.Revision);
+        document.Load(path);
+        Check(retiredRemoveBgKeys.All(key => document.SelectSingleNode("/services/add[@key='" + key + "']") == null),
+            "The next card save must omit retired remove.bg settings");
         Check(ServiceConfiguration.Get("OpenAI:ApiKey") == "", "Cleared credentials must not fall back to a legacy API key");
         Check(!ServiceConfiguration.Enabled("OpenAI:ChatBot"), "A saved disabled service must remain disabled");
         var cleared = ServiceConfiguration.Read();
@@ -106,15 +129,17 @@ internal static class ServiceConfigurationTests {
 
         HttpContext.Current = Context();
         var requestSnapshot = ServiceConfiguration.Read();
-        Check(ServiceConfiguration.Enabled("RemoveBg:Enabled"), "The fixture's remove.bg service must initially be enabled");
+        Check(ServiceConfiguration.Enabled("RemoveBg:Enabled"), "The fixture's background removal service must initially be enabled");
         SetStoredValue(path, "RemoveBg:Enabled", "false");
         Check(object.ReferenceEquals(requestSnapshot, ServiceConfiguration.Read()), "A request must use one consistent configuration snapshot");
         Check(ServiceConfiguration.Enabled("RemoveBg:Enabled"), "External edits must not change a request already using its snapshot");
         HttpContext.Current = Context();
         Check(!ServiceConfiguration.Enabled("RemoveBg:Enabled"), "A new request must observe an external switch change");
         var removebg = Fields("removebg");
+        removebg["Leonardo:ApiKey"] = raw;
         ServiceConfiguration.Save("removebg", true, removebg, ServiceConfiguration.Read().Revision);
         Check(ServiceConfiguration.Enabled("RemoveBg:Enabled"), "A save must refresh the saving request's snapshot");
+        Check(ServiceConfiguration.Get("Leonardo:ApiKey") == raw, "The Leonardo API key must round-trip exactly");
         HttpContext.Current = null;
 
         var validXml = File.ReadAllText(path);

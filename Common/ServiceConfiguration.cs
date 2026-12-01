@@ -43,6 +43,9 @@ namespace GTX.Common {
     // Raw values live only in protected App_Data, independently of application publishing.
     public static class ServiceConfiguration {
         private const string RequestCacheKey = "GTX.ServiceConfiguration";
+        private static readonly HashSet<string> RetiredRemoveBgKeys = new HashSet<string>(StringComparer.Ordinal) {
+            "RemoveBg:ApiKey", "RemoveBg:Endpoint", "RemoveBg:AccountEndpoint"
+        };
         private static volatile bool hasPrivateFile;
         public static readonly IReadOnlyList<ServiceDefinition> Services = Array.AsReadOnly(new[] {
             Service("openai", "OpenAI", "Chatbot, vehicle comparisons and generated stories.", "bi-stars", "openai", "OpenAI:ChatBot",
@@ -68,10 +71,8 @@ namespace GTX.Common {
                 Field("Cloudflare:R2:AccessKeyId", "R2 access key ID", required: true),
                 Field("Cloudflare:R2:SecretAccessKey", "R2 secret access key", required: true),
                 Field("Cloudflare:R2:Endpoint", "R2 endpoint URL", "", "url", true)),
-            Service("removebg", "Remove Background", "Background removal and account balance.", "bi-magic", "remove-bg", "RemoveBg:Enabled",
-                Field("RemoveBg:ApiKey", "API key", required: true),
-                Field("RemoveBg:Endpoint", "Background removal URL", "https://api.remove.bg/v1.0/removebg", "url", true),
-                Field("RemoveBg:AccountEndpoint", "Account URL", "https://api.remove.bg/v1.0/account", "url", true))
+            Service("removebg", "Remove Background", "Vehicle photo background removal with Leonardo.", "bi-magic", "remove-bg", "RemoveBg:Enabled",
+                Field("Leonardo:ApiKey", "Leonardo API key", required: true))
         });
 
         private static ServiceDefinition Service(string id, string title, string description, string icon, string style, string enabledKey, params ServiceFieldDefinition[] fields) {
@@ -162,9 +163,12 @@ namespace GTX.Common {
                             foreach (XmlNode node in document.DocumentElement.ChildNodes) {
                                 if (node.NodeType == XmlNodeType.Comment || node.NodeType == XmlNodeType.Whitespace) continue;
                                 var key = node.Attributes?["key"]?.Value;
-                                if (node.Name != "add" || key == null || !values.ContainsKey(key) || !seen.Add(key) || node.Attributes?["value"] == null)
+                                var value = node.Attributes?["value"];
+                                if (node.Name != "add" || key == null || value == null || !seen.Add(key))
                                     throw new ConfigurationErrorsException("The private service settings file contains an invalid setting.");
-                                values[key] = node.Attributes["value"].Value;
+                                if (RetiredRemoveBgKeys.Contains(key)) continue;
+                                if (!values.ContainsKey(key)) throw new ConfigurationErrorsException("The private service settings file contains an invalid setting.");
+                                values[key] = value.Value;
                             }
                         }
                     }
@@ -177,7 +181,7 @@ namespace GTX.Common {
                         if (legacy != null) values[key] = legacy;
                     }
                     if (ConfigurationManager.AppSettings["RemoveBg:Enabled"] == null)
-                        values["RemoveBg:Enabled"] = string.IsNullOrWhiteSpace(values["RemoveBg:ApiKey"]) ? "false" : "true";
+                        values["RemoveBg:Enabled"] = string.IsNullOrWhiteSpace(values["Leonardo:ApiKey"]) ? "false" : "true";
                     ImportLegacyR2(values);
                 }
             }

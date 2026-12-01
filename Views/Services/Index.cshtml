@@ -36,6 +36,9 @@
                     if (savedServiceId == service.ServiceId) {
                         <div class="alert alert-success service-settings-message" role="status"><i class="bi bi-check-circle-fill me-1" aria-hidden="true"></i>Saved.</div>
                     }
+                    if (service.ServiceId == "removebg" && service.Enabled && service.Fields.Any(field => field.Key == "Leonardo:ApiKey" && string.IsNullOrWhiteSpace(field.Value))) {
+                        <div class="alert alert-warning service-settings-message" role="status">Enter a Leonardo API key and save to use background removal.</div>
+                    }
                     if (Model.InvalidServiceId == service.ServiceId && !ViewData.ModelState.IsValid) {
                         @Html.ValidationSummary(false, "", new { @class = "alert alert-danger service-settings-message", role = "alert" })
                     }

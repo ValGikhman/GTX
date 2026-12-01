@@ -287,7 +287,7 @@
         }
         @if (removeBgEnabled)
         {
-        <!-- Background Removal Token Card -->
+        <!-- Background Removal Card -->
         <div class="health-card-col">
             <div id="removeBgHealthCard" class="h-100 p-4 health-card health-card-remove-bg d-flex flex-column">
                 <div class="health-card-head">
@@ -296,20 +296,21 @@
                             <i class="bi bi-eraser-fill"></i>
                         </div>
                         <div>
-                            <div class="kpi-label mb-0">remove.bg</div>
-                            <div class="kpi-sub mt-1">Token balance</div>
+                            <div class="kpi-label mb-0">Leonardo API</div>
+                            <div class="kpi-sub mt-1">Background removal</div>
                         </div>
                     </div>
                 </div>
 
                 <div class="mt-4 d-flex flex-column flex-grow-1">
-                    <div class="health-token-value">
-                        <div id="removeBgTokenCount" class="kpi-value">@HealthWaiting()</div>
-                        <div class="health-token-unit">tokens available</div>
+                    <div class="health-token-value" aria-live="polite">
+                        <div id="removeBgBalanceCount" class="kpi-value">@HealthWaiting()</div>
+                        <div class="health-token-unit">API credits available</div>
                     </div>
-                    <div id="removeBgTokenDetail" class="kpi-sub mt-2">Contacting remove.bg...</div>
+                    <div id="removeBgBalanceDetail" class="kpi-sub mt-2">Checking Leonardo balance...</div>
+                    <a class="small mt-2" href="https://app.leonardo.ai/api-access" target="_blank" rel="noopener noreferrer">View USD balance in Leonardo API Access</a>
                     <div class="health-refresh-actions health-refresh-actions-single pt-4 mt-auto">
-                        <button type="button" id="btnRefreshRemoveBgTokens" class="btn btn-sm btn-gradient shadow-sm">
+                        <button type="button" id="btnRefreshRemoveBgBalance" class="btn btn-sm btn-gradient shadow-sm">
                             <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>Refresh balance
                         </button>
                     </div>
@@ -559,16 +560,16 @@
         });
     }
 
-    function refreshRemoveBgTokenBalance() {
-        const $button = $("#btnRefreshRemoveBgTokens");
+    function refreshRemoveBgBalance() {
+        const $button = $("#btnRefreshRemoveBgBalance");
         if (!$button.length || $button.prop("disabled")) return;
-        const $count = $("#removeBgTokenCount");
-        const $detail = $("#removeBgTokenDetail");
+        const $count = $("#removeBgBalanceCount");
+        const $detail = $("#removeBgBalanceDetail");
         const originalHtml = $button.html();
 
         $button.prop("disabled", true)
             .html('<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Checking...');
-        $detail.text("Contacting remove.bg...");
+        $detail.text("Checking Leonardo balance...");
 
         $.ajax({
             url: removeBgAccountUrl,
@@ -580,20 +581,24 @@
             .done(function (response) {
                 if (!response || !response.success) {
                     setHealthValue($count, null);
-                    $detail.text((response && response.message) || "The remove.bg balance could not be loaded.");
+                    $detail.text((response && response.message) || "Unable to check Leonardo balance.");
                     return;
                 }
 
-                const total = Math.max(0, Math.floor(Number(response.totalTokens) || 0));
-                const credits = Math.max(0, Number(response.credits) || 0);
-                const freeCalls = Math.max(0, Number(response.freeCalls) || 0);
-                $count.text(total.toLocaleString("en-US"));
-                $detail.text(`${credits.toLocaleString("en-US")} credits + ${freeCalls.toLocaleString("en-US")} free calls`);
+                const balance = response.balance;
+                const amount = balance?.amount == null || balance.amount === "" ? NaN : Number(balance.amount);
+                if (Number.isFinite(amount) && balance.unit === "CREDITS") {
+                    setHealthValue($count, amount.toLocaleString("en-US", { maximumFractionDigits: 4 }));
+                    $detail.text("");
+                } else {
+                    setHealthValue($count, null);
+                    $detail.text(response.balanceMessage || "Leonardo did not report an API credit balance.");
+                }
             })
             .fail(function (xhr) {
                 const message = xhr.responseJSON && xhr.responseJSON.message
                     ? xhr.responseJSON.message
-                    : "The remove.bg balance could not be loaded.";
+                    : "Unable to check Leonardo balance.";
                 setHealthValue($count, null);
                 $detail.text(message);
             })
@@ -881,8 +886,8 @@
 
         bindCdnRefresh();
 
-        $("#btnRefreshRemoveBgTokens").on("click", refreshRemoveBgTokenBalance);
-        refreshRemoveBgTokenBalance();
+        $("#btnRefreshRemoveBgBalance").on("click", refreshRemoveBgBalance);
+        refreshRemoveBgBalance();
         $("#btnRefreshCloudflareBucket").on("click", refreshCloudflareBucketStats);
         refreshCloudflareBucketStats();
         $("#btnRefreshMarketCheckQuota").on("click", refreshMarketCheckQuota);
