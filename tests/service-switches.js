@@ -45,20 +45,23 @@ async function checkBackgroundRemoval() {
     }
 
     const context = galleryContext(true);
-    assert.equal(context.formatBackgroundRemovalAmount({ amount: '0.1047', unit: 'DOLLARS' }), '$0.1047');
-    assert.equal(context.formatBackgroundRemovalAmount({ amount: '1', unit: 'CREDITS' }), '1 credit');
-    assert.equal(context.formatBackgroundRemovalAmount({ amount: 0, unit: 'CREDITS' }), '0 credits');
-    assert.equal(context.formatBackgroundRemovalAmount({ amount: null, unit: 'DOLLARS' }), '');
+    assert.equal(context.formatBackgroundRemovalUsd('0.1047'), '$0.1047');
+    assert.equal(context.formatBackgroundRemovalUsd(0), '$0.00');
+    assert.equal(context.formatBackgroundRemovalUsd(-0.01), '');
+    assert.equal(context.formatBackgroundRemovalUsd(' '), '');
+    assert.equal(context.formatBackgroundRemovalUsd(null), '');
 }
 
 async function checkBackgroundRemovalBalance() {
     const cases = [
         { opening: 33305, openingEstimate: 475, openingLabel: '475 estimated images remaining',
-            openingBasis: '33,305 credits at 70 per image', refreshed: 33235, refreshedEstimate: 474,
-            refreshedLabel: '474 estimated images remaining', refreshedBasis: '33,235 credits at 70 per image' },
+            refreshed: 33235, refreshedEstimate: 474, refreshedLabel: '474 estimated images remaining',
+            cost: { amount: '0.1047', unit: 'DOLLARS' }, chargeLabel: 'Actual removal charge $0.1047.' },
         { opening: 0, openingEstimate: 0, openingLabel: '0 estimated images remaining',
-            openingBasis: '0 credits at 70 per image', refreshedLabel: 'Balance unavailable' },
-        { opening: null, openingLabel: 'Key verified', refreshed: 5, refreshedLabel: '5 credits available' }
+            refreshedLabel: 'Image estimate unavailable', cost: { amount: 70, unit: 'CREDITS' } },
+        { opening: null, openingLabel: 'Image estimate unavailable', refreshed: 5, refreshedLabel: 'Image estimate unavailable' },
+        { opening: null, openingDiagnostic: 'Leonardo denied access to the balance (HTTP 403).',
+            openingLabel: 'Leonardo denied access to the balance (HTTP 403).', refreshed: null, refreshedLabel: 'Image estimate unavailable' }
     ];
     for (const scenario of cases) {
         const context = galleryContext(true);
@@ -104,33 +107,35 @@ async function checkBackgroundRemovalBalance() {
                 const amount = isRefresh ? scenario.refreshed : scenario.opening;
                 const estimate = isRefresh ? scenario.refreshedEstimate : scenario.openingEstimate;
                 if (amount === undefined) throw new Error('Network error');
-                return { success: true, canRemoveBackground: true, accountVerified: true,
+                const diagnostic = isRefresh ? null : scenario.openingDiagnostic;
+                return { success: true, canRemoveBackground: true, accountVerified: !diagnostic, balanceMessage: diagnostic,
                     balance: amount === null ? null : { amount, unit: 'CREDITS' },
-                    estimatedImages: estimate ?? null, creditsPerImage: estimate == null ? null : 70 };
+                    estimatedImages: estimate ?? null, estimatedPricePerImageUsd: 0.1047 };
             },
-            createPreview: async () => ({ previewToken: 'preview-id', previewUrl: '/preview.png',
-                cost: { amount: '0.1047', unit: 'DOLLARS' } })
+            createPreview: async () => ({ previewToken: 'preview-id', previewUrl: '/preview.png', cost: scenario.cost })
         });
         await new Promise(setImmediate);
         const toggle = element('.majordome-remove-bg-switch');
         const balance = element('.majordome-remove-bg-token-total');
-        const basis = element('.majordome-remove-bg-estimate-detail');
-        const detail = element('.majordome-remove-bg-token-detail');
+        const price = element('.majordome-remove-bg-estimate-detail');
+        const charge = element('.majordome-remove-bg-token-detail');
         assert.equal(toggle.properties.disabled, false, 'Zero or missing balance must still allow previews');
         assert.equal(balance.content, scenario.openingLabel);
-        assert.equal(basis.content || '', scenario.openingBasis || '');
+        assert.equal(price.content, 'Estimated $0.1047 per background removal.');
+        assert.equal(charge.content, undefined);
 
         await toggle.handlers.change.call({ checked: true });
         assert.equal(accountRequests, 2, 'Preview creation must refresh the reported balance');
-        assert.equal(balance.content, 'Refreshing balance...');
-        assert.equal(detail.content, 'Preview charge $0.1047');
+        assert.equal(balance.content, 'Refreshing images remaining...');
+        assert.equal(price.content, 'Estimated $0.1047 per background removal.');
+        assert.equal(charge.content, scenario.chargeLabel || '');
         const use = element('.majordome-remove-bg-use');
         assert.equal(use['d-none'], false, 'A pending balance request must not block the preview action');
         finishRefresh();
         await new Promise(setImmediate);
         assert.equal(balance.content, scenario.refreshedLabel);
-        assert.equal(basis.content, scenario.refreshedBasis || '');
-        assert.equal(detail.content, 'Preview charge $0.1047');
+        assert.equal(price.content, 'Estimated $0.1047 per background removal.');
+        assert.equal(charge.content, scenario.chargeLabel || '');
         assert.equal(use['d-none'], false, 'Balance refresh must preserve the preview action');
         use.handlers.click();
         const result = await choice;
@@ -183,6 +188,7 @@ function checkHealthServiceCards() {
 
     let count;
     let detail;
+    let price;
     let account;
     let unitLabel;
     let unitHidden;
@@ -194,6 +200,7 @@ function checkHealthServiceCards() {
         text(value) { count = value; }
     };
     collections['#removeBgBalanceDetail'] = { text(value) { detail = value; } };
+    collections['#removeBgPriceDetail'] = { text(value) { price = value; } };
     collections['#removeBgBalanceUnit'] = {
         addClass() { unitHidden = true; },
         removeClass() { unitHidden = false; },
@@ -208,20 +215,21 @@ function checkHealthServiceCards() {
         };
     };
     for (const [amount, estimate, verified, expected, expectedUnit, expectedDetail] of [
-        [33235, 474, true, '474', 'estimated images remaining', '33,235 credits at 70 per image'],
-        [70, 1, true, '1', 'estimated image remaining', '70 credits at 70 per image'],
-        [25, 0, true, '0', 'estimated images remaining', '25 credits at 70 per image'],
-        [1234, null, true, '1,234', 'API credits available', ''],
-        [null, null, true, 'Key verified', null, ''],
+        [33235, 474, true, '474', 'estimated images remaining', ''],
+        [70, 1, true, '1', 'estimated image remaining', ''],
+        [25, 0, true, '0', 'estimated images remaining', ''],
+        [1234, null, true, 'Key verified', null, 'Image estimate unavailable.'],
+        [null, null, true, 'Key verified', null, 'Image estimate unavailable.'],
         [null, null, false, null, null, 'Account lookup failed.']
     ]) {
         account = { success: true, canRemoveBackground: true, accountVerified: verified,
             balance: amount === null ? null : { amount, unit: 'CREDITS' },
-            estimatedImages: estimate, creditsPerImage: estimate === null ? null : 70, balanceMessage: 'Account lookup failed.' };
+            estimatedImages: estimate, estimatedPricePerImageUsd: 0.1047, balanceMessage: 'Account lookup failed.' };
         context.refreshRemoveBgBalance();
         assert.equal(requests.at(-1).url, '/Majordome/GetRemoveBgAccount');
         assert.equal(count, expected);
         assert.equal(detail, expectedDetail);
+        assert.equal(price, 'Estimated $0.1047 per background removal.');
         assert.equal(unitHidden, expectedUnit === null);
         if (!unitHidden) assert.equal(unitLabel, expectedUnit);
     }
@@ -232,6 +240,7 @@ async function checkBackgroundRemovalBatchStopsOnPayment() {
     const requests = [];
     const context = vm.createContext({
         root: '/',
+        formatBackgroundRemovalUsd: galleryContext(true).formatBackgroundRemovalUsd,
         postMajordome: async (url, data) => {
             requests.push([url, data.stock]);
             return { success: false, paymentRequired: true, message: 'Leonardo requires payment.' };
@@ -248,6 +257,10 @@ async function checkBackgroundRemovalBatchStopsOnPayment() {
     vm.runInContext(view.slice(accountLabel, view.indexOf('function renderMajordomeRemoveBackgroundSelection(', accountLabel)), context);
     assert.equal(context.getMajordomeRemoveBackgroundAccountLabel({ accountReady: true,
         openingEstimate: '0 estimated images', openingBalance: '25 credits' }), '0 estimated images before this batch');
+    assert.equal(context.getMajordomeRemoveBackgroundAccountLabel({ accountReady: true,
+        openingBalance: '25 credits' }), 'Image estimate unavailable');
+    assert.equal(context.formatMajordomeRemoveBackgroundPriceEstimate(0.1047, 3), 'Estimated $0.1047 per background removal, $0.3141 for the selection.');
+    assert.equal(context.formatMajordomeRemoveBackgroundPriceEstimate(0.1047, 0), 'Estimated $0.1047 per background removal.');
     vm.runInContext(view.slice(preview, view.indexOf('function getMajordomeBulkVehicleByStock(', preview)), context);
     vm.runInContext(view.slice(sequence, view.indexOf('async function startMajordomeBulkJob(', sequence)), context);
     const job = { items: [{ Stock: 'V1', Source: '1.png' }, { Stock: 'V2', Source: '2.png' }], config: {} };
@@ -260,5 +273,5 @@ async function checkBackgroundRemovalBatchStopsOnPayment() {
     await checkBackgroundRemovalBalance();
     checkHealthServiceCards();
     await checkBackgroundRemovalBatchStopsOnPayment();
-    console.log('PASS: Background removal switch, preview charges, remaining image estimate and balance refresh, batch stop, and system polling.');
+    console.log('PASS: Background removal switch, remaining image and USD estimates, actual USD charges, batch stop, and system polling.');
 })().catch(error => { console.error(error); process.exitCode = 1; });

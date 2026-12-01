@@ -2072,9 +2072,10 @@
                 .append($("<div></div>")
                     .addClass("majordome-remove-bg-token-card-count js-remove-bg-token-card-count")
                     .text(getMajordomeRemoveBackgroundAccountLabel(job)))
+                .append($("<div></div>").addClass("majordome-remove-bg-token-card-detail js-remove-bg-price-estimate d-none"))
                 .append($("<div></div>")
                     .addClass("majordome-remove-bg-token-card-detail")
-                    .text("Leonardo charges for each preview, even if it is discarded."))
+                    .text("Leonardo charges for each image processed."))
                 .append($("<a></a>").addClass("small link-secondary").attr({
                     href: "https://app.leonardo.ai/api-access/pricing-calculator",
                     target: "_blank",
@@ -2213,8 +2214,15 @@
     function getMajordomeRemoveBackgroundAccountLabel(job) {
         if (job.accountError) return "Unavailable";
         if (!job.accountReady) return "Checking configuration...";
-        const openingLabel = job.openingEstimate || job.openingBalance;
-        return openingLabel ? `${openingLabel} before this batch` : "Configured";
+        return job.openingEstimate ? `${job.openingEstimate} before this batch` : "Image estimate unavailable";
+    }
+
+    function formatMajordomeRemoveBackgroundPriceEstimate(amount, selected) {
+        const price = formatBackgroundRemovalUsd(amount);
+        if (!price) return "";
+
+        const selectionPrice = selected > 0 ? formatBackgroundRemovalUsd(Number(amount) * selected) : "";
+        return `Estimated ${price} per background removal${selectionPrice ? `, ${selectionPrice} for the selection` : ""}.`;
     }
 
     function renderMajordomeRemoveBackgroundSelection(job) {
@@ -2252,8 +2260,10 @@
     function updateMajordomeRemoveBackgroundSelection(job) {
         const selected = getMajordomeSelectedRemoveBackgroundItems(job).length;
         const canStart = job.accountReady === true && selected > 0;
+        const priceEstimate = formatMajordomeRemoveBackgroundPriceEstimate(job.estimatedPricePerImageUsd, selected);
 
         job.canStart = canStart;
+        $("#majordomeBulkPreview .js-remove-bg-price-estimate").text(priceEstimate).toggleClass("d-none", !priceEstimate);
         $("#majordomeBulkPreview .majordome-background-preview-card").each(function () {
             const index = parseInt($(this).attr("data-remove-bg-index"), 10);
             $(this).toggleClass("is-selected", !!job.items[index]?.Selected);
@@ -2290,7 +2300,9 @@
                 throw new Error((preview && preview.message) || "Background removal failed.");
             }
 
-            cost = formatBackgroundRemovalAmount(preview.cost);
+            if (preview.cost?.unit === "DOLLARS") {
+                cost = formatBackgroundRemovalUsd(preview.cost.amount);
+            }
             previewToken = preview.previewToken;
             if (job.cancelRequested) {
                 await postMajordome(`${root}Majordome/CancelRemoveImageBackground`, {
@@ -2325,10 +2337,10 @@
             const savedFileName = getMajordomeImageFileLabel(response.file);
             return {
                 status: "success",
-                message: `${item.Stock} ${vehicleName} ${originalFileName} saved as ${savedFileName}.${cost ? ` Preview charged ${cost}.` : ""}`
+                message: `${item.Stock} ${vehicleName} ${originalFileName} saved as ${savedFileName}.${cost ? ` Removal charge ${cost}.` : ""}`
             };
         } catch (error) {
-            if (cost) appendMajordomeBulkLog(`${item.Stock} preview charged ${cost}.`, "warning");
+            if (cost) appendMajordomeBulkLog(`${item.Stock} removal charge ${cost}.`, "warning");
             if (previewToken) {
                 try {
                     await postMajordome(`${root}Majordome/CancelRemoveImageBackground`, {
@@ -2921,7 +2933,7 @@
                     if (majordomeBulkJob !== job) return;
 
                     job.openingEstimate = formatEstimatedBackgroundRemovalImages(account.estimatedImages);
-                    job.openingBalance = formatBackgroundRemovalAmount(account.balance);
+                    job.estimatedPricePerImageUsd = account.estimatedPricePerImageUsd;
                     job.accountReady = true;
                     $("#majordomeBulkPreview .js-remove-bg-token-card-count").text(getMajordomeRemoveBackgroundAccountLabel(job));
                     updateMajordomeRemoveBackgroundSelection(job);

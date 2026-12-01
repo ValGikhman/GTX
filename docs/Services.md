@@ -47,10 +47,12 @@ card, turn on **Enabled**, and select **Save**. Existing `RemoveBg:Enabled` valu
 carry over. The card uses `Leonardo:ApiKey` in the private settings file. It ignores
 retired remove.bg credentials and endpoint overrides. [Leonardo API setup](https://docs.leonardo.ai/docs/getting-started)
 
-Health and the single-photo removal window estimate how many images the reported
-API credits can cover, using the observed rate of 70 credits per removal. The
-removal window refreshes the estimate after each preview and shows the preview
-charge separately. Check Leonardo API Access for the pay-as-you-go USD balance.
+Health and the removal windows show estimated images remaining and the estimated
+USD price per background removal. GTX calculates the image estimate using the observed rate
+of 70 credits per removal and uses Leonardo's published USD price. The
+single-photo window refreshes the estimate after each preview and shows the USD
+charge when Leonardo reports one. Check Leonardo API Access for the pay-as-you-go
+USD balance. [Leonardo background removal pricing](https://docs.leonardo.ai/docs/migrate-from-the-removebg-api-to-leonardoai) and
 [Leonardo billing guide](https://docs.leonardo.ai/docs/payg-guide)
 
 ## Upgrade an existing host

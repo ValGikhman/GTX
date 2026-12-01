@@ -1087,17 +1087,10 @@ async function rotateImage(file, degrees, triggerElement) {
     }
 }
 
-function formatBackgroundRemovalAmount(value) {
-    if (!value || value.amount == null || value.amount === "") return "";
-    var amount = Number(value.amount);
-    if (!Number.isFinite(amount)) return "";
-    if (value.unit === "DOLLARS") {
-        return amount.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 4 });
-    }
-    if (value.unit === "CREDITS") {
-        return `${amount.toLocaleString("en-US", { maximumFractionDigits: 4 })} credit${amount === 1 ? "" : "s"}`;
-    }
-    return "";
+function formatBackgroundRemovalUsd(value) {
+    if (typeof value === "string" && value.trim()) value = Number(value);
+    if (!Number.isFinite(value) || value < 0) return "";
+    return value.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 4 });
 }
 
 function formatEstimatedBackgroundRemovalImages(count) {
@@ -1145,9 +1138,10 @@ function showRemoveBackgroundConfirmation(options) {
                                 <span class="majordome-remove-bg-balance-icon" aria-hidden="true"><i class="bi bi-coin"></i></span>
                                 <div>
                                     <div class="small text-body-secondary">Leonardo API</div>
-                                    <div class="fw-bold majordome-remove-bg-token-total">Checking balance...</div>
+                                    <div class="fw-bold majordome-remove-bg-token-total">Checking images remaining...</div>
                                     <div class="small text-body-secondary majordome-remove-bg-estimate-detail"></div>
-                                    <div class="small text-body-secondary majordome-remove-bg-token-detail">Leonardo charges for each preview, even if you keep the original.</div>
+                                    <div class="small text-body-secondary">The charge applies when you click Remove, even if you keep the original.</div>
+                                    <div class="small text-body-secondary majordome-remove-bg-token-detail"></div>
                                     <a class="small link-secondary me-2" href="https://app.leonardo.ai/api-access" target="_blank" rel="noopener noreferrer">USD balance</a>
                                     <a class="small link-secondary" href="https://app.leonardo.ai/api-access/pricing-calculator" target="_blank" rel="noopener noreferrer">API pricing</a>
                                 </div>
@@ -1233,8 +1227,7 @@ function showRemoveBackgroundConfirmation(options) {
 
         async function loadAccountBalance(refreshing) {
             if (refreshing) {
-                $balance.text("Refreshing balance...");
-                $estimateDetail.text("");
+                $balance.text("Refreshing images remaining...");
             }
             try {
                 if (typeof settings.getAccountInfo !== "function") {
@@ -1248,20 +1241,14 @@ function showRemoveBackgroundConfirmation(options) {
                 }
 
                 accountReady = true;
-                var balance = formatBackgroundRemovalAmount(response.balance);
-                var balanceStatus = response.accountVerified === true ? "Key verified" : (response.balanceMessage || "Balance unavailable");
                 var estimate = formatEstimatedBackgroundRemovalImages(response.estimatedImages);
-                if (estimate) {
-                    $balance.text(`${estimate} remaining`);
-                    if (balance && response.balance.unit === "CREDITS" && response.creditsPerImage > 0) {
-                        $estimateDetail.text(`${balance} at ${response.creditsPerImage} per image`);
-                    }
-                } else {
-                    $balance.text(balance ? `${balance} available` : balanceStatus);
-                }
+                var estimatedPrice = formatBackgroundRemovalUsd(response.estimatedPricePerImageUsd);
+                var unavailableMessage = response.accountVerified !== true && response.balanceMessage;
+                $balance.text(estimate ? `${estimate} remaining` : (unavailableMessage || "Image estimate unavailable"));
+                if (estimatedPrice) $estimateDetail.text(`Estimated ${estimatedPrice} per background removal.`);
             } catch (err) {
                 if (settled) return;
-                $balance.text("Balance unavailable");
+                $balance.text("Image estimate unavailable");
                 if (!refreshing) {
                     $status.text("Background removal is unavailable.");
                     $error.removeClass("d-none").text(err.message || "Unable to check Leonardo configuration.");
@@ -1312,8 +1299,8 @@ function showRemoveBackgroundConfirmation(options) {
                     throw new Error("The server did not return a background-removal preview.");
                 }
 
-                var cost = formatBackgroundRemovalAmount(response.cost);
-                $billingDetail.text(cost ? `Preview charge ${cost}` : "View preview charges in Leonardo API Access.");
+                var cost = response.cost?.unit === "DOLLARS" ? formatBackgroundRemovalUsd(response.cost.amount) : "";
+                $billingDetail.text(cost ? `Actual removal charge ${cost}.` : "");
                 await showPreview(previewUrl);
                 $status.text(canSave
                     ? "Preview ready. Choose which image you want to keep."
