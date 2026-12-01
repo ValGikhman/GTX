@@ -6,7 +6,7 @@ $testDirectory = Join-Path ([IO.Path]::GetTempPath()) ('gtx-service-export-' + [
 [void][IO.Directory]::CreateDirectory($testDirectory)
 $raw = ' raw<&>"''`$()=+ '
 
-function New-ExportFixture([string]$Name, [bool]$ExplicitRemoveDisabled = $false) {
+function New-ExportFixture([string]$Name, [bool]$ExplicitRemoveDisabled = $false, [bool]$HasLeonardoKey = $true) {
     $rootPath = Join-Path $testDirectory $Name
     [void][IO.Directory]::CreateDirectory((Join-Path $rootPath 'App_Data'))
     $sourcePath = Join-Path $rootPath 'Web.config'
@@ -15,8 +15,10 @@ function New-ExportFixture([string]$Name, [bool]$ExplicitRemoveDisabled = $false
         'SiteEnvironment' = 'FixtureOnly'; 'OpenAI:ChatBot' = 'true'; 'OpenAI:ApiKey' = $raw;
         'DataOne' = 'false'; 'DataOne:AccessKey' = 'fixture-dataone-access'; 'DataOne:SecretAccessKey' = $raw;
         'CarGurus:Enabled' = 'true'; 'Cloudflare' = 'true'; 'Cloudflare:R2:AccessKeyId' = 'config-r2-access';
-        'RemoveBg:ApiKey' = $raw
+        'RemoveBg:ApiKey' = 'retired-key-fixture'; 'RemoveBg:Endpoint' = 'https://remove-bg-fixture.example.test/removebg';
+        'RemoveBg:AccountEndpoint' = 'https://remove-bg-fixture.example.test/account'
     }
+    if ($HasLeonardoKey) { $values['Leonardo:ApiKey'] = $raw }
     if ($ExplicitRemoveDisabled) { $values['RemoveBg:Enabled'] = 'false' }
     foreach ($key in $values.Keys) {
         $add = $document.CreateElement('add')
@@ -60,20 +62,26 @@ try {
     if ((Invoke-ExportFixture $fixture) -ne 0) { throw 'Exporting synthetic legacy settings failed.' }
     if ([Convert]::ToBase64String([IO.File]::ReadAllBytes($fixture.Source)) -cne $originalSource) { throw 'Export without the removal switch changed its source file.' }
     $exported = Read-ExportValues $fixture.Target
-    if ($exported.Count -ne 27) { throw 'The export must include every service switch, field and new default.' }
-    foreach ($key in @('OpenAI:ApiKey', 'DataOne:SecretAccessKey', 'RemoveBg:ApiKey')) {
+    if ($exported.Count -ne 25) { throw 'The export must include every service switch, field and new default.' }
+    foreach ($key in @('OpenAI:ApiKey', 'DataOne:SecretAccessKey', 'Leonardo:ApiKey')) {
         if ($exported[$key] -cne $raw) { throw 'An XML-significant raw credential changed during export.' }
+    }
+    foreach ($key in @('RemoveBg:ApiKey', 'RemoveBg:Endpoint', 'RemoveBg:AccountEndpoint')) {
+        if ($exported.ContainsKey($key)) { throw 'A retired remove.bg setting was copied to the private export.' }
     }
     if ($exported['OpenAI:ChatBot'] -cne 'true' -or $exported['DataOne'] -cne 'false' -or
         $exported['CarGurus:Enabled'] -cne 'true' -or $exported['Cloudflare'] -cne 'true' -or
-        $exported['RemoveBg:Enabled'] -cne 'true') { throw 'Legacy enabled states or derived remove.bg state were not preserved.' }
+        $exported['RemoveBg:Enabled'] -cne 'true') { throw 'Legacy enabled states or Leonardo-derived background removal state were not preserved.' }
     if ($exported['Cloudflare:R2:AccessKeyId'] -cne 'config-r2-access' -or
         $exported['Cloudflare:R2:SecretAccessKey'] -cne 'file-r2-secret<&>"''`$()=+' -or
         $exported['Cloudflare:R2:Endpoint'] -cne 'https://r2-fixture.example.test') { throw 'Legacy R2 import or configured-value precedence failed.' }
     if ($exported['OpenAI:ChatModel'] -cne 'gpt-4.1-mini' -or
-        $exported['CarGurus:McpServerUrl'] -cne 'https://mcp-apps.api.cargurus.com/chat-mcp/v1/stream' -or
-        $exported['RemoveBg:Endpoint'] -cne 'https://api.remove.bg/v1.0/removebg' -or
-        $exported['RemoveBg:AccountEndpoint'] -cne 'https://api.remove.bg/v1.0/account') { throw 'New service defaults were not exported.' }
+        $exported['CarGurus:McpServerUrl'] -cne 'https://mcp-apps.api.cargurus.com/chat-mcp/v1/stream') { throw 'New service defaults were not exported.' }
+
+    $fixture = New-ExportFixture 'retired-key-only' $false $false
+    if ((Invoke-ExportFixture $fixture) -ne 0) { throw 'Exporting settings with a retired API key failed.' }
+    $exported = Read-ExportValues $fixture.Target
+    if ($exported['RemoveBg:Enabled'] -cne 'false' -or $exported['Leonardo:ApiKey'] -cne '') { throw 'A retired remove.bg API key must not enable or configure Leonardo.' }
 
     $fixture = New-ExportFixture 'remove-source' $true
     if ((Invoke-ExportFixture $fixture -Remove) -ne 0) { throw 'Exporting and removing synthetic settings failed.' }
@@ -85,7 +93,7 @@ try {
         throw 'Removing exported settings changed unrelated infrastructure configuration.'
     }
     $exported = Read-ExportValues $fixture.Target
-    if ($exported['RemoveBg:Enabled'] -cne 'false' -or $exported['RemoveBg:ApiKey'] -cne $raw) { throw 'An explicit disabled remove.bg switch must override credential-derived enablement.' }
+    if ($exported['RemoveBg:Enabled'] -cne 'false' -or $exported['Leonardo:ApiKey'] -cne $raw) { throw 'An explicit disabled background removal switch must override credential-derived enablement.' }
 
     $fixture = New-ExportFixture 'existing-output'
     [IO.File]::WriteAllText($fixture.Target, '<services><!-- already managed --></services>')

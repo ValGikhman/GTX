@@ -329,6 +329,7 @@
     <Compile Include="Common\CloudflareCachePurger.cs" />
     <Compile Include="Common\CloudflareR2Storage.cs" />
     <Compile Include="Common\Constants.cs" />
+    <Compile Include="Common\LeonardoBackgroundRemoval.cs" />
     <Compile Include="Common\OpenAiRateLimitHealth.cs" />
     <Compile Include="Common\PublicInventoryDataOneCache.cs" />
     <Compile Include="Common\SecuritySanitizer.cs" />
