@@ -16,6 +16,8 @@ namespace GTX.Common {
         internal const int MaxInlineImageBytes = 7 * 1024 * 1024;
         // Measured from Leonardo's API balance before and after a single GTX removal.
         internal const int EstimatedCreditsPerImage = 70;
+        // Leonardo's published USD rate for the remove-bg API.
+        internal const decimal EstimatedPricePerImageUsd = 0.1047m;
         private const string Endpoint = "https://cloud.leonardo.ai/api/rest/v2/generationssync";
         private const string AccountEndpoint = "https://cloud.leonardo.ai/api/rest/v1/me";
         internal static readonly LeonardoBackgroundRemoval Instance = new LeonardoBackgroundRemoval(

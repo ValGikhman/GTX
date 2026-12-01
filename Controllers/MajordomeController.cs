@@ -1440,6 +1440,7 @@ namespace GTX.Controllers
                     balance = credits.HasValue ? new { amount = credits.Value, unit = "CREDITS" } : null,
                     estimatedImages = LeonardoBackgroundRemoval.EstimateRemainingImages(credits),
                     creditsPerImage = credits.HasValue ? (int?)LeonardoBackgroundRemoval.EstimatedCreditsPerImage : null,
+                    estimatedPricePerImageUsd = LeonardoBackgroundRemoval.EstimatedPricePerImageUsd,
                     balanceMessage = credits.HasValue ? null : "Key verified. View your balance in Leonardo API Access."
                 }, JsonRequestBehavior.AllowGet);
             }
@@ -1448,6 +1449,7 @@ namespace GTX.Controllers
                 return Json(new {
                     success = true,
                     canRemoveBackground = true,
+                    estimatedPricePerImageUsd = LeonardoBackgroundRemoval.EstimatedPricePerImageUsd,
                     balanceMessage = ex is LeonardoBackgroundRemoval.RequestException providerError
                         ? providerError.UserMessage
                         : "The Leonardo API credit balance could not be checked."

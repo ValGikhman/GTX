@@ -307,11 +307,12 @@
                         <div id="removeBgBalanceCount" class="kpi-value">@HealthWaiting()</div>
                         <div id="removeBgBalanceUnit" class="health-token-unit d-none"></div>
                     </div>
-                    <div id="removeBgBalanceDetail" class="kpi-sub mt-2">Checking Leonardo balance...</div>
+                    <div id="removeBgBalanceDetail" class="kpi-sub mt-2">Checking image estimate...</div>
+                    <div id="removeBgPriceDetail" class="kpi-sub mt-2"></div>
                     <a class="small mt-2" href="https://app.leonardo.ai/api-access" target="_blank" rel="noopener noreferrer">View USD balance in Leonardo API Access</a>
                     <div class="health-refresh-actions health-refresh-actions-single pt-4 mt-auto">
                         <button type="button" id="btnRefreshRemoveBgBalance" class="btn btn-sm btn-gradient shadow-sm">
-                            <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>Refresh balance
+                            <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>Refresh estimate
                         </button>
                     </div>
                 </div>
@@ -566,13 +567,14 @@
         const $count = $("#removeBgBalanceCount");
         const $unit = $("#removeBgBalanceUnit");
         const $detail = $("#removeBgBalanceDetail");
+        const $price = $("#removeBgPriceDetail");
         const originalHtml = $button.html();
 
         $button.prop("disabled", true)
             .html('<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Checking...');
         setHealthValue($count, null, "waiting");
         $unit.addClass("d-none");
-        $detail.text("Checking Leonardo balance...");
+        $detail.text("Checking image estimate...");
 
         $.ajax({
             url: removeBgAccountUrl,
@@ -588,23 +590,20 @@
                     return;
                 }
 
-                const balance = response.balance;
-                const amount = balance?.amount == null || balance.amount === "" ? NaN : Number(balance.amount);
-                const credits = Number.isFinite(amount) && balance.unit === "CREDITS"
-                    ? amount.toLocaleString("en-US", { maximumFractionDigits: 4 }) : "";
+                const estimatedPrice = response.estimatedPricePerImageUsd;
+                if (Number.isFinite(estimatedPrice) && estimatedPrice >= 0) {
+                    const price = estimatedPrice.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 4 });
+                    $price.text(`Estimated ${price} per background removal.`);
+                }
+
                 const estimate = response.estimatedImages;
                 if (Number.isSafeInteger(estimate) && estimate >= 0) {
                     setHealthValue($count, estimate.toLocaleString("en-US"));
                     $unit.text(`estimated image${estimate === 1 ? "" : "s"} remaining`).removeClass("d-none");
-                    $detail.text(credits && response.creditsPerImage > 0
-                        ? `${credits} credits at ${response.creditsPerImage} per image` : "");
-                } else if (credits) {
-                    setHealthValue($count, credits);
-                    $unit.text("API credits available").removeClass("d-none");
                     $detail.text("");
                 } else if (response.accountVerified === true) {
                     setHealthValue($count, "Key verified");
-                    $detail.text("");
+                    $detail.text("Image estimate unavailable.");
                 } else {
                     setHealthValue($count, null);
                     $detail.text(response.balanceMessage || "Unable to check Leonardo balance.");
