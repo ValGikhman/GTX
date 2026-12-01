@@ -303,12 +303,15 @@
                 </div>
 
                 <div class="mt-4 d-flex flex-column flex-grow-1">
-                    <div id="removeBgConfigurationStatus" class="kpi-value" aria-live="polite">@HealthWaiting()</div>
-                    <div id="removeBgConfigurationDetail" class="kpi-sub mt-2">Checking GTX configuration...</div>
-                    <a class="small mt-2" href="https://app.leonardo.ai/api-access" target="_blank" rel="noopener noreferrer">View balance in Leonardo API Access</a>
+                    <div class="health-token-value" aria-live="polite">
+                        <div id="removeBgBalanceCount" class="kpi-value">@HealthWaiting()</div>
+                        <div class="health-token-unit">API credits available</div>
+                    </div>
+                    <div id="removeBgBalanceDetail" class="kpi-sub mt-2">Checking Leonardo balance...</div>
+                    <a class="small mt-2" href="https://app.leonardo.ai/api-access" target="_blank" rel="noopener noreferrer">View USD balance in Leonardo API Access</a>
                     <div class="health-refresh-actions health-refresh-actions-single pt-4 mt-auto">
-                        <button type="button" id="btnRefreshRemoveBgConfiguration" class="btn btn-sm btn-gradient shadow-sm">
-                            <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>Refresh status
+                        <button type="button" id="btnRefreshRemoveBgBalance" class="btn btn-sm btn-gradient shadow-sm">
+                            <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>Refresh balance
                         </button>
                     </div>
                 </div>
@@ -557,16 +560,16 @@
         });
     }
 
-    function refreshRemoveBgConfiguration() {
-        const $button = $("#btnRefreshRemoveBgConfiguration");
+    function refreshRemoveBgBalance() {
+        const $button = $("#btnRefreshRemoveBgBalance");
         if (!$button.length || $button.prop("disabled")) return;
-        const $status = $("#removeBgConfigurationStatus");
-        const $detail = $("#removeBgConfigurationDetail");
+        const $count = $("#removeBgBalanceCount");
+        const $detail = $("#removeBgBalanceDetail");
         const originalHtml = $button.html();
 
         $button.prop("disabled", true)
             .html('<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Checking...');
-        $detail.text("Checking GTX configuration...");
+        $detail.text("Checking Leonardo balance...");
 
         $.ajax({
             url: removeBgAccountUrl,
@@ -577,27 +580,26 @@
         })
             .done(function (response) {
                 if (!response || !response.success) {
-                    setHealthValue($status, null);
-                    $detail.text((response && response.message) || "Unable to check Leonardo configuration.");
+                    setHealthValue($count, null);
+                    $detail.text((response && response.message) || "Unable to check Leonardo balance.");
                     return;
                 }
 
-                setHealthValue($status, "Configured");
                 const balance = response.balance;
                 const amount = balance?.amount == null || balance.amount === "" ? NaN : Number(balance.amount);
-                if (Number.isFinite(amount) && balance.unit === "DOLLARS") {
-                    $detail.text(`API balance ${amount.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 4 })}`);
-                } else if (Number.isFinite(amount) && balance.unit === "CREDITS") {
-                    $detail.text(`API balance ${amount.toLocaleString("en-US", { maximumFractionDigits: 4 })} credit${amount === 1 ? "" : "s"}`);
+                if (Number.isFinite(amount) && balance.unit === "CREDITS") {
+                    setHealthValue($count, amount.toLocaleString("en-US", { maximumFractionDigits: 4 }));
+                    $detail.text("");
                 } else {
-                    $detail.text("API key is set in GTX.");
+                    setHealthValue($count, null);
+                    $detail.text(response.balanceMessage || "Leonardo did not report an API credit balance.");
                 }
             })
             .fail(function (xhr) {
                 const message = xhr.responseJSON && xhr.responseJSON.message
                     ? xhr.responseJSON.message
-                    : "Unable to check Leonardo configuration.";
-                setHealthValue($status, null);
+                    : "Unable to check Leonardo balance.";
+                setHealthValue($count, null);
                 $detail.text(message);
             })
             .always(function () {
@@ -884,8 +886,8 @@
 
         bindCdnRefresh();
 
-        $("#btnRefreshRemoveBgConfiguration").on("click", refreshRemoveBgConfiguration);
-        refreshRemoveBgConfiguration();
+        $("#btnRefreshRemoveBgBalance").on("click", refreshRemoveBgBalance);
+        refreshRemoveBgBalance();
         $("#btnRefreshCloudflareBucket").on("click", refreshCloudflareBucketStats);
         refreshCloudflareBucketStats();
         $("#btnRefreshMarketCheckQuota").on("click", refreshMarketCheckQuota);

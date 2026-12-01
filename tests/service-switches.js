@@ -51,6 +51,86 @@ async function checkBackgroundRemoval() {
     assert.equal(context.formatBackgroundRemovalAmount({ amount: null, unit: 'DOLLARS' }), '');
 }
 
+async function checkBackgroundRemovalBalance() {
+    const cases = [
+        { opening: 12, openingLabel: '12 credits available', refreshed: 0, refreshedLabel: '0 credits available' },
+        { opening: 0, openingLabel: '0 credits available', refreshedLabel: 'Balance unavailable' },
+        { opening: null, openingLabel: 'Credits not reported.', refreshed: 5, refreshedLabel: '5 credits available' }
+    ];
+    for (const scenario of cases) {
+        const context = galleryContext(true);
+        const selectorForModal = '#majordomeRemoveBackgroundModal';
+        const elements = new Map();
+        function element(selector) {
+            if (!elements.has(selector)) {
+                const collection = {
+                    handlers: {}, properties: {},
+                    get() { return {}; },
+                    find: element,
+                    first() { return this; },
+                    on(event, handler) { this.handlers[event] = handler; return this; },
+                    one(event, handler) { return this.on(event, handler); },
+                    prop(name, value) { this.properties[name] = value; return this; },
+                    text(value) { this.content = value; return this; },
+                    toggleClass(name, enabled) { this[name] = enabled; return this; }
+                };
+                for (const method of ['append', 'attr', 'each', 'remove', 'addClass', 'removeClass', 'html']) {
+                    collection[method] = function () { return this; };
+                }
+                elements.set(selector, collection);
+            }
+            return elements.get(selector);
+        }
+        context.$ = element;
+        context.escapeHtml = String;
+        context.Image = class { set src(value) { this.onload(); } };
+        context.window.requestAnimationFrame = callback => callback();
+        context.window.bootstrap = { Modal: { getOrCreateInstance: () => ({
+            show() {}, hide() { element(selectorForModal).handlers['hidden.bs.modal'](); }
+        }) } };
+
+        let accountRequests = 0;
+        let finishRefresh;
+        const pendingRefresh = new Promise(resolve => { finishRefresh = resolve; });
+        const choice = context.showRemoveBackgroundConfirmation({
+            originalUrl: '/original.png',
+            getAccountInfo: async () => {
+                accountRequests++;
+                const isRefresh = accountRequests > 1;
+                if (isRefresh) await pendingRefresh;
+                const amount = isRefresh ? scenario.refreshed : scenario.opening;
+                if (amount === undefined) throw new Error('Network error');
+                return { success: true, canRemoveBackground: true,
+                    balance: amount === null ? null : { amount, unit: 'CREDITS' }, balanceMessage: 'Credits not reported.' };
+            },
+            createPreview: async () => ({ previewToken: 'preview-id', previewUrl: '/preview.png',
+                cost: { amount: '0.1047', unit: 'DOLLARS' } })
+        });
+        await new Promise(setImmediate);
+        const toggle = element('.majordome-remove-bg-switch');
+        const balance = element('.majordome-remove-bg-token-total');
+        const detail = element('.majordome-remove-bg-token-detail');
+        assert.equal(toggle.properties.disabled, false, 'Zero or missing balance must still allow previews');
+        assert.equal(balance.content, scenario.openingLabel);
+
+        await toggle.handlers.change.call({ checked: true });
+        assert.equal(accountRequests, 2, 'Preview creation must refresh the reported balance');
+        assert.equal(balance.content, 'Refreshing balance...');
+        assert.equal(detail.content, 'Preview charge $0.1047');
+        const use = element('.majordome-remove-bg-use');
+        assert.equal(use['d-none'], false, 'A pending balance request must not block the preview action');
+        finishRefresh();
+        await new Promise(setImmediate);
+        assert.equal(balance.content, scenario.refreshedLabel);
+        assert.equal(detail.content, 'Preview charge $0.1047');
+        assert.equal(use['d-none'], false, 'Balance refresh must preserve the preview action');
+        use.handlers.click();
+        const result = await choice;
+        assert.equal(result.useImage, true);
+        assert.equal(result.previewToken, 'preview-id');
+    }
+}
+
 function checkHealthServiceCards() {
     const view = fs.readFileSync(path.join(__dirname, '../Views/Health/Index.cshtml'), 'utf8');
     assert.doesNotMatch(view, /dataOneEnabled|health-card-dataone|dataOneCall|refreshDataOneQuota|renderDataOneSummary/,
@@ -64,7 +144,7 @@ function checkHealthServiceCards() {
         length: 0,
         prop(name, value) { return arguments.length === 1 ? false : this; }
     };
-    for (const method of ['on', 'text', 'html', 'css', 'show', 'hide', 'removeClass', 'addClass', 'toggleClass'])
+    for (const method of ['on', 'text', 'html', 'css', 'show', 'hide', 'removeClass', 'addClass', 'toggleClass', 'appendTo'])
         emptyCollection[method] = function () { return this; };
     const pending = { done() { return this; }, fail() { return this; }, always() { return this; } };
     const $ = value => {
@@ -82,7 +162,7 @@ function checkHealthServiceCards() {
     vm.runInContext(script, context);
     assert.equal(typeof ready, 'function');
     ready();
-    context.refreshRemoveBgConfiguration();
+    context.refreshRemoveBgBalance();
     context.refreshCloudflareBucketStats();
     context.refreshMarketCheckQuota();
     assert.equal(requests.length, 0, 'Missing service cards must not trigger optional service requests');
@@ -93,23 +173,33 @@ function checkHealthServiceCards() {
     requests[0].success({ Totals: {}, IIS: {}, OpenAI: { Configured: false } });
     requests[0].complete();
 
-    let status;
+    let count;
     let detail;
-    collections['#btnRefreshRemoveBgConfiguration'] = { ...emptyCollection, length: 1 };
-    collections['#removeBgConfigurationStatus'] = { length: 1, text(value) { status = value; } };
-    collections['#removeBgConfigurationDetail'] = { text(value) { detail = value; } };
+    let account;
+    collections['#btnRefreshRemoveBgBalance'] = { ...emptyCollection, length: 1 };
+    collections['#removeBgBalanceCount'] = {
+        length: 1,
+        empty() { count = null; return this; },
+        append() { return this; },
+        text(value) { count = value; }
+    };
+    collections['#removeBgBalanceDetail'] = { text(value) { detail = value; } };
     $.ajax = options => {
         requests.push(options);
         return {
-            done(callback) { callback({ success: true, canRemoveBackground: true }); return this; },
+            done(callback) { callback(account); return this; },
             fail() { return this; },
             always(callback) { callback(); }
         };
     };
-    context.refreshRemoveBgConfiguration();
-    assert.equal(requests[1].url, '/Majordome/GetRemoveBgAccount');
-    assert.equal(status, 'Configured');
-    assert.equal(detail, 'API key is set in GTX.');
+    for (const [amount, expected] of [[1234, '1,234'], [0, '0'], [null, null]]) {
+        account = { success: true, canRemoveBackground: true,
+            balance: amount === null ? null : { amount, unit: 'CREDITS' }, balanceMessage: 'Credits not reported.' };
+        context.refreshRemoveBgBalance();
+        assert.equal(requests.at(-1).url, '/Majordome/GetRemoveBgAccount');
+        assert.equal(count, expected);
+        assert.equal(detail, amount === null ? 'Credits not reported.' : '');
+    }
 }
 
 async function checkBackgroundRemovalBatchStopsOnPayment() {
@@ -137,7 +227,8 @@ async function checkBackgroundRemovalBatchStopsOnPayment() {
 
 (async () => {
     await checkBackgroundRemoval();
+    await checkBackgroundRemovalBalance();
     checkHealthServiceCards();
     await checkBackgroundRemovalBatchStopsOnPayment();
-    console.log('PASS: Background removal switch, Leonardo charge formatting and batch stop, Health configuration and system polling.');
+    console.log('PASS: Background removal switch, Leonardo preview charges and refreshed credit balance, batch stop, and Health credit balance and system polling.');
 })().catch(error => { console.error(error); process.exitCode = 1; });

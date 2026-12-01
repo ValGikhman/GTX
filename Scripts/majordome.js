@@ -1139,9 +1139,10 @@ function showRemoveBackgroundConfirmation(options) {
                             <div class="majordome-remove-bg-balance" aria-live="polite">
                                 <span class="majordome-remove-bg-balance-icon" aria-hidden="true"><i class="bi bi-coin"></i></span>
                                 <div>
-                                    <div class="small text-body-secondary">Leonardo API</div>
-                                    <div class="fw-bold majordome-remove-bg-token-total">Checking configuration...</div>
+                                    <div class="small text-body-secondary">Leonardo API credit balance</div>
+                                    <div class="fw-bold majordome-remove-bg-token-total">Checking balance...</div>
                                     <div class="small text-body-secondary majordome-remove-bg-token-detail">Leonardo charges for each preview, even if you keep the original.</div>
+                                    <a class="small link-secondary me-2" href="https://app.leonardo.ai/api-access" target="_blank" rel="noopener noreferrer">USD balance</a>
                                     <a class="small link-secondary" href="https://app.leonardo.ai/api-access/pricing-calculator" target="_blank" rel="noopener noreferrer">API pricing</a>
                                 </div>
                             </div>
@@ -1172,7 +1173,7 @@ function showRemoveBackgroundConfirmation(options) {
         });
         var $switch = $modal.find(".majordome-remove-bg-switch");
         var $status = $modal.find(".majordome-remove-bg-status");
-        var $accountStatus = $modal.find(".majordome-remove-bg-token-total");
+        var $balance = $modal.find(".majordome-remove-bg-token-total");
         var $billingDetail = $modal.find(".majordome-remove-bg-token-detail");
         var $stage = $modal.find(".majordome-remove-bg-stage");
         var $processing = $modal.find(".majordome-remove-bg-processing");
@@ -1223,27 +1224,31 @@ function showRemoveBackgroundConfirmation(options) {
             $switch.prop("disabled", processing || !accountReady || !!previewToken);
         }
 
-        async function loadAccountStatus() {
+        async function loadAccountBalance(refreshing) {
+            if (refreshing) $balance.text("Refreshing balance...");
             try {
                 if (typeof settings.getAccountInfo !== "function") {
                     throw new Error("The Leonardo configuration check is unavailable.");
                 }
 
                 var response = await settings.getAccountInfo();
+                if (settled) return;
                 if (!response || !response.success || response.canRemoveBackground !== true) {
                     throw new Error((response && response.message) || "Background removal is unavailable.");
                 }
 
                 accountReady = true;
                 var balance = formatBackgroundRemovalAmount(response.balance);
-                $accountStatus.text(balance ? `${balance} available` : "Configured");
+                $balance.text(balance ? `${balance} available` : (response.balanceMessage || "Balance unavailable"));
             } catch (err) {
-                $accountStatus.text("Unavailable");
-                $billingDetail.text("");
-                $status.text("Background removal is unavailable.");
-                $error.removeClass("d-none").text(err.message || "Unable to check Leonardo configuration.");
+                if (settled) return;
+                $balance.text("Balance unavailable");
+                if (!refreshing) {
+                    $status.text("Background removal is unavailable.");
+                    $error.removeClass("d-none").text(err.message || "Unable to check Leonardo configuration.");
+                }
             } finally {
-                updateSwitchAvailability();
+                if (!settled) updateSwitchAvailability();
             }
         }
 
@@ -1289,8 +1294,7 @@ function showRemoveBackgroundConfirmation(options) {
                 }
 
                 var cost = formatBackgroundRemovalAmount(response.cost);
-                $accountStatus.text(cost ? `${cost} charged` : "Preview created");
-                $billingDetail.text(cost ? "Charge for this preview" : "View charges in Leonardo API Access.");
+                $billingDetail.text(cost ? `Preview charge ${cost}` : "View preview charges in Leonardo API Access.");
                 await showPreview(previewUrl);
                 $status.text(canSave
                     ? "Preview ready. Choose which image you want to keep."
@@ -1305,7 +1309,7 @@ function showRemoveBackgroundConfirmation(options) {
                 $error.removeClass("d-none").text(err.message || "Failed to remove the image background.");
             } finally {
                 setProcessing(false);
-                updateSwitchAvailability();
+                if (previewToken) loadAccountBalance(true);
             }
         });
 
@@ -1331,7 +1335,7 @@ function showRemoveBackgroundConfirmation(options) {
         });
 
         modal.show();
-        loadAccountStatus();
+        loadAccountBalance(false);
     });
 }
 

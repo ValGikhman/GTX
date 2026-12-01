@@ -1423,14 +1423,31 @@ namespace GTX.Controllers
 
         [HttpGet]
         [OutputCache(NoStore = true, Duration = 0, VaryByParam = "none")]
-        public ActionResult GetRemoveBgAccount() {
+        public async Task<ActionResult> GetRemoveBgAccount() {
             if (!ServiceConfiguration.Enabled("RemoveBg:Enabled"))
                 return Json(new { success = false, message = "Background removal is disabled." }, JsonRequestBehavior.AllowGet);
-            if (string.IsNullOrWhiteSpace(ServiceConfiguration.Get("Leonardo:ApiKey"))) {
+            var apiKey = ServiceConfiguration.Get("Leonardo:ApiKey");
+            if (string.IsNullOrWhiteSpace(apiKey)) {
                 return Json(new { success = false, message = MissingLeonardoKeyMessage }, JsonRequestBehavior.AllowGet);
             }
 
-            return Json(new { success = true, canRemoveBackground = true }, JsonRequestBehavior.AllowGet);
+            try {
+                var credits = await LeonardoBackgroundRemoval.Instance.GetAvailableCreditsAsync(apiKey);
+                return Json(new {
+                    success = true,
+                    canRemoveBackground = true,
+                    balance = credits.HasValue ? new { amount = credits.Value, unit = "CREDITS" } : null,
+                    balanceMessage = credits.HasValue ? null : "Leonardo did not report an API credit balance."
+                }, JsonRequestBehavior.AllowGet);
+            }
+            catch (Exception ex) {
+                Log(ex);
+                return Json(new {
+                    success = true,
+                    canRemoveBackground = true,
+                    balanceMessage = "The Leonardo API credit balance could not be checked."
+                }, JsonRequestBehavior.AllowGet);
+            }
         }
 
         [HttpPost]

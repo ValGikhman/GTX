@@ -26,6 +26,10 @@ internal static class LeonardoBackgroundRemovalTests {
     }
 
     private static async Task Run() {
+        await CheckAccount("{\"user_details\":[{\"apiPaidTokens\":37,\"apiSubscriptionTokens\":5,\"paidTokens\":999}]}", 42m);
+        await CheckAccount("{\"user_details\":[{\"apiPaidTokens\":0,\"apiSubscriptionTokens\":null}]}", 0m);
+        await CheckAccount("{\"user_details\":[{\"apiPaidTokens\":null,\"paidTokens\":999,\"subscriptionTokens\":40}]}", null);
+
         await CheckPreview(null, new JObject { ["amount"] = "0.1047", ["unit"] = "DOLLARS" }, 0.1047m, "DOLLARS");
         await CheckPreview(SourceUrl, new JObject { ["amount"] = 2, ["unit"] = "CREDITS" }, 2m, "CREDITS");
         await CheckPreview(SourceUrl, new JObject { ["amount"] = "0.1047", ["unit"] = "UNRECOGNIZED" }, null, null);
@@ -40,7 +44,21 @@ internal static class LeonardoBackgroundRemovalTests {
         await CheckFailure(HttpStatusCode.OK, "{\"results\":[{\"url\":\"http://assets.example.test/result.png\"}]}", "usable background-removal image URL");
         await CheckFailure(HttpStatusCode.OK, ResultBody(null), "image download returned HTTP 403", assetStatus: HttpStatusCode.Forbidden);
 
-        Console.WriteLine("PASS: Leonardo vehicle options, local and remote sources, credential-free result download, costs by unit, and provider failures.");
+        Console.WriteLine("PASS: Leonardo API credit balances, vehicle options, local and remote sources, credential-free downloads, costs, and provider failures.");
+    }
+
+    private static async Task CheckAccount(string body, decimal? expectedCredits) {
+        var handler = new Handler(request => {
+            Check(request.Method == HttpMethod.Get && request.RequestUri.AbsoluteUri == "https://cloud.leonardo.ai/api/rest/v1/me",
+                "Balance must use the read-only Leonardo account endpoint.");
+            Check(request.Headers.Authorization?.Scheme == "Bearer" && request.Headers.Authorization.Parameter == ApiKey,
+                "The account request must use the trimmed Leonardo API key.");
+            return Task.FromResult(JsonResponse(HttpStatusCode.OK, body));
+        });
+        using (var client = new HttpClient(handler)) {
+            var credits = await new LeonardoBackgroundRemoval(client).GetAvailableCreditsAsync(" " + ApiKey + " ");
+            Check(credits == expectedCredits && handler.Calls == 1, "Balance must count only the API credit fields Leonardo reports.");
+        }
     }
 
     private static async Task CheckPreview(string imageUrl, JObject cost, decimal? expectedAmount, string expectedUnit) {

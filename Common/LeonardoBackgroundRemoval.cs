@@ -6,12 +6,14 @@ using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace GTX.Common {
     internal sealed class LeonardoBackgroundRemoval {
         internal const int MaxInlineImageBytes = 7 * 1024 * 1024;
         private const string Endpoint = "https://cloud.leonardo.ai/api/rest/v2/generationssync";
+        private const string AccountEndpoint = "https://cloud.leonardo.ai/api/rest/v1/me";
         internal static readonly LeonardoBackgroundRemoval Instance = new LeonardoBackgroundRemoval(
             new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }) {
                 Timeout = TimeSpan.FromSeconds(45),
@@ -22,6 +24,33 @@ namespace GTX.Common {
 
         internal LeonardoBackgroundRemoval(HttpClient client) {
             this.client = client;
+        }
+
+        internal async Task<decimal?> GetAvailableCreditsAsync(string apiKey) {
+            using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(8)))
+            using (var request = new HttpRequestMessage(HttpMethod.Get, AccountEndpoint)) {
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey.Trim());
+                using (var response = await client.SendAsync(request, timeout.Token).ConfigureAwait(false)) {
+                    response.EnsureSuccessStatusCode();
+                    var payload = JObject.Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
+                    var details = (payload["user_details"] as JArray)?.First as JObject;
+                    if (details == null) {
+                        throw new RequestException("Leonardo did not return API account details.");
+                    }
+
+                    var paid = ReadCreditCount(details["apiPaidTokens"]);
+                    var subscription = ReadCreditCount(details["apiSubscriptionTokens"]);
+                    return paid.HasValue || subscription.HasValue
+                        ? (paid ?? 0m) + (subscription ?? 0m)
+                        : (decimal?)null;
+                }
+            }
+        }
+
+        private static decimal? ReadCreditCount(JToken value) {
+            return long.TryParse((string)(value as JValue), NumberStyles.Integer, CultureInfo.InvariantCulture, out var count)
+                ? (decimal?)count
+                : null;
         }
 
         internal async Task<Preview> GenerateAsync(string apiKey, string imageUrl, byte[] imageBytes) {
