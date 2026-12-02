@@ -25,7 +25,6 @@ namespace GTX.Models
                 ["sign-in"] = Steps(
                     Step("bi-key", "Password", "Log in dialog"),
                     Step("bi-gear", "Gear menu", "Desktop header"),
-                    Step("bi-book", "Documentation", "Mobile menu"),
                     Step("bi-box-arrow-right", "Logout", "Log in dialog")),
                 ["search-documentation"] = Steps(
                     Step("bi-search", "What are you trying to do?", "Find a guide"),
