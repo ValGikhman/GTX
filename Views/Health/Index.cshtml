@@ -274,7 +274,8 @@
                         <div id="cloudflareImageCount" class="kpi-value">@HealthWaiting()</div>
                         <div class="health-token-unit">images hosted</div>
                     </div>
-                    <div id="cloudflareBucketDetail" class="kpi-sub mt-2">Reading the GTX bucket...</div>
+                    <div id="cloudflareBucketDetail" class="kpi-sub d-flex flex-column align-items-start gap-2 mt-2"
+                         aria-live="polite" aria-atomic="true">Reading the GTX bucket...</div>
                     <div class="health-refresh-actions health-refresh-actions-single pt-4 mt-auto">
                         <button type="button" id="btnRefreshCloudflareBucket" class="btn btn-sm btn-gradient shadow-sm">
                             <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>Refresh count
@@ -309,7 +310,11 @@
                     </div>
                     <div id="removeBgBalanceDetail" class="kpi-sub mt-2">Checking image estimate...</div>
                     <div id="removeBgPriceDetail" class="kpi-sub mt-2"></div>
-                    <a class="small mt-2" href="https://app.leonardo.ai/api-access" target="_blank" rel="noopener noreferrer">View USD balance in Leonardo API Access</a>
+                    <div class="kpi-sub d-flex flex-nowrap align-items-center column-gap-1 mt-2">
+                        <span class="badge rounded-pill flex-shrink-0 health-detail-badge bg-info-subtle text-info-emphasis">Account</span>
+                        <a class="small text-nowrap" href="https://app.leonardo.ai/api-access" target="_blank" rel="noopener noreferrer"
+                           aria-label="View USD balance in Leonardo API Access">View USD balance</a>
+                    </div>
                     <div class="health-refresh-actions health-refresh-actions-single pt-4 mt-auto">
                         <button type="button" id="btnRefreshRemoveBgBalance" class="btn btn-sm btn-gradient shadow-sm">
                             <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>Refresh estimate
@@ -342,7 +347,7 @@
                         <div id="openAiTokenCount" class="kpi-value">@HealthWaiting()</div>
                         <div class="health-token-unit">tokens remaining</div>
                     </div>
-                    <div id="openAiTokenDetail" class="kpi-sub mt-2">Waiting for an OpenAI request...</div>
+                    <div id="openAiTokenDetail" class="kpi-sub d-flex flex-column align-items-start gap-2 mt-2">Waiting for an OpenAI request...</div>
                     <div class="kpi-sub mt-auto pt-4">Latest API rate-limit window, not billing credit.</div>
                 </div>
             </div>
@@ -369,7 +374,8 @@
                         <div id="marketCheckQuotaCount" class="kpi-value">@HealthWaiting()</div>
                         <div class="health-token-unit">calls remaining</div>
                     </div>
-                    <div id="marketCheckQuotaDetail" class="kpi-sub mt-2" aria-live="polite">Loading MarketCheck quota...</div>
+                    <div id="marketCheckQuotaDetail" class="kpi-sub d-flex flex-column align-items-start gap-2 mt-2"
+                         aria-live="polite" aria-atomic="true">Loading MarketCheck quota...</div>
                     <div class="kpi-sub mt-2">From the latest MarketCheck response with quota data.</div>
                     <div class="health-refresh-actions health-refresh-actions-single pt-4 mt-auto">
                         <button type="button" id="btnRefreshMarketCheckQuota" class="btn btn-sm btn-gradient shadow-sm">
@@ -412,6 +418,13 @@
         });
         $("<i>", { "class": "bi " + (waiting ? "bi-clock-history" : "bi-dash-circle"), "aria-hidden": "true" }).appendTo($placeholder);
         $target.empty().append($placeholder);
+    }
+
+    function appendHealthDetailRow($detail, label, $value, tone) {
+        $detail.append($("<div>", { class: "d-flex flex-nowrap align-items-center column-gap-1 w-100" }).append(
+            $("<span>", { class: "badge rounded-pill flex-shrink-0 health-detail-badge " + tone, text: label }),
+            $value.addClass("small text-nowrap")
+        ));
     }
 
     function fmtBytes(b) {
@@ -593,7 +606,7 @@
                 const estimatedPrice = response.estimatedPricePerImageUsd;
                 if (Number.isFinite(estimatedPrice) && estimatedPrice >= 0) {
                     const price = estimatedPrice.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 4 });
-                    $price.text(`Estimated ${price} per background removal.`);
+                    appendHealthDetailRow($price.empty(), "Est. cost", $("<span>", { text: price + " per removal" }), "text-bg-secondary");
                 }
 
                 const estimate = response.estimatedImages;
@@ -651,7 +664,14 @@
                 const imageBytes = Math.max(0, Number(response.ImageBytes) || 0);
                 const otherObjects = Math.max(0, Number(response.OtherObjects) || 0);
                 $count.text(imageCount.toLocaleString("en-US"));
-                $detail.text(`${stockFolders.toLocaleString("en-US")} stock folders | ${fmtBytes(imageBytes)} images | ${otherObjects.toLocaleString("en-US")} other objects`);
+                $detail.empty();
+                for (const [label, value, tone] of [
+                    ["Stock folders", stockFolders.toLocaleString("en-US"), "bg-primary-subtle text-primary-emphasis"],
+                    ["Images", fmtBytes(imageBytes), "bg-info-subtle text-info-emphasis"],
+                    ["Other objects", otherObjects.toLocaleString("en-US"), "text-bg-secondary"]
+                ]) {
+                    appendHealthDetailRow($detail, label, $("<span>", { text: value }), tone);
+                }
             })
             .fail(function (xhr) {
                 const message = xhr.responseJSON && xhr.responseJSON.message
@@ -663,6 +683,43 @@
             .always(function () {
                 $button.prop("disabled", false).html(originalHtml);
             });
+    }
+
+    function renderOpenAiTokenQuota(openAi) {
+        const $detail = dom.openAiTokenDetail.empty();
+        if (!safeGet(openAi, "Configured", false)) {
+            setHealthValue(dom.openAiTokenCount, null);
+            $detail.text("OpenAI API key is not configured.");
+            return;
+        }
+
+        const rateLimit = safeGet(openAi, "RateLimit", null);
+        const model = safeGet(rateLimit, "Model", safeGet(openAi, "Model", "OpenAI"));
+        appendHealthDetailRow($detail, "Model", $("<span>", { class: "text-truncate", text: model, title: model }), "text-bg-secondary");
+        if (!rateLimit) {
+            setHealthValue(dom.openAiTokenCount, null, "waiting");
+            $detail.append($("<span>", { text: "Waiting for the next chatbot or Create Story request." }));
+            return;
+        }
+
+        const remainingTokens = safeGet(rateLimit, "RemainingTokens", null);
+        setHealthValue(dom.openAiTokenCount, remainingTokens === null ? null : Number(remainingTokens).toLocaleString("en-US"));
+
+        const tokenLimit = safeGet(rateLimit, "TokenLimit", null);
+        const remainingRequests = safeGet(rateLimit, "RemainingRequests", null);
+        const tokenReset = safeGet(rateLimit, "TokenReset", null);
+        for (const [label, value, tone] of [
+            ["Token limit", tokenLimit === null ? null : Number(tokenLimit).toLocaleString("en-US"), "text-bg-secondary"],
+            ["Requests left", remainingRequests === null ? null : Number(remainingRequests).toLocaleString("en-US"), "bg-primary-subtle text-primary-emphasis"],
+            ["Resets", tokenReset ? "in " + tokenReset : null, "bg-info-subtle text-info-emphasis"]
+        ]) {
+            if (value !== null) appendHealthDetailRow($detail, label, $("<span>", { text: value }), tone);
+        }
+        const capturedAt = parseNetDate(safeGet(rateLimit, "CapturedAt", null));
+        if (capturedAt) {
+            appendHealthDetailRow($detail, "Updated",
+                $("<time>", { datetime: capturedAt.toISOString(), text: capturedAt.toLocaleTimeString() }), "bg-primary-subtle text-primary-emphasis");
+        }
     }
 
     function refreshNow() {
@@ -720,36 +777,7 @@
                 const act = safeGet(data, "ActiveSessions", null);
                 setHealthValue(dom.activeSessions, act);
 
-                const openAi = safeGet(data, "OpenAI", null);
-                const openAiConfigured = !!safeGet(openAi, "Configured", false);
-                const openAiModel = safeGet(openAi, "Model", "OpenAI");
-                const rateLimit = safeGet(openAi, "RateLimit", null);
-
-                if (!openAiConfigured) {
-                    setHealthValue(dom.openAiTokenCount, null);
-                    dom.openAiTokenDetail.text("OpenAI API key is not configured.");
-                } else if (!rateLimit) {
-                    setHealthValue(dom.openAiTokenCount, null, "waiting");
-                    dom.openAiTokenDetail.text(`${openAiModel} | waiting for the next chatbot or Create Story request`);
-                } else {
-                    const remainingTokens = safeGet(rateLimit, "RemainingTokens", null);
-                    const tokenLimit = safeGet(rateLimit, "TokenLimit", null);
-                    const remainingRequests = safeGet(rateLimit, "RemainingRequests", null);
-                    const tokenReset = safeGet(rateLimit, "TokenReset", null);
-                    const capturedAt = parseNetDate(safeGet(rateLimit, "CapturedAt", null));
-                    const details = [safeGet(rateLimit, "Model", openAiModel)];
-
-                    setHealthValue(dom.openAiTokenCount,
-                        remainingTokens === null
-                            ? null
-                            : Number(remainingTokens).toLocaleString("en-US"));
-
-                    if (tokenLimit !== null) details.push(`${Number(tokenLimit).toLocaleString("en-US")} token limit`);
-                    if (remainingRequests !== null) details.push(`${Number(remainingRequests).toLocaleString("en-US")} requests left`);
-                    if (tokenReset) details.push(`resets in ${tokenReset}`);
-                    if (capturedAt) details.push(`sampled ${capturedAt.toLocaleTimeString()}`);
-                    dom.openAiTokenDetail.text(details.join(" | "));
-                }
+                renderOpenAiTokenQuota(safeGet(data, "OpenAI", null));
 
                 setStatus("ok", "Live");
             },
@@ -800,11 +828,23 @@
                 return;
             }
             $marketCheckCount.text(Number(quota.Remaining).toLocaleString("en-US"));
-            const details = [];
-            if (quota.Limit != null) details.push(Number(quota.Limit).toLocaleString("en-US") + " monthly limit");
-            if (reset) details.push("Resets " + reset.toLocaleString());
-            if (observed) details.push("Updated " + observed.toLocaleString());
-            $marketCheckDetail.text(details.join(" | "));
+            $marketCheckDetail.empty();
+            if (quota.Limit != null) {
+                appendHealthDetailRow($marketCheckDetail, "Monthly limit",
+                    $("<span>", { text: Number(quota.Limit).toLocaleString("en-US") }), "text-bg-secondary");
+            }
+            for (const [label, date, tone] of [
+                ["Updated", observed, "bg-primary-subtle text-primary-emphasis"],
+                ["Resets", reset, "bg-info-subtle text-info-emphasis"]
+            ]) {
+                if (!date) continue;
+                appendHealthDetailRow($marketCheckDetail, label,
+                    $("<time>", {
+                        datetime: date.toISOString(),
+                        title: date.toLocaleString(),
+                        text: date.toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" })
+                    }), tone);
+            }
         }).fail(function () {
             setHealthValue($marketCheckCount, null);
             $marketCheckDetail.text("Could not load the MarketCheck quota.");
