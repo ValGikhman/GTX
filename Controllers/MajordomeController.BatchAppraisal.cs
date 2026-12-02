@@ -97,7 +97,7 @@ namespace GTX.Controllers {
 
         private static string BuildBatchAppraisalEstimatePath(string vin, int miles, string zip, int radius) {
             var searchMiles = AppraisalSearchMileage.Bucket(miles).Value;
-            return FormattableString.Invariant($"/{vin}/json?miles={searchMiles}&zip={zip}&radius={radius}");
+            return BuildAppraisalEstimatePath(vin, searchMiles, zip, radius);
         }
     }
 }

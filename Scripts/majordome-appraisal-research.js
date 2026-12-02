@@ -50,10 +50,12 @@
             const body = new URLSearchParams({ vin: submitted.vin, miles: submitted.miles, __RequestVerificationToken: token.value });
             if (submitted.zip) body.set('zip', submitted.zip);
             if (submitted.radius) body.set('radius', submitted.radius);
+            const stock = handlers.stockForVin?.(vin);
+            if (stock) body.set('stock', stock);
 
             handlers.start();
             setBusy(true);
-            const active = $.ajax({ url: form.action, method: 'POST', data: body.toString(), dataType: 'json', timeout: 150000 });
+            const active = $.ajax({ url: form.action, method: 'POST', data: body.toString(), dataType: 'json', timeout: stock ? 230000 : 150000 });
             request = active;
 
             active.done(function (report) {
@@ -68,7 +70,7 @@
 
                 const effective = { Vin: String(scope.vin || vin).toUpperCase(), Miles: scope.miles, Zip: scope.zip, Radius: scope.radius };
                 try {
-                    handlers.result(data, effective, report.demand);
+                    handlers.result(data, effective, report.demand, report.appraisedAtUtc);
                 } catch (_) {
                     handlers.error('The research results could not be displayed. Please try again.');
                 }

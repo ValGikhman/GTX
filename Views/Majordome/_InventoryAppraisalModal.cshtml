@@ -34,6 +34,9 @@
                 <p class="alert alert-danger mt-3 mb-0" data-inventory-appraisal-error role="alert" hidden></p>
 
                 <div data-inventory-appraisal-result hidden>
+                    <p class="small text-body-secondary mb-3" data-inventory-appraisal-recorded hidden>
+                        <i class="bi bi-clock-history me-1" aria-hidden="true"></i>Appraisal recorded <time></time>
+                    </p>
                     @Html.Partial("_AppraisalMarketOverview", "inventory-appraisal")
                     @Html.Partial("_AppraisalMarketDemand", "inventory-appraisal")
                     @Html.Partial("_AppraisalComparables", "inventory-appraisal")
