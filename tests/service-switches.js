@@ -157,11 +157,33 @@ function checkHealthServiceCards() {
         length: 0,
         prop(name, value) { return arguments.length === 1 ? false : this; }
     };
-    for (const method of ['on', 'text', 'html', 'css', 'show', 'hide', 'removeClass', 'addClass', 'toggleClass', 'appendTo'])
+    for (const method of ['on', 'text', 'html', 'css', 'show', 'hide', 'removeClass', 'addClass', 'toggleClass', 'empty', 'append', 'appendTo'])
         emptyCollection[method] = function () { return this; };
+    function collection(attributes = {}) {
+        return {
+            ...emptyCollection,
+            length: 1,
+            attributes,
+            children: [],
+            content: attributes.text ?? null,
+            empty() { this.children.length = 0; this.content = null; return this; },
+            append(...children) { this.children.push(...children); return this; },
+            appendTo(parent) { parent.append(this); return this; },
+            text(value) { this.empty(); this.content = value; return this; }
+        };
+    }
+    function badgeRows(detail) {
+        return detail.children.map(row => {
+            assert.equal(row.children.length, 2, 'Each detail row must contain one label and one value');
+            const [label, value] = row.children;
+            assert.match(label.attributes.class, /\bbadge rounded-pill\b/);
+            return [label.content, value.content];
+        });
+    }
     const pending = { done() { return this; }, fail() { return this; }, always() { return this; } };
-    const $ = value => {
+    const $ = (value, attributes) => {
         if (typeof value === 'function') ready = value;
+        if (typeof value === 'string' && value.startsWith('<')) return collection(attributes);
         return collections[value] || emptyCollection;
     };
     $.each = (values, callback) => Object.keys(values).forEach(key => callback(key, values[key]));
@@ -174,6 +196,8 @@ function checkHealthServiceCards() {
     });
     vm.runInContext(script, context);
     assert.equal(typeof ready, 'function');
+    collections['#openAiTokenCount'] = collection();
+    collections['#openAiTokenDetail'] = collection();
     ready();
     context.refreshRemoveBgBalance();
     context.refreshCloudflareBucketStats();
@@ -185,11 +209,19 @@ function checkHealthServiceCards() {
     assert.equal(requests[0].url, '/Health/HealthJson');
     requests[0].success({ Totals: {}, IIS: {}, OpenAI: { Configured: false } });
     requests[0].complete();
+    const openAiDetail = collections['#openAiTokenDetail'];
+    assert.equal(openAiDetail.content, 'OpenAI API key is not configured.');
+    context.renderOpenAiTokenQuota({ Configured: true, Model: 'Fixture model', RateLimit: {
+        RemainingTokens: 0, TokenLimit: 2000, RemainingRequests: 42, TokenReset: '5s'
+    } });
+    assert.equal(collections['#openAiTokenCount'].content, '0');
+    assert.deepEqual(badgeRows(openAiDetail), [
+        ['Model', 'Fixture model'], ['Token limit', '2,000'], ['Requests left', '42'], ['Resets', 'in 5s']
+    ]);
 
     let count;
     let detail;
-    let price;
-    let account;
+    let response;
     let unitLabel;
     let unitHidden;
     collections['#btnRefreshRemoveBgBalance'] = { ...emptyCollection, length: 1 };
@@ -200,7 +232,7 @@ function checkHealthServiceCards() {
         text(value) { count = value; }
     };
     collections['#removeBgBalanceDetail'] = { text(value) { detail = value; } };
-    collections['#removeBgPriceDetail'] = { text(value) { price = value; } };
+    const priceDetail = collections['#removeBgPriceDetail'] = collection();
     collections['#removeBgBalanceUnit'] = {
         addClass() { unitHidden = true; },
         removeClass() { unitHidden = false; },
@@ -209,7 +241,7 @@ function checkHealthServiceCards() {
     $.ajax = options => {
         requests.push(options);
         return {
-            done(callback) { callback(account); return this; },
+            done(callback) { callback(response); return this; },
             fail() { return this; },
             always(callback) { callback(); }
         };
@@ -222,17 +254,42 @@ function checkHealthServiceCards() {
         [null, null, true, 'Key verified', null, 'Image estimate unavailable.'],
         [null, null, false, null, null, 'Account lookup failed.']
     ]) {
-        account = { success: true, canRemoveBackground: true, accountVerified: verified,
+        response = { success: true, canRemoveBackground: true, accountVerified: verified,
             balance: amount === null ? null : { amount, unit: 'CREDITS' },
             estimatedImages: estimate, estimatedPricePerImageUsd: 0.1047, balanceMessage: 'Account lookup failed.' };
         context.refreshRemoveBgBalance();
         assert.equal(requests.at(-1).url, '/Majordome/GetRemoveBgAccount');
         assert.equal(count, expected);
         assert.equal(detail, expectedDetail);
-        assert.equal(price, 'Estimated $0.1047 per background removal.');
+        assert.deepEqual(badgeRows(priceDetail), [['Est. cost', '$0.1047 per removal']]);
         assert.equal(unitHidden, expectedUnit === null);
         if (!unitHidden) assert.equal(unitLabel, expectedUnit);
     }
+
+    collections['#btnRefreshCloudflareBucket'] = collection();
+    collections['#cloudflareImageCount'] = collection();
+    const bucketDetail = collections['#cloudflareBucketDetail'] = collection();
+    response = { success: true, ImageObjects: 1234, StockFolders: 23, ImageBytes: 1024, OtherObjects: 1 };
+    context.refreshCloudflareBucketStats();
+    assert.equal(requests.at(-1).url, '/Health/InventoryBucketStats');
+    assert.equal(collections['#cloudflareImageCount'].content, '1,234');
+    assert.deepEqual(badgeRows(bucketDetail), [['Stock folders', '23'], ['Images', '1.00 KB'], ['Other objects', '1']]);
+
+    collections['#btnRefreshMarketCheckQuota'] = collection();
+    collections['#marketCheckQuotaCount'] = collection();
+    const quotaDetail = collections['#marketCheckQuotaDetail'] = collection();
+    const capturedAt = Date.UTC(2026, 11, 2);
+    const resetAt = new Date(Date.now() + 86400000);
+    response = { Status: 'ok', Quota: { Remaining: 0, Limit: 1000,
+        ObservedAt: `/Date(${capturedAt})/`, ResetAt: `/Date(${resetAt.getTime()})/` } };
+    context.refreshMarketCheckQuota();
+    assert.equal(requests.at(-1).url, '/Health/MarketCheckQuota');
+    assert.equal(collections['#marketCheckQuotaCount'].content, '0');
+    const rows = badgeRows(quotaDetail);
+    assert.deepEqual(rows[0], ['Monthly limit', '1,000']);
+    assert.deepEqual(rows.slice(1).map(([label]) => label), ['Updated', 'Resets']);
+    assert.equal(quotaDetail.children[1].children[1].attributes.datetime, new Date(capturedAt).toISOString());
+    assert.equal(quotaDetail.children[2].children[1].attributes.datetime, resetAt.toISOString());
 }
 
 async function checkBackgroundRemovalBatchStopsOnPayment() {
@@ -273,5 +330,5 @@ async function checkBackgroundRemovalBatchStopsOnPayment() {
     await checkBackgroundRemovalBalance();
     checkHealthServiceCards();
     await checkBackgroundRemovalBatchStopsOnPayment();
-    console.log('PASS: Background removal switch, remaining image and USD estimates, actual USD charges, batch stop, and system polling.');
+    console.log('PASS: Background removal switch, image and USD estimates, actual USD charges, batch stop, Health badges and system polling.');
 })().catch(error => { console.error(error); process.exitCode = 1; });

@@ -323,6 +323,10 @@ body {
         color: rgba(33,37,41,.65);
     }
 
+    .health-detail-badge {
+        inline-size: 5rem;
+    }
+
     .health-card-title .kpi-label {
         color: #1e293b;
         font-size: 1.05rem;
