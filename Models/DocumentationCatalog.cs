@@ -85,13 +85,12 @@ namespace GTX.Models
         {
             new DocumentationSection("getting-started", "Getting started", "Sign in, find your tools, and choose the right workspace.", "bi-compass",
                 new DocumentationArticle("sign-in", null, "Sign in and find your tools",
-                    "Use the GTX login to open the staff menu and see the tools available to your role.",
+                    "Use a desktop computer for staff sign-in and site administration.",
                     new[] { "login", "log in", "password", "sign out", "logout", "account", "access", "gear menu", "staff menu" },
                     new[] {
                         "Open Log in from the desktop header or from a guide's sign-in page. Enter the password provided for your role and select Log in.",
-                        "On desktop, open the gear menu in the site header to see your staff tools.",
-                        "On a phone, open Menu and select Documentation after signing in.",
-                        "When you finish on a shared device, open the login dialog and select Logout."
+                        "Open the gear menu in the desktop header to see your staff tools. Documentation is the last item.",
+                        "When you finish on a shared computer, open the login dialog and select Logout."
                     },
                     "If an expected tool is missing, confirm your current role and ask the site administrator to review its menu access."),
                 new DocumentationArticle("search-documentation", null, "Find an answer in the documentation",
@@ -329,7 +328,7 @@ namespace GTX.Models
                     "Check the current session and the role's access to the specific tool.",
                     new[] { "login required", "access denied", "cannot log in", "can't login", "expired session", "missing menu", "missing menu item", "forbidden", "locked out" },
                     new[] {
-                        "Sign in again with the password for the intended role and reopen the tool from the staff menu.",
+                        "On a desktop computer, sign in again with the password for the intended role and reopen the tool from the staff menu.",
                         "If the tool is still missing, give the administrator the role name and tool name so they can review menu permissions.",
                         "If the page shows a permission error after sign-in, include the page path and what you were trying to do."
                     }),
