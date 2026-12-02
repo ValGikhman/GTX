@@ -2,6 +2,7 @@
 @{
     Layout = "~/Views/Shared/_Layout.cshtml";
     ViewBag.Title = "Login Required";
+    var documentationSignIn = Equals(ViewData["DocumentationSignIn"], true);
 
     // 1) Prefer what the attribute sent
     var returnUrl = ViewBag.ReturnUrl as string;
@@ -19,7 +20,7 @@
     }
 }
 
-<input type="hidden" id="returnUrl" value="@returnUrl" />
+<input type="hidden" id="returnUrl" value="@returnUrl" data-documentation-sign-in="@(documentationSignIn ? "true" : null)" />
 
 <div class="gtx-auth-wrap py-5">
     <div class="row justify-content-center">
@@ -33,9 +34,16 @@
                                 <i class="bi bi-shield-lock fs-3"></i>
                             </div>
                             <div>
-                                <h3 class="mb-1 fw-semibold">Login required</h3>
+                                <h1 class="h3 mb-1 fw-semibold">Login required</h1>
                                 <div class="text-muted small">
-                                    This area requires the <span class="fw-semibold">Admin</span> role.
+                                    @if (documentationSignIn)
+                                    {
+                                        <span>Sign in with your GTX role to open the documentation.</span>
+                                    }
+                                    else
+                                    {
+                                        <span>This area requires the <span class="fw-semibold">Admin</span> role.</span>
+                                    }
                                 </div>
                             </div>
                         </div>
@@ -55,10 +63,18 @@
                                 <div class="d-flex align-items-center justify-content-between gap-3 flex-wrap">
                                     <!-- Left text -->
                                     <div class="min-w-0">
-                                        <div class="fw-semibold mb-0">You’re almost there.</div>
-                                        <div class="text-muted small mb-0 text-truncate">
-                                            Your current role doesn’t have access to this page. <span class="fw-semibold">Log in</span> to continue.
-                                        </div>
+                                        @if (documentationSignIn)
+                                        {
+                                            <div class="fw-semibold mb-0">GTX Documentation</div>
+                                            <div class="text-muted small mb-0">Open staff guides, screenshots, and search.</div>
+                                        }
+                                        else
+                                        {
+                                            <div class="fw-semibold mb-0">You're almost there.</div>
+                                            <div class="text-muted small mb-0 text-truncate">
+                                                Your current role doesn't have access to this page. <span class="fw-semibold">Log in</span> to continue.
+                                            </div>
+                                        }
                                     </div>
 
                                     <!-- Right button -->
@@ -69,7 +85,14 @@
                                            data-bs-toggle="modal"
                                            data-login-modal="true">
                                             <i class="bi bi-person-circle px-1 role-icon"></i>
-                                            <span class="role-text text-shadow-small fw-bold"></span>
+                                            @if (documentationSignIn)
+                                            {
+                                                <span class="text-shadow-small fw-bold">Log in</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="role-text text-shadow-small fw-bold"></span>
+                                            }
                                         </a>
                                     </div>
                                 </div>

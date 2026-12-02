@@ -1,0 +1,14 @@
+@model GTX.Models.DocumentationIllustration
+@{
+    var imageUrl = Url.Action("DocumentationImage", "Home", new { id = Model.Id });
+    var previewHeight = Math.Min(Model.Height, 544);
+    var previewWidth = (int)Math.Round((double)Model.Width * previewHeight / Model.Height);
+}
+
+<figure class="documentation-figure mb-0">
+    <a class="d-block rounded-3 overflow-hidden border" href="@imageUrl" aria-label="Open full-size screenshot. @Model.Alt">
+        <img src="@imageUrl" class="img-fluid d-block" width="@previewWidth" height="@previewHeight"
+             loading="lazy" decoding="async" alt="@Model.Alt" />
+    </a>
+    <figcaption class="small mt-2">@Model.Caption</figcaption>
+</figure>
