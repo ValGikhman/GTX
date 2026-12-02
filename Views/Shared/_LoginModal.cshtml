@@ -90,7 +90,7 @@
                     <i class="bi bi-shield-lock"></i>
                 </span>
 
-                <div class="modal-title fw-semibold mx-2" id="loginModalLabel">Admin Login</div>
+                <div class="modal-title fw-semibold mx-2" id="loginModalLabel">@(Equals(ViewData["DocumentationSignIn"], true) ? "GTX Login" : "Admin Login")</div>
 
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
@@ -201,7 +201,10 @@
         }
 
         var $btn = $("#btnLogin").prop("disabled", true);
-        var ru = window.gtxReturnUrl || new URLSearchParams(window.location.search).get("returnUrl") || window.location.pathname + window.location.search;
+        var currentPage = window.location.pathname + window.location.search;
+        var returnToGuide = $("[data-documentation-sign-in='true']").length > 0;
+        var ru = returnToGuide ? currentPage + window.location.hash
+            : window.gtxReturnUrl || new URLSearchParams(window.location.search).get("returnUrl") || currentPage;
 
         $("#loginReturnUrl").val(ru);
 
@@ -237,7 +240,11 @@
                     window.gtxReturnUrl = null;
                     window.gtxRequiredRole = null;
                     getLoginModal().hide();
-                    window.location.href = destination;
+                    if (returnToGuide && destination === currentPage + window.location.hash) {
+                        window.location.reload();
+                    } else {
+                        window.location.href = destination;
+                    }
                     return;
                 }
 

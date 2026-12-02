@@ -13,13 +13,18 @@
         const priceAmount = modal.querySelector('[data-inventory-appraisal-price-amount]');
         const fee = Number(modal.dataset.documentaryFee);
         const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+        const localDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
         const status = modal.querySelector('[data-inventory-appraisal-status]');
         const error = modal.querySelector('[data-inventory-appraisal-error]');
         const results = modal.querySelector('[data-inventory-appraisal-result]');
+        const recorded = results.querySelector('[data-inventory-appraisal-recorded]');
+        const recordedAt = recorded.querySelector('time');
         const research = window.majordomeAppraisalResearch;
         const market = research.createMarket(results, 'clamp(220px, 40vh, 510px)');
         let opener = null;
         let vehicleTitle = '';
+        let selectedVin = '';
+        let selectedStock = '';
         let findInventoryVehicle;
 
         function showInventoryPrice(vin) {
@@ -29,17 +34,26 @@
             priceAmount.textContent = inventoryPrice.hidden ? '' : money.format(price + fee);
         }
 
+        function showRecordedDate(value) {
+            const date = value ? new Date(value) : null;
+            recorded.hidden = !date || Number.isNaN(date.getTime());
+            recordedAt.dateTime = recorded.hidden ? '' : date.toISOString();
+            recordedAt.textContent = recorded.hidden ? '' : localDate.format(date);
+        }
+
         function clearResults() {
             market.clear();
+            showRecordedDate();
             results.hidden = true;
             error.hidden = true;
         }
 
         const search = research.bindForm(form, {
             lockInputs: true,
+            stockForVin: function (vin) { return vin === selectedVin ? selectedStock : ''; },
             busy: function (busy) {
                 form.setAttribute('aria-busy', String(busy));
-                status.textContent = busy ? 'Checking the market for you…' : '';
+                status.textContent = busy ? 'Loading appraisal...' : '';
             },
             start: clearResults,
             input: clearResults,
@@ -48,9 +62,10 @@
                 error.textContent = message;
                 error.hidden = false;
             },
-            result: function (data, scope, demand) {
+            result: function (data, scope, demand, appraisedAtUtc) {
                 results.hidden = false;
                 market.show(data, scope, demand, search.fields.vin.readOnly ? vehicleTitle : '');
+                showRecordedDate(appraisedAtUtc);
             }
         });
 
@@ -74,10 +89,12 @@
                 clearResults();
                 opener = trigger;
                 const fields = search.fields;
-                fields.vin.value = String(vehicle.VIN || '').trim().toUpperCase();
-                fields.vin.readOnly = /^[A-HJ-NPR-Z0-9]{17}$/.test(fields.vin.value);
+                selectedVin = String(vehicle.VIN ?? '').trim().toUpperCase();
+                selectedStock = String(vehicle.Stock ?? '').trim();
+                fields.vin.value = selectedVin;
+                fields.vin.readOnly = /^[A-HJ-NPR-Z0-9]{17}$/.test(selectedVin);
                 findInventoryVehicle = function (vin) {
-                    return vin === String(vehicle.VIN || '').trim().toUpperCase() ? vehicle : findByVin(vin);
+                    return vin === selectedVin ? vehicle : findByVin?.(vin);
                 };
                 showInventoryPrice(fields.vin.value);
                 if (Number.isInteger(vehicle.Mileage) && vehicle.Mileage >= 0 && vehicle.Mileage <= 2000000) {
@@ -85,10 +102,9 @@
                 }
 
                 vehicleTitle = [vehicle.Year, vehicle.Make, vehicle.Model].filter(Boolean).join(' ');
-                const stock = String(vehicle.Stock || '').trim();
                 vehicleLabel.textContent = vehicleTitle || 'Selected vehicle';
-                stockBadge.textContent = stock ? 'Stock #' + stock : '';
-                stockBadge.hidden = !stock;
+                stockBadge.textContent = selectedStock ? 'Stock #' + selectedStock : '';
+                stockBadge.hidden = !selectedStock;
                 window.bootstrap.Modal.getOrCreateInstance(modal).show(trigger);
             }
         };

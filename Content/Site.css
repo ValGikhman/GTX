@@ -2708,7 +2708,8 @@ a, u {
             opacity: 1;
         }
 
-        .header__menu ul li:hover .dropdown {
+        .header__menu ul li:hover .dropdown,
+        .header__menu #MajordomeLink:focus-within > .dropdown {
             top: 32px;
             opacity: 1;
             visibility: visible;

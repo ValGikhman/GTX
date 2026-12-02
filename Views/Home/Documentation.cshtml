@@ -1,0 +1,174 @@
+@model System.Collections.Generic.IReadOnlyList<GTX.Models.DocumentationSection>
+@{
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var role = (GTX.Models.SiteRoleModel)ViewData["DocumentationRole"];
+    var availableGuides = new HashSet<string>(Model.SelectMany(topic => topic.Articles).Select(guide => guide.Id));
+    var exampleQueries = new[] {
+        new { Guide = "search-public-inventory", Query = "Find a vehicle" },
+        new { Guide = "vehicle-details", Query = "Vehicle details" },
+        new { Guide = "inventory-upload", Query = "Upload an inventory CSV" },
+        new { Guide = "decode-a-vin", Query = "Decode a VIN" },
+        new { Guide = "edit-vehicle", Query = "Change vehicle price" },
+        new { Guide = "missing-menu-or-access", Query = "Missing menu item" }
+    }.Where(example => availableGuides.Contains(example.Guide));
+}
+
+@Html.Partial("_MarketingHero", null, new ViewDataDictionary
+{
+    { "Kicker", "GTX staff guides" },
+    { "Title", "GTX" },
+    { "Accent", "Documentation" },
+    { "Description", "Guides for the GTX website and the tools available to your role." },
+    { "Word", "GUIDES" },
+    { "Icon", "bi-book" }
+})
+
+<div id="documentation-top" class="marketing-page legal-page documentation-page" data-docs>
+    <div class="legal-shell">
+        <div class="legal-document">
+            <header class="legal-document-header">
+                <h2 class="display-6 fw-bold mb-2">Find a guide</h2>
+                <p class="mb-0">Search by task or browse the table of contents.</p>
+            </header>
+
+            <div class="alert alert-info rounded-3 mt-3 mb-0" role="status" data-docs-anchor-status hidden>
+                This guide link is unavailable. Search or browse the guides available to your role.
+            </div>
+
+            <form class="documentation-search mt-4 p-3 p-md-4 rounded-4 border" role="search" aria-label="Documentation" data-docs-search hidden>
+                <label class="fw-bold mb-2" for="documentation-query">Search the documentation</label>
+                <div class="input-group input-group-lg">
+                    <span class="input-group-text" aria-hidden="true"><i class="bi bi-search"></i></span>
+                    <input type="search" class="form-control" id="documentation-query" placeholder="What are you trying to do?"
+                           autocomplete="off" maxlength="120" aria-controls="documentation-results" data-docs-query />
+                    <span class="input-group-text d-none d-md-inline-flex" aria-hidden="true"><kbd>/</kbd></span>
+                    <button class="btn btn-outline-secondary" type="button" data-docs-clear hidden>Clear</button>
+                </div>
+                <div class="legal-page-nav mt-3 align-items-center">
+                    <span class="small pe-1">Try</span>
+                    @foreach (var example in exampleQueries)
+                    {
+                        <button class="btn btn-outline-secondary btn-sm" type="button" data-docs-suggestion="@example.Query">@example.Query</button>
+                    }
+                </div>
+                <div class="visually-hidden" role="status" aria-live="polite" aria-atomic="true" data-docs-status></div>
+                <div class="mt-3" id="documentation-results" data-docs-results hidden>
+                    <div class="small fw-bold mb-2" aria-hidden="true" data-docs-result-heading></div>
+                    <ul class="documentation-results list-group list-unstyled mb-0" data-docs-list></ul>
+                </div>
+            </form>
+
+            <hr />
+
+            <div class="row g-4 g-xl-5 legal-layout">
+                <aside class="col-12 col-lg-4 col-xl-3 legal-sidebar">
+                    <nav class="legal-toc position-sticky" aria-label="Table of contents">
+                        <div class="d-flex align-items-center gap-2">
+                            <i class="bi bi-list-ul" aria-hidden="true"></i>
+                            <span>Table of contents</span>
+                        </div>
+                        <ul class="d-flex flex-column list-unstyled mb-0">
+                            @foreach (var topic in Model)
+                            {
+                                <li>
+                                    <a class="link-secondary text-decoration-none" href="#@topic.Id" data-docs-nav>
+                                        <i class="bi @topic.Icon" aria-hidden="true"></i>
+                                        <span>@topic.Title</span>
+                                    </a>
+                                </li>
+                            }
+                        </ul>
+                        <a href="#documentation-top" class="link-secondary text-decoration-none border-top mt-2">
+                            <i class="bi bi-arrow-up" aria-hidden="true"></i> Back to search
+                        </a>
+                    </nav>
+                </aside>
+
+                <div class="col-12 col-lg-8 col-xl-9 legal-content documentation-content">
+                    @foreach (var topic in Model)
+                    {
+                        <section id="@topic.Id" class="mb-5" aria-labelledby="@(topic.Id)-heading" tabindex="-1" data-docs-section>
+                            <h2 id="@(topic.Id)-heading" class="h4">@topic.Title</h2>
+                            <p class="mb-3">@topic.Description</p>
+
+                            @foreach (var guide in topic.Articles)
+                            {
+                                var illustrations = GTX.Models.DocumentationIllustrations.ForArticle(role, guide.Id);
+                                var overview = illustrations.FirstOrDefault(image => !image.StepNumber.HasValue);
+                                var stepVisuals = GTX.Models.DocumentationStepVisuals.ForArticle(guide.Id);
+                                <article id="@guide.Id" class="documentation-guide border rounded-4 mb-3 p-3 p-md-4" tabindex="-1" aria-labelledby="@(guide.Id)-title"
+                                         data-docs-article data-docs-category="@topic.Title" data-docs-keywords="@string.Join(" ", guide.Keywords)">
+                                    <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
+                                        <h3 class="h5 mb-0" id="@(guide.Id)-title" data-docs-title>@guide.Title</h3>
+                                        <a href="#@guide.Id" class="link-secondary flex-shrink-0" aria-label="Link to @guide.Title" title="Link to this guide">
+                                            <i class="bi bi-link-45deg fs-5 lh-1" aria-hidden="true"></i>
+                                        </a>
+                                    </div>
+                                    <p class="mb-2" data-docs-summary>@guide.Summary</p>
+                                    @if (overview != null)
+                                    {
+                                        <div class="mt-3 mb-4" data-docs-overview>
+                                            @Html.Partial("_DocumentationIllustration", overview)
+                                        </div>
+                                    }
+                                    <ol class="mb-0 ps-4 mt-3">
+                                        @for (var index = 0; index < guide.Steps.Count; index++)
+                                        {
+                                            var stepNumber = index + 1;
+                                            var stepImage = illustrations.FirstOrDefault(image => image.StepNumber == stepNumber);
+                                            var control = index < stepVisuals.Count ? stepVisuals[index] : null;
+                                            <li class="documentation-step border-top py-3" data-docs-step>
+                                                <div class="d-flex flex-column flex-xl-row gap-2 gap-xl-3 align-items-start">
+                                                    <div class="flex-grow-1" data-docs-instruction>@guide.Steps[index]</div>
+                                                    @if (stepImage != null)
+                                                    {
+                                                        <div class="documentation-step-visual flex-shrink-0" data-docs-step-visual>
+                                                            @Html.Partial("_DocumentationIllustration", stepImage)
+                                                        </div>
+                                                    }
+                                                    else if (control != null)
+                                                    {
+                                                        <div class="documentation-step-visual flex-shrink-0" data-docs-step-visual>
+                                                            <div class="d-flex align-items-center gap-2 border rounded-3 bg-body-tertiary px-2 py-2">
+                                                                <i class="bi bi-arrow-right text-danger flex-shrink-0" aria-hidden="true"></i>
+                                                                <i class="bi @control.Icon fs-5 flex-shrink-0" aria-hidden="true"></i>
+                                                                <div class="lh-sm">
+                                                                    <div class="fw-bold">@control.Label</div>
+                                                                    @if (!string.IsNullOrWhiteSpace(control.Detail))
+                                                                    {
+                                                                        <div class="small text-body-secondary mt-1">@control.Detail</div>
+                                                                    }
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    }
+                                                </div>
+                                            </li>
+                                        }
+                                    </ol>
+                                    @if (guide.Notes.Count > 0)
+                                    {
+                                        <div class="alert border mb-0 mt-2 py-2 px-3">
+                                            <ul class="mb-0 ps-3">
+                                                @foreach (var note in guide.Notes)
+                                                {
+                                                    <li>@note</li>
+                                                }
+                                            </ul>
+                                        </div>
+                                    }
+                                </article>
+                            }
+                        </section>
+                    }
+
+                    <a class="btn btn-outline-secondary btn-sm" href="#documentation-top"><i class="bi bi-arrow-up me-1" aria-hidden="true"></i> Back to search</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section scripts {
+    <script src="@Url.Content("~/Scripts/gtx-documentation.js")?v=@(System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/gtx-documentation.js")).Ticks)"></script>
+}

@@ -78,17 +78,97 @@
                 <div id="majordomePriceHistoryStatus" class="text-body-secondary" role="status"></div>
                 <div id="majordomePriceHistoryPlot" class="border rounded-3 bg-body text-body p-2 p-sm-3 d-none">
                     <div class="majordome-price-history-plot position-relative">
-                        <canvas id="majordomePriceHistoryCanvas" role="img" aria-label="Recorded changes in retail and internet prices by date"></canvas>
+                        <canvas id="majordomePriceHistoryCanvas" role="img" aria-label="Recorded retail, internet and appraisal prices by date"></canvas>
                     </div>
                 </div>
+                @if (canAppraise)
+                {
+                    <section id="majordomePriceHistoryAppraisals" class="mt-3 border rounded-3 bg-body text-body p-3 d-none"
+                             aria-labelledby="majordomePriceHistoryAppraisalsTitle">
+                        <div class="d-flex flex-wrap gap-3 justify-content-between align-items-start">
+                            <div>
+                                <h3 id="majordomePriceHistoryAppraisalsTitle" class="h6 mb-1">Appraisal history</h3>
+                                <p class="small text-body-secondary mb-0">Latest appraisal <time id="majordomePriceHistoryAppraisalDate"></time></p>
+                            </div>
+                            <dl class="d-flex flex-wrap column-gap-4 row-gap-2 mb-0">
+                                <div>
+                                    <dt class="small text-body-secondary">Estimated asking price</dt>
+                                    <dd id="majordomePriceHistoryEstimatedPrice" class="fw-semibold mb-0"></dd>
+                                </div>
+                                <div>
+                                    <dt class="small text-body-secondary">Suggested retail</dt>
+                                    <dd id="majordomePriceHistorySuggestedPrice" class="fw-semibold mb-0"></dd>
+                                </div>
+                            </dl>
+                        </div>
+                        <p class="small text-body-secondary my-2">The estimated asking price averages matching local listings. Suggested retail is the MarketCheck prediction.</p>
+                        <div class="table-responsive-md">
+                            <table class="table table-sm align-middle mb-0" aria-label="Saved appraisals, newest first">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Date</th>
+                                        <th scope="col" class="text-end">Odometer</th>
+                                        <th scope="col" class="text-end">Estimated asking price</th>
+                                        <th scope="col" class="text-end">Suggested retail</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="majordomePriceHistoryAppraisalRows"></tbody>
+                            </table>
+                        </div>
+                    </section>
+                }
             </div>
             <div class="modal-footer">
+                @if (canAppraise)
+                {
+                    <div class="d-flex flex-wrap align-items-center gap-2 me-auto">
+                        <label class="form-check form-switch d-inline-flex align-items-center gap-2 bg-body border rounded-pill px-3 py-2 mb-0 small fw-semibold">
+                            <input id="majordomePriceHistoryAppraisal" class="form-check-input float-none m-0" type="checkbox" role="switch"
+                                   data-appraisal-url="@Url.Action("AppraisalEstimate", "Majordome")"
+                                   data-appraisal-quota-url="@Url.Action("AppraisalQuota", "Majordome")"
+                                   aria-haspopup="dialog" aria-controls="majordomePriceHistoryAppraisalConfirm"
+                                   aria-describedby="majordomePriceHistoryAppraisalStatus" disabled />
+                            <span><i class="bi bi-graph-up-arrow me-1" aria-hidden="true"></i>Appraise</span>
+                        </label>
+                        <span id="majordomePriceHistoryAppraisalStatus" class="small text-body-secondary" role="status"></span>
+                    </div>
+                }
                 <button type="button" class="btn btn-outline-secondary" data-button-tone="cancel" data-bs-dismiss="modal">
                     <i class="bi bi-x-lg me-1" aria-hidden="true"></i>Close
                 </button>
             </div>
         </div>
     </div>
+    @if (canAppraise)
+    {
+        <dialog id="majordomePriceHistoryAppraisalConfirm" class="position-fixed m-auto p-0 bg-transparent border-0 rounded-3 shadow"
+                style="max-width: min(28rem, calc(100% - 2rem))"
+                aria-labelledby="majordomePriceHistoryAppraisalConfirmTitle" aria-describedby="majordomePriceHistoryAppraisalConfirmMessage">
+            <form method="dialog" class="modal-content">
+                <div class="modal-header">
+                    <span class="gtx-modal-title-icon" aria-hidden="true"><i class="bi bi-graph-up-arrow"></i></span>
+                    <h3 class="modal-title" id="majordomePriceHistoryAppraisalConfirmTitle">Confirm appraisal</h3>
+                    <button type="submit" value="cancel" class="btn-close" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p id="majordomePriceHistoryAppraisalConfirmMessage">
+                        VIN <strong id="majordomePriceHistoryAppraisalConfirmVin"></strong> will be
+                        <span id="majordomePriceHistoryAppraisalConfirmAction">appraised</span> using one MarketCheck pricing request.
+                    </p>
+                    <div class="bg-body-tertiary text-body border rounded-3 p-3" role="status">
+                        <div class="small fw-semibold">Estimated appraisal runs remaining</div>
+                        <div id="majordomePriceHistoryAppraisalRuns" class="h5 my-1"></div>
+                        <div id="majordomePriceHistoryAppraisalQuotaDetail" class="small text-body-secondary"></div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" value="cancel" class="btn btn-outline-secondary" data-button-tone="cancel" autofocus>Cancel</button>
+                    <button type="submit" value="appraise" class="btn btn-success" data-button-tone="success"
+                            id="majordomePriceHistoryAppraisalConfirmSubmit" disabled>Appraise</button>
+                </div>
+            </form>
+        </dialog>
+    }
 </div>
 
 <!-- Modal -->
@@ -411,7 +491,9 @@
     let majordomeBulkToolbarBusy = false;
     const majordomeHistoryCache = {};
     const majordomeHistoryRequests = {};
-    const majordomePriceHistory = { stockKey: "", trigger: null, shown: false, chart: null };
+    const majordomePriceHistory = { stockKey: "", trigger: null, shown: false, chart: null, appraisalRequest: null, appraisalQuotaRequest: null, appraisals: [] };
+    const priceHistoryAppraisalMoney = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    const priceHistoryAppraisalDate = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
     const expandedMajordomeHistoryStocks = {};
     window.majordomeSelectedStock = "";
     const majordomeUploadMaxAttempts = 3;
@@ -672,14 +754,31 @@
         $("#majordomePriceHistoryModal").on("shown.bs.modal", function () {
             majordomePriceHistory.shown = true;
             renderMajordomePriceHistory(majordomePriceHistory.stockKey);
+            loadMajordomePriceHistoryAppraisals();
         }).on("hide.bs.modal", function () {
             majordomePriceHistory.stockKey = "";
             majordomePriceHistory.shown = false;
+            resetMajordomePriceHistoryAppraisal();
         }).on("hidden.bs.modal", function () {
             clearMajordomePriceHistoryChart();
             const trigger = majordomePriceHistory.trigger;
             majordomePriceHistory.trigger = null;
             if (trigger?.isConnected) trigger.focus();
+        });
+        $("#majordomePriceHistoryAppraisal").on("change", function () {
+            if (this.checked) confirmMajordomePriceHistoryAppraisal();
+        });
+        $("#majordomePriceHistoryAppraisalConfirm").on("keydown", function (event) {
+            if (event.key === "Escape") event.stopPropagation();
+        }).on("close", function () {
+            cancelMajordomePriceHistoryAppraisalQuota();
+            if (!majordomePriceHistory.shown || this.dataset.stock !== majordomePriceHistory.stockKey) return;
+
+            if (this.returnValue === "appraise") {
+                loadMajordomePriceHistoryAppraisals(this.dataset.vin);
+                return;
+            }
+            $("#majordomePriceHistoryAppraisal").prop({ checked: false, disabled: false }).trigger("focus");
         });
 
         initMajordomeInventoryEditorDatepickers();
@@ -3889,9 +3988,168 @@
     }
 
     function clearMajordomePriceHistoryChart() {
+        majordomePriceHistory.chart?.canvas.removeAttribute("aria-description");
         majordomePriceHistory.chart?.destroy();
         majordomePriceHistory.chart = null;
         $("#majordomePriceHistoryPlot").addClass("d-none");
+    }
+
+    function resetMajordomePriceHistoryAppraisal() {
+        const request = majordomePriceHistory.appraisalRequest;
+        majordomePriceHistory.appraisalRequest = null;
+        majordomePriceHistory.appraisals = [];
+        request?.abort();
+        cancelMajordomePriceHistoryAppraisalQuota();
+        const dialog = document.getElementById("majordomePriceHistoryAppraisalConfirm");
+        if (dialog?.open) dialog.close("cancel");
+        $("#majordomePriceHistoryAppraisal").prop({ checked: false, disabled: true });
+        $("#majordomePriceHistoryAppraisalStatus").text("");
+        $("#majordomePriceHistoryAppraisals").addClass("d-none");
+        $("#majordomePriceHistoryAppraisalRows").empty();
+    }
+
+    function cancelMajordomePriceHistoryAppraisalQuota() {
+        const request = majordomePriceHistory.appraisalQuotaRequest;
+        majordomePriceHistory.appraisalQuotaRequest = null;
+        request?.abort();
+    }
+
+    function confirmMajordomePriceHistoryAppraisal() {
+        const stock = majordomePriceHistory.stockKey;
+        const dialog = document.getElementById("majordomePriceHistoryAppraisalConfirm");
+        if (!stock || !dialog || dialog.open || majordomePriceHistory.appraisalRequest) return;
+        const $switch = $("#majordomePriceHistoryAppraisal");
+        const $status = $("#majordomePriceHistoryAppraisalStatus").text("");
+        const vin = safeText(findMajordomeInventoryVehicle(stock)?.VIN).trim().toUpperCase();
+        if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(vin)) {
+            $switch.prop("checked", false);
+            $status.text("This vehicle needs a valid VIN for an appraisal.");
+            return;
+        }
+
+        $switch.prop("disabled", true);
+        dialog.returnValue = "";
+        dialog.dataset.stock = stock;
+        dialog.dataset.vin = vin;
+        $("#majordomePriceHistoryAppraisalConfirmVin").text(vin);
+        $("#majordomePriceHistoryAppraisalConfirmAction").text(majordomePriceHistory.appraisals.length ? "reappraised" : "appraised");
+        $("#majordomePriceHistoryAppraisalRuns").text("Checking...");
+        $("#majordomePriceHistoryAppraisalQuotaDetail").text("");
+        const $confirm = $("#majordomePriceHistoryAppraisalConfirmSubmit").prop("disabled", true);
+        dialog.showModal();
+
+        const request = $.ajax({
+            url: $switch.attr("data-appraisal-quota-url"),
+            cache: false,
+            dataType: "json",
+            timeout: 10000
+        });
+        majordomePriceHistory.appraisalQuotaRequest = request;
+        request.done(function (data) {
+            if (dialog.open && majordomePriceHistory.appraisalQuotaRequest === request) showMajordomePriceHistoryAppraisalQuota(data);
+        }).fail(function () {
+            if (dialog.open && majordomePriceHistory.appraisalQuotaRequest === request) showMajordomePriceHistoryAppraisalQuota(null);
+        }).always(function () {
+            if (majordomePriceHistory.appraisalQuotaRequest !== request) return;
+            majordomePriceHistory.appraisalQuotaRequest = null;
+            $confirm.prop("disabled", false);
+        });
+    }
+
+    function showMajordomePriceHistoryAppraisalQuota(data) {
+        const quota = data?.Status === "ok" ? data.Quota : null;
+        const $runs = $("#majordomePriceHistoryAppraisalRuns").text("Unavailable");
+        const $detail = $("#majordomePriceHistoryAppraisalQuotaDetail");
+        if (quota?.ResetAt && Date.parse(quota.ResetAt) <= Date.now()) {
+            $detail.text("The last reported quota window has ended.");
+            return;
+        }
+        if (!Number.isSafeInteger(quota?.Remaining) || quota.Remaining < 0) {
+            $detail.text("No remaining call count is available from MarketCheck.");
+            return;
+        }
+
+        $runs.text(quota.Remaining.toLocaleString("en-US"));
+        const observed = Date.parse(quota.ObservedAt);
+        const reported = Number.isFinite(observed) ? "Last reported " + priceHistoryAppraisalDate.format(observed) + ". " : "";
+        $detail.text(reported + "One request per appraisal. Other MarketCheck calls share this quota.");
+    }
+
+    function loadMajordomePriceHistoryAppraisals(confirmedVin = null) {
+        const $switch = $("#majordomePriceHistoryAppraisal");
+        const stock = majordomePriceHistory.stockKey;
+        if (!$switch.length || !stock || majordomePriceHistory.appraisalRequest) return;
+        const $status = $("#majordomePriceHistoryAppraisalStatus");
+        const token = $("#inventory-appraisal-form [name='__RequestVerificationToken']").val();
+        if (!token) {
+            $switch.prop("checked", false);
+            $status.text("Refresh the page before loading an appraisal.");
+            return;
+        }
+
+        $switch.prop("disabled", true);
+        const requested = confirmedVin !== null;
+        const latestId = majordomePriceHistory.appraisals[0]?.id;
+        $status.text(requested ? "Requesting an appraisal..." : "Checking saved appraisals...");
+        const data = { stock: stock, __RequestVerificationToken: token };
+        if (requested) {
+            data.requested = true;
+            data.confirmedVin = confirmedVin;
+            if (latestId != null) data.latestId = latestId;
+        }
+        const request = $.ajax({
+            url: $switch.attr("data-appraisal-url"),
+            method: "POST",
+            data: data,
+            dataType: "json",
+            timeout: 155000
+        });
+        majordomePriceHistory.appraisalRequest = request;
+        request.done(function (result) {
+            if (majordomePriceHistory.appraisalRequest !== request) return;
+            $status.text("");
+            if (!Array.isArray(result?.appraisals) || !result.appraisals.length) {
+                if (requested) $status.text("No appraisal estimate available for this vehicle.");
+                return;
+            }
+            if (requested && result.appraisals[0].id === latestId) {
+                $status.text("Appraisal unchanged.");
+                return;
+            }
+            majordomePriceHistory.appraisals = result.appraisals;
+            showMajordomePriceHistoryAppraisals(result.appraisals);
+            renderMajordomePriceHistory(stock);
+            if (requested) $status.text("Appraisal updated.");
+        }).fail(function (xhr, status) {
+            if (majordomePriceHistory.appraisalRequest === request && status !== "abort") {
+                $status.text(xhr.responseJSON?.message || "Unable to load the appraisal. Try again.");
+            }
+        }).always(function () {
+            if (majordomePriceHistory.appraisalRequest !== request) return;
+            majordomePriceHistory.appraisalRequest = null;
+            $switch.prop({ checked: false, disabled: false });
+        });
+    }
+
+    function showMajordomePriceHistoryAppraisals(appraisals) {
+        const price = value => Number.isFinite(value) ? priceHistoryAppraisalMoney.format(value) : "Unavailable";
+        const latest = appraisals[0];
+        $("#majordomePriceHistoryAppraisalDate").attr("datetime", latest.appraisedAtUtc)
+            .text(priceHistoryAppraisalDate.format(new Date(latest.appraisedAtUtc)));
+        $("#majordomePriceHistoryEstimatedPrice").text(price(latest.estimatedPrice));
+        $("#majordomePriceHistorySuggestedPrice").text(price(latest.suggestedPrice));
+        const rows = appraisals.map(function (entry, index) {
+            const timestamp = $("<time>").attr("datetime", entry.appraisedAtUtc)
+                .text(priceHistoryAppraisalDate.format(new Date(entry.appraisedAtUtc)));
+            return $("<tr>").toggleClass("table-active", index === 0).append(
+                $("<th>", { scope: "row", class: "fw-normal text-nowrap" }).append(timestamp),
+                $("<td>", { class: "text-end text-nowrap" }).text(entry.miles.toLocaleString("en-US") + " mi"),
+                $("<td>", { class: "text-end" }).text(price(entry.estimatedPrice)),
+                $("<td>", { class: "text-end fw-semibold" }).text(price(entry.suggestedPrice))
+            );
+        });
+        $("#majordomePriceHistoryAppraisalRows").empty().append(rows);
+        $("#majordomePriceHistoryAppraisals").removeClass("d-none");
     }
 
     function openMajordomePriceHistory(trigger) {
@@ -3903,10 +4161,12 @@
         majordomePriceHistory.stockKey = stockKey;
         majordomePriceHistory.trigger = trigger;
         clearMajordomePriceHistoryChart();
+        resetMajordomePriceHistoryAppraisal();
         setMajordomePriceHistoryStatus("Loading price history...");
 
         if (majordomePriceHistory.shown) {
             renderMajordomePriceHistory(stockKey);
+            loadMajordomePriceHistoryAppraisals();
         } else {
             bootstrap.Modal.getOrCreateInstance(document.getElementById("majordomePriceHistoryModal")).show(trigger);
         }
@@ -3914,9 +4174,16 @@
     }
 
     function renderMajordomePriceHistory(stockKey) {
-        if (!majordomePriceHistory.shown || majordomePriceHistory.stockKey !== stockKey || !majordomeHistoryCache[stockKey]) return;
+        const history = majordomeHistoryCache[stockKey];
+        if (!majordomePriceHistory.shown || majordomePriceHistory.stockKey !== stockKey) return;
+        const appraisals = majordomePriceHistory.appraisals;
+        if (!history && !appraisals.length) {
+            clearMajordomePriceHistoryChart();
+            return;
+        }
 
-        const data = window.gtxInventoryHistory.buildPriceHistory(majordomeHistoryCache[stockKey]);
+        const data = window.gtxInventoryHistory.buildPriceHistory(history, undefined, appraisals);
+        clearMajordomePriceHistoryChart();
         if (!data) {
             setMajordomePriceHistoryStatus("No price changes recorded.");
             return;
