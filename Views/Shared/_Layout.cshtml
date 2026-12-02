@@ -41,6 +41,7 @@
         && controllerName.Equals(item.Controller, StringComparison.OrdinalIgnoreCase)
         && actionName.Equals(item.Action, StringComparison.OrdinalIgnoreCase));
     var chatBotEnabled = ChatBotSettings.Enabled;
+    var isSiteRoleSignedIn = (ViewBag.IsMajordome as bool?) == true;
     var menuPermissions = ViewBag.MenuPermissions as string[] ?? new string[0];
     var needsAdminGrid = controllerName.Equals(GTX.Common.Enums.Controllers.Majordome.ToString(), StringComparison.OrdinalIgnoreCase)
         || controllerName.Equals(GTX.Common.Enums.Controllers.InventoryManagement.ToString(), StringComparison.OrdinalIgnoreCase)
@@ -134,7 +135,7 @@
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="X-UA-Compatible" content="ie=edge">
-    <title>@siteProfile.CompanyName</title>
+    <title>@(ViewData["BrowserTitle"] as string ?? siteProfile.CompanyName)</title>
 
     <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -414,6 +415,15 @@
                             @I18n.R("Nav_CapitalOnePrequalified")
                         </a>
                     </li>
+                    @if (isSiteRoleSignedIn)
+                    {
+                        <li class="mb-2">
+                            <a class="btn btn-gradient-grey rounded-3 w-100 d-flex align-items-center justify-content-center gap-2 text-dark fw-bold shadow" href="@Url.Action("Documentation", "Home")">
+                                <i class="bi bi-book" aria-hidden="true"></i>
+                                <span>Documentation</span>
+                            </a>
+                        </li>
+                    }
                 </ul>
             </div>
         </div>
@@ -424,17 +434,6 @@
         </div>
     </div>
     <!-- Offcanvas Menu End -->
-
-    @{
-        //Html.RenderPartial("_SearchForm");
-        var _class = "d-none";
-        if ((ViewBag.IsMajordome as bool?) == true)
-        {
-            _class = string.Empty;
-        }
-
-
-    }
 
     <!-- Header Section Begin -->
     <header class="header fixed-top">
@@ -459,9 +458,9 @@
                 <nav class="header__top header__menu w-100">
                     <ul class="main-menu">
                         <li id="GTX-image" class="d-none d-md-inline-block mx-1"><a href="~/Home/Index"><img src="@Url.Content("~/img/demo/autodealer-logo-light.png")" width="180" alt="AutoDealer" /></a></li>
-                        <li id="MajordomeLink" class="@_class mx-1">
-                            <a href="#" class="btn gradient shadow border-dark rounded-4 d-inline-flex align-items-center text-black light-gradient-action">
-                                <i class="bi bi-gear px-2"></i>
+                        <li id="MajordomeLink" class="@(isSiteRoleSignedIn ? string.Empty : "d-none") mx-1">
+                            <a href="#" class="btn gradient shadow border-dark rounded-4 d-inline-flex align-items-center text-black light-gradient-action" aria-label="Staff menu">
+                                <i class="bi bi-gear px-2" aria-hidden="true"></i>
                             </a>
                             <ul class="dropdown rounded majordome-batch-actions-menu p-1 shadow">
                                 @foreach (var item in GTX.Common.MajordomeMenu.Items.Where(item => menuPermissions.Contains(item.Item.ToString())))
@@ -470,6 +469,15 @@
                                         <a href="@Url.Action(item.Action, item.Controller)" class="dropdown-item majordome-batch-action rounded-3">
                                             <span class="majordome-batch-action-icon" aria-hidden="true"><i class="bi @item.Icon"></i></span>
                                             <span><strong>@item.Title</strong><small>@item.Description</small></span>
+                                        </a>
+                                    </li>
+                                }
+                                @if (isSiteRoleSignedIn)
+                                {
+                                    <li>
+                                        <a href="@Url.Action("Documentation", "Home")" class="dropdown-item majordome-batch-action rounded-3">
+                                            <span class="majordome-batch-action-icon" aria-hidden="true"><i class="bi bi-book"></i></span>
+                                            <span><strong>Documentation</strong><small>Search GTX staff guides</small></span>
                                         </a>
                                     </li>
                                 }

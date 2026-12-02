@@ -1379,6 +1379,91 @@ html.theme-silver .vin-schema-button-primary {
     transform: translateY(-3px);
 }
 
+.documentation-page .legal-document-header::after {
+    content: "\F194";
+}
+
+.documentation-page .legal-document-header p,
+.documentation-page .documentation-figure figcaption {
+    color: var(--mp-muted);
+}
+
+.documentation-page .documentation-search {
+    background: color-mix(in srgb, var(--mp-accent) 6%, var(--bs-body-bg));
+}
+
+.documentation-page .documentation-search .input-group-text kbd {
+    color: inherit;
+    background: transparent;
+    font-size: .9rem;
+}
+
+.documentation-page .documentation-search input[type="search"]::-webkit-search-cancel-button {
+    display: none;
+}
+
+.documentation-page .legal-toc a[aria-current="location"] {
+    color: var(--mp-ink) !important;
+    background: color-mix(in srgb, var(--mp-accent) 14%, var(--bs-body-bg));
+}
+
+.documentation-page .documentation-content {
+    min-width: 0;
+    font-size: clamp(.9rem, 1.2vw, 1rem);
+}
+
+.documentation-page .documentation-content h2 {
+    margin-top: 0 !important;
+}
+
+.documentation-page .documentation-content h3 {
+    font-size: 1.1rem !important;
+}
+
+.documentation-page .documentation-guide {
+    background: color-mix(in srgb, var(--bs-body-bg) 90%, var(--mp-accent));
+}
+
+.documentation-page .documentation-guide:target {
+    border-color: var(--mp-accent) !important;
+    box-shadow: 0 0 0 .18rem color-mix(in srgb, var(--mp-accent) 16%, transparent);
+}
+
+.documentation-page .documentation-figure a {
+    width: fit-content;
+    max-width: 100%;
+}
+
+.documentation-page .documentation-step-visual {
+    width: min(100%, 17.5rem);
+}
+
+.documentation-page .gtx-docs-result-link {
+    text-decoration: none;
+}
+
+.documentation-page .documentation-results {
+    max-height: min(27rem, 48vh);
+    overflow: auto;
+}
+
+.documentation-page .gtx-docs-result-category,
+.documentation-page .gtx-docs-result-snippet {
+    color: var(--bs-secondary-color);
+    font-size: .85rem;
+}
+
+.documentation-page .gtx-docs-result-title {
+    color: var(--mp-ink);
+    font-weight: 800;
+}
+
+@media (min-width: 992px) {
+    .documentation-page .legal-toc {
+        max-height: calc(100vh - var(--gtx-header-height) - var(--gtx-footer-height) - 2rem);
+    }
+}
+
 /* Testimonials */
 .google-reviews-page.testimonials-page .t-card {
     min-width: 0;

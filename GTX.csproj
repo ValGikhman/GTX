@@ -387,6 +387,9 @@
     <Compile Include="Models\ChatBotModels.cs" />
     <Compile Include="Models\ChatBotCommandModels.cs" />
     <Compile Include="Models\DataOneModel.cs" />
+    <Compile Include="Models\DocumentationCatalog.cs" />
+    <Compile Include="Models\DocumentationIllustrations.cs" />
+    <Compile Include="Models\DocumentationStepVisuals.cs" />
     <Compile Include="Models\EmployeeModel.cs" />
     <Compile Include="Models\ContactModel.cs" />
     <Compile Include="Models\GTX.cs" />
@@ -407,6 +410,7 @@
   </ItemGroup>
   <ItemGroup>
     <Content Include="App_Data\ADF.xml" />
+    <Content Include="App_Data\Documentation\*.png" />
     <Content Include="App_Data\GTX-Configuration.xml" />
     <Content Include="AGENTS.md" />
     <Content Include="Content\api-showmehow.html" />
@@ -518,6 +522,7 @@
     <Content Include="Common\App.config" />
     <Content Include="Scripts\AlloyFinger\alloy_finger.js" />
     <Content Include="Scripts\chat-bot.js" />
+    <Content Include="Scripts\gtx-documentation.js" />
     <Content Include="Scripts\capital-one-buttons.js" />
     <Content Include="Scripts\chat-bot-commands.js" />
     <Content Include="Scripts\Sql\CreateInventoryDetailsCounter.sql" />
@@ -808,6 +813,8 @@
     <Content Include="Views\Health\Index.cshtml" />
     <Content Include="Views\Home\TermsAndConditions.cshtml" />
     <Content Include="Views\Home\PrivacyPolicy.cshtml" />
+    <Content Include="Views\Home\Documentation.cshtml" />
+    <Content Include="Views\Home\_DocumentationIllustration.cshtml" />
     <Content Include="Views\Shared\_Announcement.cshtml" />
     <Content Include="Views\Shared\_AnnouncementModal.cshtml" />
     <Content Include="Views\Shared\_AnnouncementEdit.cshtml" />

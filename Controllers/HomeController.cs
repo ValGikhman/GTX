@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Threading.Tasks;
+using System.Web;
 using System.Web.Mvc;
 using System.Web.Security;
 
@@ -101,6 +102,51 @@ namespace GTX.Controllers
             ViewBag.Message = "Privacy Policy";
             ViewBag.Title = I18n.R("Title_PrivacyPolicy");
             return View();
+        }
+
+        [HttpGet]
+        public ActionResult Documentation()
+        {
+            ViewData["SuppressPageTitle"] = true;
+            ViewData["BrowserTitle"] = "GTX Documentation";
+            var role = GetDocumentationRole();
+            if (role == null)
+            {
+                Response.StatusCode = (int)HttpStatusCode.Unauthorized;
+                Response.SuppressFormsAuthenticationRedirect = true;
+                ViewData["DocumentationSignIn"] = true;
+                return View("NeedLogin");
+            }
+
+            ViewData["DocumentationRole"] = role;
+            return View(DocumentationCatalog.ForRole(role));
+        }
+
+        [HttpGet]
+        public ActionResult DocumentationImage(string id)
+        {
+            var illustration = DocumentationIllustrations.Find(GetDocumentationRole(), id);
+            if (illustration == null)
+            {
+                return HttpNotFound();
+            }
+
+            var path = Server.MapPath("~/App_Data/Documentation/" + illustration.Id + ".png");
+            if (!System.IO.File.Exists(path))
+            {
+                return HttpNotFound();
+            }
+
+            return File(path, "image/png");
+        }
+
+        private SiteRoleModel GetDocumentationRole()
+        {
+            Response.Cache.SetCacheability(HttpCacheability.NoCache);
+            Response.Cache.SetNoStore();
+            Response.AppendHeader("X-Robots-Tag", "noindex");
+            Response.TrySkipIisCustomErrors = true;
+            return GTX.Common.SiteAccess.Current(Request);
         }
 
         public ActionResult About() {
