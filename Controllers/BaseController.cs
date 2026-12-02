@@ -132,6 +132,9 @@ namespace GTX.Controllers
                 var needsMajordomeInventory = string.Equals(controllerName, "Majordome", StringComparison.OrdinalIgnoreCase) &&
                     (string.Equals(actionName, "Inventory", StringComparison.OrdinalIgnoreCase) ||
                      string.Equals(actionName, "GetUpdatedItems", StringComparison.OrdinalIgnoreCase) ||
+                     string.Equals(actionName, nameof(MajordomeController.AppraisalEstimate), StringComparison.OrdinalIgnoreCase) ||
+                     (string.Equals(actionName, nameof(MajordomeController.AppraisalResearch), StringComparison.OrdinalIgnoreCase) &&
+                      filterContext.ActionParameters.TryGetValue("stock", out var appraisalStock) && !string.IsNullOrWhiteSpace(appraisalStock as string)) ||
                      string.Equals(actionName, "GetInventoryVehicleDetails", StringComparison.OrdinalIgnoreCase));
 
                 if (needsMajordomeInventory)

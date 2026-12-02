@@ -303,6 +303,7 @@
     <Compile Include="Common\AppraisalPdfParser.cs" />
     <Compile Include="Controllers\MajordomeController.BatchAppraisal.cs" />
     <Compile Include="Common\AppraisalComparableScope.cs" />
+    <Compile Include="Common\MarketCheckQuotaReader.cs" />
     <Compile Include="Common\AppraisalSearchMileage.cs" />
     <Compile Include="Common\AppraisalVehicleIdentity.cs" />
     <Compile Include="Common\VinDecoderReportClient.cs" />
@@ -361,6 +362,7 @@
     <Compile Include="Models\SiteProfileModel.cs" />
     <Compile Include="Models\SiteBusinessHoursModel.cs" />
     <Compile Include="Utility\SiteRoleStore.cs" />
+    <Compile Include="Utility\InventoryAppraisalStore.cs" />
     <Compile Include="Utility\InventoryDashboardProjection.cs" />
     <Compile Include="Utility\SiteProfileStore.cs" />
     <Compile Include="Controllers\EmployeesController.cs" />
@@ -526,6 +528,7 @@
     <Content Include="Scripts\capital-one-buttons.js" />
     <Content Include="Scripts\chat-bot-commands.js" />
     <Content Include="Scripts\Sql\CreateInventoryDetailsCounter.sql" />
+    <Content Include="Scripts\Sql\CreateInventoryAppraisals.sql" />
     <Content Include="Scripts\Sql\CreateSiteProfile.sql" />
     <Content Include="Scripts\Sql\CreateChatBotTeachingTables.sql" />
     <Content Include="Scripts\AlloyFinger\alloy_finger.min.js" />

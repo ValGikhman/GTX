@@ -221,33 +221,36 @@
     }
 
     var priceFields = ["Retail price", "Internet price"];
+    var latestAppraisalLabel = "Latest appraisal";
+    var appraisalHistoryLabel = "Appraisal history";
 
     function priceValue(value) {
         var raw = text(value).trim().replace(/[$,\s]/g, "");
         return /^-?\d+(?:\.\d+)?$/.test(raw) && Number.isFinite(Number(raw)) ? Number(raw) : null;
     }
 
-    function buildPriceHistory(history, options) {
+    function buildPriceHistory(history, options, appraisals) {
         var settings = optionsWithDefaults(options);
         var read = settings.valueOf;
         var rows = Array.isArray(history) ? history : [];
-        var labels = [];
-        var tickLabels = [];
-        var snapshots = [];
+        var points = [];
         var prices = [null, null];
         var startsNewHistory = false;
+        var appraisalStartIndex = 0;
+        var currentStockSince = null;
 
         // The history response is newest first, including updates with matching timestamps.
         rows.slice().reverse().forEach(function (entry) {
             var status = settings.statusLabel(read(entry, "StatusText", "Status")).toLowerCase();
+            var dateSource = read(entry, "DateCreated", "") || read(entry, "DateText", "");
+            var date = parseDate(dateSource);
             if (status === "added" || status === "sold") {
-                startsNewHistory = snapshots.length > 0;
+                startsNewHistory = points.length > 0;
+                if (startsNewHistory && date) currentStockSince = date;
             }
             if (status !== "updated") return;
 
             var changes = read(entry, "Changes", []);
-            var dateSource = read(entry, "DateCreated", "") || read(entry, "DateText", "");
-            var date = parseDate(dateSource);
             if (!date || !Array.isArray(changes)) return;
             var priceChanges = priceFields.map(function (field) {
                 return changes.find(function (change) { return read(change, "Field", "") === field; });
@@ -256,9 +259,8 @@
 
             if (startsNewHistory) {
                 prices = [null, null];
-                labels.push("");
-                tickLabels.push("");
-                snapshots.push(prices);
+                points.push({ label: "", tickLabel: "", prices: prices });
+                appraisalStartIndex = points.length;
                 startsNewHistory = false;
             }
 
@@ -267,26 +269,82 @@
             });
             var dateLabel = settings.formatDateTime(dateSource) || settings.formatDate(dateSource);
             if (before.some(function (price, index) { return price !== prices[index]; })) {
-                labels.push("Before " + dateLabel);
-                tickLabels.push("Before");
-                snapshots.push(before);
+                points.push({ label: "Before " + dateLabel, tickLabel: "Before", prices: before, date: date });
             }
 
             prices = priceChanges.map(function (change, index) {
                 return change ? priceValue(read(change, "CurrentValue", "")) : before[index];
             });
-            labels.push(dateLabel);
-            tickLabels.push(date.toLocaleDateString(undefined, { month: "short", day: "numeric" }));
-            snapshots.push(prices);
+            points.push({ label: dateLabel, tickLabel: chartDate(date), prices: prices, date: date });
         });
 
+        var quotes = (Array.isArray(appraisals) ? appraisals : []).slice().reverse().map(function (appraisal) {
+            var dateSource = read(appraisal, "AppraisedAtUtc", "");
+            return {
+                date: parseDate(dateSource),
+                label: settings.formatDateTime(dateSource) || settings.formatDate(dateSource),
+                price: priceValue(read(appraisal, "SuggestedPrice", ""))
+            };
+        }).filter(function (quote) {
+            return quote.date && quote.price > 0;
+        }).sort(function (left, right) { return left.date - right.date; });
+        var latestAppraisal = quotes.length ? quotes[quotes.length - 1].price : null;
+        var currentQuotes = currentStockSince ? quotes.filter(function (quote) { return quote.date >= currentStockSince; }) : quotes;
+
+        if (startsNewHistory) {
+            appraisalStartIndex = points.length;
+            if (currentQuotes.length) {
+                points.push({ label: "", tickLabel: "", prices: [null, null] });
+                appraisalStartIndex++;
+            }
+        }
+        if (currentQuotes.length) {
+            points = mergePriceHistoryAppraisals(points, appraisalStartIndex, currentQuotes);
+        }
+
         var datasets = priceFields.map(function (label, index) {
-            return { label: label, data: snapshots.map(function (prices) { return prices[index]; }) };
+            return { label: label, data: points.map(function (point) { return point.prices[index]; }) };
         }).filter(function (series) {
             return series.data.some(Number.isFinite);
         });
+        if (latestAppraisal !== null && appraisalStartIndex < points.length) {
+            datasets.push({
+                label: latestAppraisalLabel,
+                data: points.map(function (_, index) { return index >= appraisalStartIndex ? latestAppraisal : null; }),
+                pointRadius: points.map(function (point) { return currentQuotes.length === 1 && point.appraisal ? 4 : 0; })
+            });
+        }
+        if (currentQuotes.length > 1) {
+            datasets.push({
+                label: appraisalHistoryLabel,
+                data: points.map(function (point) { return point.appraisal || null; })
+            });
+        }
 
-        return datasets.length ? { labels: labels, tickLabels: tickLabels, datasets: datasets } : null;
+        return datasets.length ? {
+            labels: points.map(function (point) { return point.label; }),
+            tickLabels: points.map(function (point) { return point.tickLabel; }),
+            datasets: datasets,
+            latestAppraisal: latestAppraisal
+        } : null;
+    }
+
+    function chartDate(date) {
+        return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    }
+
+    function mergePriceHistoryAppraisals(points, start, quotes) {
+        var timeline = points.slice(0, start);
+        var listingIndex = start;
+        var prices = [null, null];
+        quotes.forEach(function (quote) {
+            while (listingIndex < points.length && points[listingIndex].date <= quote.date) {
+                prices = points[listingIndex].prices;
+                timeline.push(points[listingIndex++]);
+            }
+            timeline.push({ label: quote.label, tickLabel: chartDate(quote.date), prices: prices, appraisal: quote.price });
+        });
+        return timeline.concat(points.slice(listingIndex));
     }
 
     function renderPriceHistoryChart(canvas, data) {
@@ -294,7 +352,22 @@
 
         var style = window.getComputedStyle(canvas);
         var borderColor = style.getPropertyValue("--bs-border-color").trim();
+        var appraisalColor = style.getPropertyValue("--bs-danger").trim() || "#dc3545";
         data.datasets.forEach(function (series) {
+            if (series.label === latestAppraisalLabel || series.label === appraisalHistoryLabel) {
+                var isLatest = series.label === latestAppraisalLabel;
+                series.borderColor = appraisalColor;
+                series.backgroundColor = appraisalColor;
+                series.borderWidth = isLatest ? 2 : 3;
+                series.pointStyle = isLatest ? "line" : "circle";
+                if (!isLatest) {
+                    series.pointRadius = 4;
+                    series.pointBackgroundColor = style.getPropertyValue("--bs-body-bg").trim() || "#fff";
+                }
+                series.pointHoverRadius = 6;
+                series.spanGaps = !isLatest;
+                return;
+            }
             var isRetail = series.label === priceFields[0];
             var color = style.getPropertyValue(isRetail ? "--bs-primary-text-emphasis" : "--bs-danger-text-emphasis").trim();
             series.borderColor = color || (isRetail ? "#0a58ca" : "#b02a37");
@@ -305,6 +378,9 @@
             series.pointHoverRadius = 6;
             series.stepped = false;
         });
+        if (data.datasets.some(function (series) { return series.label === latestAppraisalLabel; })) {
+            canvas.setAttribute("aria-description", "Latest appraisal: " + formatCurrency(data.latestAppraisal));
+        }
 
         return new window.Chart(canvas, {
             type: "line",
