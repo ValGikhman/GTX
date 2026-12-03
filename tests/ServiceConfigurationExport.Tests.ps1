@@ -62,7 +62,10 @@ try {
     if ((Invoke-ExportFixture $fixture) -ne 0) { throw 'Exporting synthetic legacy settings failed.' }
     if ([Convert]::ToBase64String([IO.File]::ReadAllBytes($fixture.Source)) -cne $originalSource) { throw 'Export without the removal switch changed its source file.' }
     $exported = Read-ExportValues $fixture.Target
-    if ($exported.Count -ne 25) { throw 'The export must include every service switch, field and new default.' }
+    if ($exported.Count -ne 30) { throw 'The export must include every service switch, field and new default.' }
+    if ($exported['AutoRaptor:InventoryEnabled'] -cne 'false' -or $exported['AutoRaptor:InventoryDealerId'] -cne 'GTX' -or
+        $exported['AutoRaptor:InventoryFeedUrl'] -cne '' -or $exported['AutoRaptor:InventoryUsername'] -cne '' -or
+        $exported['AutoRaptor:InventoryPassword'] -cne '') { throw 'AutoRaptor delivery must be disabled until configured.' }
     foreach ($key in @('OpenAI:ApiKey', 'DataOne:SecretAccessKey', 'Leonardo:ApiKey')) {
         if ($exported[$key] -cne $raw) { throw 'An XML-significant raw credential changed during export.' }
     }

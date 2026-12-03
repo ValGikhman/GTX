@@ -1876,19 +1876,23 @@ html[data-background-theme="dark"] .majordome-workspace > #myTab.nav.nav-tabs.no
         z-index: 4;
     }
 
-    .majordome-remove-bg-filterbar {
-        align-items: center;
+    .majordome-remove-bg-filterbar,
+    .inventory-export-options {
         background: var(--bs-body-bg);
         border: 1px solid var(--bs-border-color);
         border-radius: .9rem;
         box-shadow: 0 .55rem 1.35rem rgba(15, 23, 42, .1);
+        padding: .8rem .9rem;
+    }
+
+    .majordome-remove-bg-filterbar {
+        align-items: center;
         display: flex;
         gap: 1rem;
         justify-content: space-between;
         flex: 1 1 auto;
         margin: 0;
         overflow: hidden;
-        padding: .8rem .9rem;
     }
 
     .majordome-remove-bg-token-card {
@@ -1986,7 +1990,7 @@ html[data-background-theme="dark"] .majordome-workspace > #myTab.nav.nav-tabs.no
         grid-template-columns: repeat(2, minmax(9rem, 1fr));
     }
 
-    .majordome-remove-bg-filter-field {
+    :is(.majordome-remove-bg-filter-field, .inventory-export-field) {
         color: inherit;
         font-size: .62rem;
         font-weight: 750;
@@ -1994,7 +1998,7 @@ html[data-background-theme="dark"] .majordome-workspace > #myTab.nav.nav-tabs.no
         text-transform: uppercase;
     }
 
-        .majordome-remove-bg-filter-field .form-select {
+        :is(.majordome-remove-bg-filter-field, .inventory-export-field) .form-select {
             background-color: var(--bs-body-bg);
             border-color: rgba(var(--bs-primary-rgb), .28);
             border-radius: .65rem;
@@ -2007,10 +2011,14 @@ html[data-background-theme="dark"] .majordome-workspace > #myTab.nav.nav-tabs.no
             text-transform: none;
         }
 
-        .majordome-remove-bg-filter-field .form-select:focus {
+        :is(.majordome-remove-bg-filter-field, .inventory-export-field) .form-select:focus {
             border-color: rgba(var(--bs-primary-rgb), .65);
             box-shadow: 0 0 0 .2rem rgba(var(--bs-primary-rgb), .14);
         }
+
+    #inventoryExportTrack {
+        --bs-progress-bar-bg: var(--gtx-accent-solid, var(--bs-primary));
+    }
 
     .majordome-background-preview-grid {
         display: grid;
@@ -2399,12 +2407,6 @@ html[data-background-theme="dark"] .majordome-workspace > #myTab.nav.nav-tabs.no
         overflow: hidden;
     }
 
-    .inventory-management-upload-button {
-        flex: 0 0 auto;
-        min-height: 2.2rem;
-        padding-block: .35rem;
-    }
-
     .majordome-management-log-tree {
         color: var(--bs-body-color);
         scrollbar-gutter: stable;
@@ -2630,6 +2632,7 @@ html[data-background-theme="dark"] .majordome-workspace > #myTab.nav.nav-tabs.no
     }
 
     #majordomeManagementGrid {
+        --pg-search-max-width: 120px;
         --pg-color-border: var(--inventory-line);
         --pg-color-border-inner: var(--inventory-line);
         --pg-color-border-cell: var(--inventory-line);

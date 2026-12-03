@@ -71,11 +71,14 @@
                                               data-required-when-enabled="@(field.RequiredWhenEnabled ? "true" : "false")"
                                               autocomplete="off" spellcheck="false" autocapitalize="off">@field.Value</textarea>
                                 } else {
-                                <input class="form-control shadow-sm" type="@field.Type" name="Fields[@index].Value" value="@field.Value" id="@fieldId"
+                                <input class="form-control shadow-sm" type="@(field.Type == "ftp-feed" ? "url" : field.Type)" name="Fields[@index].Value" value="@field.Value" id="@fieldId"
                                        data-setting-key="@field.Key"
                                        maxlength="@field.MaxLength" min="@field.Minimum" max="@field.Maximum" step="@(field.Type == "number" ? "1" : null)"
                                        required="@(service.Enabled && field.RequiredWhenEnabled)" data-required-when-enabled="@(field.RequiredWhenEnabled ? "true" : "false")"
                                        autocomplete="off" spellcheck="false" autocapitalize="off" />
+                                    if (field.Type == "ftp-feed") {
+                                        <div class="form-text">Use an ftp:// folder ending in / for the dated export, or enter the agreed CSV file URL. The connection uses TLS.</div>
+                                    }
                                 }
                             </div>
                         }

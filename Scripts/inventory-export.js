@@ -1,0 +1,226 @@
+(function ($) {
+    const $form = $("#inventoryExportForm");
+    if (!$form.length) return;
+
+    const $modal = $("#inventoryExportModal");
+    const $provider = $("#inventoryExportProvider");
+    const $destination = $("#inventoryExportDestination");
+    const $delivery = $destination.find('option[value="Provider"]');
+    const $fileName = $("#inventoryExportFileName");
+    const $controls = $modal.find("select, button");
+    const $progress = $("#inventoryExportProgress");
+    const $track = $("#inventoryExportTrack");
+    const $bar = $("#inventoryExportBar");
+    const $status = $("#inventoryExportStatus");
+    const $percent = $("#inventoryExportPercent");
+    const $start = $("#inventoryExportStart");
+    const $saveAs = $("#inventoryExportSaveAs");
+    let busy = false;
+    let preparedFile = null;
+
+    function canSaveAs() {
+        return typeof window.showSaveFilePicker === "function";
+    }
+
+    function refreshOptions() {
+        const $option = $provider.find(":selected");
+        const deliveryAvailable = $option.attr("data-delivery-available") === "true";
+        $delivery.prop("disabled", !deliveryAvailable);
+        if (!deliveryAvailable && $destination.val() === "Provider") $destination.val("Download");
+
+        $fileName.text($option.attr("data-file-name"));
+        $("#inventoryExportSetupHint").toggleClass("d-none", deliveryAvailable);
+        const downloadHint = canSaveAs()
+            ? "After exporting, use Save As to choose where the file goes on this PC."
+            : "Your browser will save the file to its configured download location.";
+        $("#inventoryExportDestinationHint").text($destination.val() === "Download" ? downloadHint : "");
+        preparedFile = null;
+        $start.removeClass("d-none");
+        $saveAs.addClass("d-none");
+        $progress.addClass("d-none");
+    }
+
+    function setBusy(isBusy) {
+        busy = isBusy;
+        $controls.prop("disabled", isBusy);
+    }
+
+    function setProgress(value, tone) {
+        const indeterminate = value === null;
+        if (indeterminate) {
+            $track.removeAttr("aria-valuenow");
+        } else {
+            $track.attr("aria-valuenow", value);
+        }
+        $bar.css("width", (indeterminate ? 100 : value) + "%")
+            .toggleClass("progress-bar-striped progress-bar-animated", indeterminate)
+            .toggleClass("bg-success", tone === "success")
+            .toggleClass("bg-danger", tone === "error");
+        $percent.text(indeterminate ? "" : value + "%");
+    }
+
+    function setStatus(message, tone) {
+        $status.text(message)
+            .toggleClass("text-success", tone === "success")
+            .toggleClass("text-danger", tone === "error");
+    }
+
+    function contentType(request) {
+        return normalizeContentType(request.getResponseHeader("Content-Type"));
+    }
+
+    function normalizeContentType(value) {
+        return (value || "").split(";")[0].trim().toLowerCase();
+    }
+
+    function requestExport(data, download, expectedMimeType) {
+        return new Promise(function (resolve, reject) {
+            const request = new XMLHttpRequest();
+            request.open("POST", $form.attr("action"));
+            request.responseType = "blob";
+            request.setRequestHeader("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8");
+            request.setRequestHeader("X-Requested-With", "XMLHttpRequest");
+            request.addEventListener("progress", function (event) {
+                if (!download || request.status !== 200 || contentType(request) !== expectedMimeType) return;
+
+                setStatus("Downloading inventory file...");
+                if (event.lengthComputable && event.total > 0) {
+                    setProgress(Math.min(99, Math.floor(event.loaded * 100 / event.total)));
+                }
+            });
+            request.addEventListener("load", function () { resolve(request); });
+            request.addEventListener("error", function () { reject(new Error("Could not reach the inventory export service.")); });
+            request.send(data);
+        });
+    }
+
+    async function readExportResponse(request, download, expectedMimeType) {
+        const mimeType = contentType(request);
+        const succeeded = request.status >= 200 && request.status < 300;
+        const name = request.getResponseHeader("X-Inventory-Export-FileName");
+        const disposition = request.getResponseHeader("Content-Disposition") || "";
+        if (succeeded && download && expectedMimeType && mimeType === expectedMimeType && /^attachment\b/i.test(disposition) &&
+            request.response && name && name !== "." && name !== ".." && !/[\\/:*?"<>|\x00-\x1f]/.test(name)) {
+            return { name: name, file: request.response };
+        }
+
+        if (mimeType === "application/json" && request.response) {
+            const payload = await request.response.text().then(JSON.parse).catch(function () { return null; });
+            const message = payload && typeof payload.message === "string" ? payload.message : "";
+            if (succeeded && !download && payload && payload.success === true) {
+                return { message: message || "Inventory sent to the provider." };
+            }
+            throw new Error(message || "The inventory export could not be completed.");
+        }
+
+        if (request.status === 401 || request.status === 403 || (succeeded && mimeType === "text/html")) {
+            throw new Error("Your session may have expired. Sign in again and retry the export.");
+        }
+
+        throw new Error("The server did not return an inventory file. Try again.");
+    }
+
+    async function writeFile(handle, data) {
+        const writer = await handle.createWritable();
+        try {
+            await writer.write(data);
+            await writer.close();
+        } catch (error) {
+            await writer.abort().catch(function () { });
+            throw error;
+        }
+    }
+
+    function startDownload(name, data) {
+        const url = window.URL.createObjectURL(data);
+        const link = document.createElement("a");
+        link.hidden = true;
+        link.href = url;
+        link.download = name;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(function () { window.URL.revokeObjectURL(url); }, 60000);
+    }
+
+    function downloadFile(file) {
+        startDownload(file.name, file.file);
+        setStatus("Download started for " + file.name + ".", "success");
+        setProgress(100, "success");
+    }
+
+    $provider.add($destination).on("change", refreshOptions);
+    $modal.on("hide.bs.modal", function (event) {
+        if (busy) event.preventDefault();
+    });
+    $modal.on("hidden.bs.modal", refreshOptions);
+    $saveAs.on("click", async function () {
+        if (busy || !preparedFile) return;
+
+        const file = preparedFile;
+        setBusy(true);
+        try {
+            const handle = await window.showSaveFilePicker({
+                id: "inventory-export-file",
+                suggestedName: file.name,
+                startIn: "downloads"
+            });
+            setStatus("Saving " + handle.name + "...");
+            setProgress(null);
+            await writeFile(handle, file.file);
+            setStatus("Saved " + handle.name + ".", "success");
+            setProgress(100, "success");
+        } catch (error) {
+            if (error.name === "AbortError") {
+                setStatus("Save canceled. The export is ready to save.");
+            } else {
+                setStatus("Could not save to that location. Use Save As to choose a different folder.", "error");
+            }
+            setProgress(100);
+        } finally {
+            setBusy(false);
+        }
+    });
+    $form.on("submit", async function (event) {
+        event.preventDefault();
+        if (busy || preparedFile) return;
+
+        const data = $form.serialize();
+        const download = $destination.val() === "Download";
+        const $option = $provider.find(":selected");
+        const providerName = $option.text();
+        const expectedMimeType = normalizeContentType($option.attr("data-content-type"));
+        setBusy(true);
+        $progress.removeClass("d-none");
+
+        try {
+            setProgress(null);
+            setStatus(download ? "Preparing inventory file..." : "Preparing and sending inventory to " + providerName + "...");
+            const request = await requestExport(data, download, expectedMimeType);
+            const result = await readExportResponse(request, download, expectedMimeType);
+            if (!download) {
+                setStatus(result.message, "success");
+                setProgress(100, "success");
+                return;
+            }
+            $fileName.text(result.name);
+            if (!canSaveAs()) {
+                downloadFile(result);
+                return;
+            }
+            preparedFile = result;
+            $start.addClass("d-none");
+            $saveAs.removeClass("d-none");
+            setStatus("Ready to save " + result.name + ".", "success");
+            setProgress(100, "success");
+        } catch (error) {
+            setStatus(error.message || "The inventory export could not be completed.", "error");
+            setProgress(0, "error");
+        } finally {
+            setBusy(false);
+            if (preparedFile) $saveAs.trigger("focus");
+        }
+    });
+
+    refreshOptions();
+})(jQuery);

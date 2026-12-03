@@ -72,14 +72,19 @@ namespace GTX.Common {
                 Field("Cloudflare:R2:SecretAccessKey", "R2 secret access key", required: true),
                 Field("Cloudflare:R2:Endpoint", "R2 endpoint URL", "", "url", true)),
             Service("removebg", "Remove Background", "Vehicle photo background removal with Leonardo.", "bi-magic", "remove-bg", "RemoveBg:Enabled",
-                Field("Leonardo:ApiKey", "Leonardo API key", required: true))
+                Field("Leonardo:ApiKey", "Leonardo API key", required: true)),
+            Service("autoraptor-inventory", "AutoRaptor Inventory", "Sends inventory feeds over explicit FTPS. Use the feed URL and dealer ID approved by AutoRaptor.", "bi-cloud-arrow-up", "dataone", "AutoRaptor:InventoryEnabled",
+                Field("AutoRaptor:InventoryDealerId", "Dealer ID", "GTX", required: true, maxLength: 50),
+                Field("AutoRaptor:InventoryFeedUrl", "FTPS destination URL", "", "ftp-feed", true),
+                Field("AutoRaptor:InventoryUsername", "FTPS username", required: true),
+                Field("AutoRaptor:InventoryPassword", "FTPS password", "", "password", true))
         });
 
         private static ServiceDefinition Service(string id, string title, string description, string icon, string style, string enabledKey, params ServiceFieldDefinition[] fields) {
             return new ServiceDefinition { Id = id, Title = title, Description = description, Icon = icon, Style = style, EnabledKey = enabledKey, Fields = Array.AsReadOnly(fields) };
         }
-        private static ServiceFieldDefinition Field(string key, string label, string value = "", string type = "text", bool required = false) {
-            return new ServiceFieldDefinition { Key = key, Label = label, DefaultValue = value, Type = type, RequiredWhenEnabled = required };
+        private static ServiceFieldDefinition Field(string key, string label, string value = "", string type = "text", bool required = false, int maxLength = 2048) {
+            return new ServiceFieldDefinition { Key = key, Label = label, DefaultValue = value, Type = type, RequiredWhenEnabled = required, MaxLength = maxLength };
         }
         private static ServiceFieldDefinition Number(string key, string label, int value, int minimum, int maximum) {
             var field = Field(key, label, value.ToString(CultureInfo.InvariantCulture), "number", true);
@@ -143,6 +148,10 @@ namespace GTX.Common {
                 if (!Uri.TryCreate(value.Trim(), UriKind.Absolute, out url) || url.Scheme != Uri.UriSchemeHttps || !string.IsNullOrEmpty(url.UserInfo) || !string.IsNullOrEmpty(url.Fragment) || !string.IsNullOrEmpty(url.Query))
                     throw new ValidationException(field.Label + " must be an HTTPS URL without credentials, a query or a fragment.");
             }
+            if (field.Type == "ftp-feed" && !InventoryExportDelivery.TryParseFeedUrl(value, out _))
+                throw new ValidationException(field.Label + " must be an ftp:// URL ending in a slash or CSV filename, without credentials, a query or a fragment.");
+            if (field.Key == "AutoRaptor:InventoryDealerId" && value.Any(c => c > '~'))
+                throw new ValidationException(field.Label + " must use ASCII characters.");
         }
 
         private static string ConfigurationPath() {

@@ -37,8 +37,8 @@ internal static class ServiceConfigurationTests {
         var path = Path.Combine(directory, "Services.config");
         Directory.CreateDirectory(directory);
         Check(!File.Exists(path), "The isolated service file must start empty");
-        Check(ServiceConfiguration.Services.Count == 5, "There must be exactly five service cards");
-        Check(ServiceConfiguration.Services.Select(s => s.Id).Distinct().Count() == 5, "Service identifiers must be unique");
+        Check(ServiceConfiguration.Services.Count == 6, "There must be exactly six service cards");
+        Check(ServiceConfiguration.Services.Select(s => s.Id).Distinct().Count() == ServiceConfiguration.Services.Count, "Service identifiers must be unique");
 
         var original = ServiceConfiguration.Read();
         if (mode == "defaults") {
@@ -50,7 +50,7 @@ internal static class ServiceConfigurationTests {
             Check(!File.Exists(path), "Reading defaults must not create a credential file");
             Check(ServiceConfiguration.Get("unregistered-setting") == null, "Unknown setting lookups must not reveal arbitrary app settings");
             CheckControllerProtection();
-            Console.WriteLine("PASS: isolated five-service defaults and administrator/POST/anti-forgery controller protection");
+            Console.WriteLine("PASS: isolated service defaults and administrator/POST/anti-forgery controller protection");
             return;
         }
 
@@ -126,6 +126,25 @@ internal static class ServiceConfigurationTests {
         openai["OpenAI:ChatTimeoutSeconds"] = "30";
         openai["OpenAI:ApiKey"] = "invalid\ncredential";
         Throws<ValidationException>(() => ServiceConfiguration.Save("openai", true, openai, cleared.Revision), "Control characters in credentials must be rejected");
+
+        var feed = Fields("autoraptor-inventory");
+        Throws<ValidationException>(() => ServiceConfiguration.Save("autoraptor-inventory", true, feed, cleared.Revision), "Direct delivery requires a feed URL and credentials");
+        feed["AutoRaptor:InventoryUsername"] = "fixture-user";
+        feed["AutoRaptor:InventoryPassword"] = raw;
+        foreach (var invalidUrl in new[] {
+            "https://example.test/vehicles.csv", "sftp://example.test/vehicles.csv",
+            "ftp://fixture@example.test/vehicles.csv", "ftp://example.test/feed/vehicles.txt",
+            "ftp://example.test/vehicles.csv?secret=fixture", "ftp://example.test/%0a/vehicles.csv"
+        }) {
+            feed["AutoRaptor:InventoryFeedUrl"] = invalidUrl;
+            Throws<ValidationException>(() => ServiceConfiguration.Save("autoraptor-inventory", true, feed, cleared.Revision), "An invalid FTPS destination must be rejected");
+        }
+        feed["AutoRaptor:InventoryFeedUrl"] = "ftp://example.test/feed/";
+        ServiceConfiguration.Save("autoraptor-inventory", false, feed, cleared.Revision);
+        feed["AutoRaptor:InventoryFeedUrl"] = "ftp://example.test/feed/vehicles.csv";
+        ServiceConfiguration.Save("autoraptor-inventory", true, feed, ServiceConfiguration.Read().Revision);
+        Check(ServiceConfiguration.Enabled("AutoRaptor:InventoryEnabled"), "The configured inventory provider must be enabled");
+        Check(ServiceConfiguration.Get("AutoRaptor:InventoryPassword") == raw, "The FTPS password must round-trip exactly");
 
         HttpContext.Current = Context();
         var requestSnapshot = ServiceConfiguration.Read();
@@ -280,6 +299,13 @@ internal static class ServiceConfigurationTests {
         Check(save.IsDefined(typeof(ValidateAntiForgeryTokenAttribute), true), "Saving credentials must require an anti-forgery token");
         var input = save.GetCustomAttributes(typeof(ValidateInputAttribute), true).Cast<ValidateInputAttribute>().Single();
         Check(!input.EnableValidation, "Raw HTML-significant credential characters must reach encoded rendering and persistence");
+        var exportController = typeof(InventoryManagementController);
+        var export = exportController.GetMethod("ExportInventory");
+        Check(exportController.IsDefined(typeof(RequireAdminRole), true)
+            && MajordomeMenu.ForRequest("InventoryManagement", export.Name) == MajordomeItem.InventoryManagement,
+            "Exporting inventory must require the Inventory Management permission");
+        Check(export.IsDefined(typeof(HttpPostAttribute), true) && export.IsDefined(typeof(ValidateAntiForgeryTokenAttribute), true),
+            "Inventory exports must require POST and an anti-forgery token");
     }
 
     private static void CheckControllerPost(string path, string raw) {

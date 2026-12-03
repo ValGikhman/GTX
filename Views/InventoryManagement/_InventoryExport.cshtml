@@ -1,0 +1,82 @@
+@model IEnumerable<GTX.Models.InventoryExportOption>
+
+@{
+    var providers = Model.ToArray();
+    var firstProvider = providers.FirstOrDefault();
+}
+
+<div class="modal fade" id="inventoryExportModal" tabindex="-1" aria-labelledby="inventoryExportTitle" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <span class="gtx-modal-title-icon" aria-hidden="true"><i class="bi bi-file-earmark-arrow-down"></i></span>
+                <h2 class="modal-title h5" id="inventoryExportTitle">Export</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            @if (firstProvider == null)
+            {
+                <div class="modal-body">No inventory export providers are available.</div>
+            }
+            else
+            {
+                <form id="inventoryExportForm" method="post" action="@Url.Action("ExportInventory", "InventoryManagement")">
+                    @Html.AntiForgeryToken()
+                    <div class="modal-body">
+                        <div class="inventory-export-options">
+                            <div class="row g-2">
+                                <div class="col-12 col-sm-6 inventory-export-field">
+                                    <label for="inventoryExportProvider" class="form-label mb-0"><i class="bi bi-building me-1" aria-hidden="true"></i>Provider</label>
+                                    <select id="inventoryExportProvider" name="provider" class="form-select form-select-sm">
+                                        @foreach (var provider in providers)
+                                        {
+                                            <option value="@provider.Provider" data-file-name="@provider.FileName"
+                                                    data-content-type="@provider.ContentType"
+                                                    data-delivery-available="@(provider.DeliveryAvailable ? "true" : "false")">@provider.Name</option>
+                                        }
+                                    </select>
+                                </div>
+                                <div class="col-12 col-sm-6 inventory-export-field">
+                                    <label for="inventoryExportDestination" class="form-label mb-0"><i class="bi bi-folder2-open me-1" aria-hidden="true"></i>Destination</label>
+                                    <select id="inventoryExportDestination" name="destination" class="form-select form-select-sm"
+                                            aria-describedby="inventoryExportDestinationHint inventoryExportSetupHint">
+                                        <option value="Download">Save to this device</option>
+                                        <option value="Provider" disabled="@(!firstProvider.DeliveryAvailable)">Send to provider</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="small text-body-secondary mt-2">
+                                <span class="me-1">Filename</span>
+                                <span class="font-monospace text-body" id="inventoryExportFileName">@firstProvider.FileName</span>
+                            </div>
+                            <p id="inventoryExportDestinationHint" class="form-text mb-0"></p>
+                            <p id="inventoryExportSetupHint" class="form-text mb-0 @(firstProvider.DeliveryAvailable ? "d-none" : "")">
+                                Configure this provider in Majordome Services to enable direct delivery.
+                            </p>
+                        </div>
+                        <div id="inventoryExportProgress" class="mt-3 d-none">
+                            <div class="d-flex justify-content-between gap-2 small mb-1">
+                                <span id="inventoryExportStatus" role="status"></span>
+                                <span id="inventoryExportPercent" aria-hidden="true"></span>
+                            </div>
+                            <div id="inventoryExportTrack" class="progress rounded-pill" role="progressbar"
+                                 aria-label="Inventory export progress" aria-valuemin="0" aria-valuemax="100">
+                                <div id="inventoryExportBar" class="progress-bar" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" data-button-tone="cancel" data-bs-dismiss="modal">
+                            <i class="bi bi-x-lg me-1" aria-hidden="true"></i>Close
+                        </button>
+                        <button type="submit" id="inventoryExportStart" class="btn btn-sm btn-success" data-button-tone="success">
+                            <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>Export
+                        </button>
+                        <button type="button" id="inventoryExportSaveAs" class="btn btn-sm btn-success d-none" data-button-tone="success">
+                            <i class="bi bi-save me-1" aria-hidden="true"></i>Save As
+                        </button>
+                    </div>
+                </form>
+            }
+        </div>
+    </div>
+</div>

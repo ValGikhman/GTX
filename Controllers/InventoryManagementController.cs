@@ -16,7 +16,7 @@ using Utility.XMLHelpers;
 namespace GTX.Controllers
 {
     [RequireAdminRole]
-    public class InventoryManagementController : BaseController
+    public partial class InventoryManagementController : BaseController
     {
         private const string HeaderFileVirtualPath = "~/App_Data/Inventory/header.csv";
         private const string InventoryRollbackTokenSessionKey = "InventoryManagement.RollbackToken";
@@ -89,6 +89,7 @@ namespace GTX.Controllers
                 Session[InventoryRollbackTokenSessionKey] = rollbackToken;
             }
             ViewBag.InventoryRollbackToken = rollbackToken;
+            ViewBag.InventoryExportOptions = InventoryExportOptions();
             ViewBag.Message = "Inventory management";
             ViewBag.Title = "Inventory management";
             ViewBag.InventoryManagementLogs = LoadInventoryManagementLogs(true);
