@@ -3,11 +3,13 @@
     if (!$form.length) return;
 
     const $modal = $("#inventoryExportModal");
-    const $provider = $("#inventoryExportProvider");
-    const $destination = $("#inventoryExportDestination");
-    const $delivery = $destination.find('option[value="Provider"]');
+    const $provider = $("#inventoryExportProviderValue");
+    const $destination = $("#inventoryExportDestinationValue");
+    const $providerOptions = $("#inventoryExportProviderMenu .dropdown-item");
+    const $destinationOptions = $("#inventoryExportDestinationMenu .dropdown-item");
+    const $delivery = $destinationOptions.filter('[value="Provider"]');
     const $fileName = $("#inventoryExportFileName");
-    const $controls = $modal.find("select, button");
+    const $controls = $modal.find("button").not($delivery);
     const $progress = $("#inventoryExportProgress");
     const $track = $("#inventoryExportTrack");
     const $bar = $("#inventoryExportBar");
@@ -22,14 +24,44 @@
         return typeof window.showSaveFilePicker === "function";
     }
 
+    function selectedOption($options, value) {
+        return $options.filter(function () { return this.value === value; });
+    }
+
+    function deliveryAvailable() {
+        return selectedOption($providerOptions, $provider.val()).attr("data-delivery-available") === "true";
+    }
+
+    function syncPicker($options, $selected, label) {
+        $options.not($selected).removeClass("active").attr("aria-pressed", "false");
+        $selected.addClass("active").attr("aria-pressed", "true");
+        $(label).text($selected.find("strong").text());
+    }
+
+    function bindPicker(toggle, $input, $options) {
+        const button = document.getElementById(toggle);
+        $options.on("click", function () {
+            if (busy || this.disabled) return;
+
+            window.bootstrap?.Dropdown?.getInstance(button)?.hide();
+            button.focus({ preventScroll: true });
+            if ($input.val() === this.value) return;
+
+            $input.val(this.value);
+            refreshOptions();
+        });
+    }
+
     function refreshOptions() {
-        const $option = $provider.find(":selected");
-        const deliveryAvailable = $option.attr("data-delivery-available") === "true";
-        $delivery.prop("disabled", !deliveryAvailable);
-        if (!deliveryAvailable && $destination.val() === "Provider") $destination.val("Download");
+        const $option = selectedOption($providerOptions, $provider.val());
+        const canDeliver = deliveryAvailable();
+        $delivery.prop("disabled", !canDeliver);
+        if (!canDeliver && $destination.val() === "Provider") $destination.val("Download");
+        syncPicker($providerOptions, $option, "#inventoryExportProviderLabel");
+        syncPicker($destinationOptions, selectedOption($destinationOptions, $destination.val()), "#inventoryExportDestinationLabel");
 
         $fileName.text($option.attr("data-file-name"));
-        $("#inventoryExportSetupHint").toggleClass("d-none", deliveryAvailable);
+        $("#inventoryExportSetupHint").toggleClass("d-none", canDeliver);
         const downloadHint = canSaveAs()
             ? "After exporting, use Save As to choose where the file goes on this PC."
             : "Your browser will save the file to its configured download location.";
@@ -43,6 +75,7 @@
     function setBusy(isBusy) {
         busy = isBusy;
         $controls.prop("disabled", isBusy);
+        $delivery.prop("disabled", isBusy || !deliveryAvailable());
     }
 
     function setProgress(value, tone) {
@@ -149,7 +182,8 @@
         setProgress(100, "success");
     }
 
-    $provider.add($destination).on("change", refreshOptions);
+    bindPicker("inventoryExportProvider", $provider, $providerOptions);
+    bindPicker("inventoryExportDestination", $destination, $destinationOptions);
     $modal.on("hide.bs.modal", function (event) {
         if (busy) event.preventDefault();
     });
@@ -187,8 +221,8 @@
 
         const data = $form.serialize();
         const download = $destination.val() === "Download";
-        const $option = $provider.find(":selected");
-        const providerName = $option.text();
+        const $option = selectedOption($providerOptions, $provider.val());
+        const providerName = $option.find("strong").text();
         const expectedMimeType = normalizeContentType($option.attr("data-content-type"));
         setBusy(true);
         $progress.removeClass("d-none");

@@ -1405,7 +1405,7 @@ html[data-background-theme="dark"] .majordome-workspace > #myTab.nav.nav-tabs.no
 
     .majordome-inventory-shell,
     .majordome-inventory-grid-style,
-    :is(#MajordomeLink, #AboutMenuLink, #vinProviderPicker, #inventoryCardLayoutPicker, #inventorySortPicker) {
+    :is(#MajordomeLink, #AboutMenuLink, #vinProviderPicker, #inventoryCardLayoutPicker, #inventorySortPicker, .inventory-export-picker) {
         --inventory-border: var(--bs-border-color-translucent, rgba(30, 41, 59, .12));
         --inventory-line: var(--bs-border-color-translucent, rgba(148, 163, 184, .22));
         --inventory-muted: var(--bs-secondary-color, #64748b);
@@ -1457,13 +1457,13 @@ html[data-background-theme="dark"] .majordome-workspace > #myTab.nav.nav-tabs.no
         position: relative;
     }
 
-    :is(#inventoryGridShell, #MajordomeLink, #AboutMenuLink, #vinProviderPicker, #inventoryCardLayoutPicker, #inventorySortPicker, .inventory-dashboard-picker) .majordome-batch-actions-menu {
+    :is(#inventoryGridShell, #MajordomeLink, #AboutMenuLink, #vinProviderPicker, #inventoryCardLayoutPicker, #inventorySortPicker, .inventory-dashboard-picker, .inventory-export-picker) .majordome-batch-actions-menu {
         width: min(18rem, calc(100vw - 1rem));
         border: 1px solid var(--inventory-border);
         background: var(--inventory-surface);
     }
 
-    :is(#inventoryGridShell, #MajordomeLink, #AboutMenuLink, #vinProviderPicker, #inventoryCardLayoutPicker, #inventorySortPicker, .inventory-dashboard-picker, .majordome-management-log-period) .majordome-batch-action {
+    :is(#inventoryGridShell, #MajordomeLink, #AboutMenuLink, #vinProviderPicker, #inventoryCardLayoutPicker, #inventorySortPicker, .inventory-dashboard-picker, .majordome-management-log-period, .inventory-export-picker) .majordome-batch-action {
         display: grid;
         grid-template-columns: 2.15rem minmax(0, 1fr);
         gap: .7rem;
@@ -1475,13 +1475,13 @@ html[data-background-theme="dark"] .majordome-workspace > #myTab.nav.nav-tabs.no
         white-space: normal;
     }
 
-    :is(#inventoryGridShell, #MajordomeLink, #AboutMenuLink, #vinProviderPicker, .inventory-dashboard-picker) .majordome-batch-action:is(:hover, :focus),
-    .inventory-dashboard-picker .majordome-batch-action.active {
+    :is(#inventoryGridShell, #MajordomeLink, #AboutMenuLink, #vinProviderPicker, .inventory-dashboard-picker, .inventory-export-picker) .majordome-batch-action:is(:hover, :focus),
+    :is(.inventory-dashboard-picker, .inventory-export-picker) .majordome-batch-action.active {
         color: var(--inventory-ink);
         background: var(--inventory-surface-alt);
     }
 
-    :is(#inventoryGridShell, #MajordomeLink, #AboutMenuLink, #vinProviderPicker, #inventoryCardLayoutPicker, #inventorySortPicker, .inventory-dashboard-picker, .majordome-management-log-period) .majordome-batch-action-icon {
+    :is(#inventoryGridShell, #MajordomeLink, #AboutMenuLink, #vinProviderPicker, #inventoryCardLayoutPicker, #inventorySortPicker, .inventory-dashboard-picker, .majordome-management-log-period, .inventory-export-picker) .majordome-batch-action-icon {
         display: inline-flex;
         align-items: center;
         justify-content: center;
@@ -1498,7 +1498,7 @@ html[data-background-theme="dark"] .majordome-workspace > #myTab.nav.nav-tabs.no
         display: block;
     }
 
-    :is(#inventoryGridShell, #MajordomeLink, #AboutMenuLink, #vinProviderPicker, #inventoryCardLayoutPicker, #inventorySortPicker, .inventory-dashboard-picker, .majordome-management-log-period) .majordome-batch-action strong {
+    :is(#inventoryGridShell, #MajordomeLink, #AboutMenuLink, #vinProviderPicker, #inventoryCardLayoutPicker, #inventorySortPicker, .inventory-dashboard-picker, .majordome-management-log-period, .inventory-export-picker) .majordome-batch-action strong {
         font-size: .78rem;
         line-height: 1.2;
     }
@@ -1516,7 +1516,7 @@ html[data-background-theme="dark"] .majordome-workspace > #myTab.nav.nav-tabs.no
         pointer-events: auto;
     }
 
-    #inventoryGridShell .majordome-inventory-actions-toggle {
+    :is(#inventoryGridShell, .inventory-export-picker) .majordome-inventory-actions-toggle {
         min-height: 2.15rem;
         padding: .3rem var(--bs-btn-padding-x);
         font-size: var(--bs-btn-font-size);
@@ -1813,7 +1813,7 @@ html[data-background-theme="dark"] .majordome-workspace > #myTab.nav.nav-tabs.no
         background: color-mix(in srgb, var(--inventory-ink) 4%, var(--inventory-surface));
     }
 
-    #inventoryGridShell .majordome-inventory-actions-menu .majordome-batch-action {
+    :is(#inventoryGridShell, .inventory-export-picker) .majordome-inventory-actions-menu .majordome-batch-action {
         grid-template-columns: 1.65rem minmax(0, 1fr);
     }
 
@@ -1823,12 +1823,22 @@ html[data-background-theme="dark"] .majordome-workspace > #myTab.nav.nav-tabs.no
         padding: .3rem .4rem;
     }
 
-    #inventoryGridShell .majordome-inventory-actions-menu .majordome-batch-action-icon {
+    :is(#inventoryGridShell, .inventory-export-picker) .majordome-inventory-actions-menu .majordome-batch-action-icon {
         width: 1.65rem;
         height: 1.65rem;
         font-size: .8rem;
         color: var(--gtx-light-control-ink);
         background: var(--gtx-light-control-background);
+    }
+
+    .inventory-export-picker .majordome-batch-actions-menu {
+        max-height: calc(100dvh - 2rem);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
+    .inventory-export-picker .majordome-batch-action:disabled {
+        opacity: .6;
     }
 
     .majordome-row-actions-menu .dropdown-header {
@@ -1998,7 +2008,7 @@ html[data-background-theme="dark"] .majordome-workspace > #myTab.nav.nav-tabs.no
         text-transform: uppercase;
     }
 
-        :is(.majordome-remove-bg-filter-field, .inventory-export-field) .form-select {
+        .majordome-remove-bg-filter-field .form-select {
             background-color: var(--bs-body-bg);
             border-color: rgba(var(--bs-primary-rgb), .28);
             border-radius: .65rem;
@@ -2011,7 +2021,7 @@ html[data-background-theme="dark"] .majordome-workspace > #myTab.nav.nav-tabs.no
             text-transform: none;
         }
 
-        :is(.majordome-remove-bg-filter-field, .inventory-export-field) .form-select:focus {
+        .majordome-remove-bg-filter-field .form-select:focus {
             border-color: rgba(var(--bs-primary-rgb), .65);
             box-shadow: 0 0 0 .2rem rgba(var(--bs-primary-rgb), .14);
         }
@@ -2632,7 +2642,7 @@ html[data-background-theme="dark"] .majordome-workspace > #myTab.nav.nav-tabs.no
     }
 
     #majordomeManagementGrid {
-        --pg-search-max-width: 172.5px;
+        --pg-search-max-width: 200px;
         --pg-color-border: var(--inventory-line);
         --pg-color-border-inner: var(--inventory-line);
         --pg-color-border-cell: var(--inventory-line);
