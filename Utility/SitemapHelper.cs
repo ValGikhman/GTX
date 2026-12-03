@@ -9,7 +9,7 @@ using Services;
 
 public static class SitemapWriter
 {
-    private const string BaseUrl = "https://usedcarscincinnati.com";
+    internal const string BaseUrl = "https://usedcarscincinnati.com";
     private const string OutputVirtual = "~/sitemap.xml";
     private static readonly object WriteLock = new object();
 

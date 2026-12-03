@@ -29,7 +29,7 @@ namespace GTX.Common {
 
         public static readonly IReadOnlyList<MajordomeMenuEntry> Items = Array.AsReadOnly(new[] {
             Entry(MajordomeItem.InventoryDashboard, "Dashboard", Enums.Controllers.InventoryManagement, "Dashboard", icon: "bi-speedometer2", description: "Track inventory activity and trends"),
-            Entry(MajordomeItem.InventoryManagement, "Management", Enums.Controllers.InventoryManagement, icon: "bi-database-gear", description: "Manage inventory imports and records"),
+            Entry(MajordomeItem.InventoryManagement, "Inventory Management", Enums.Controllers.InventoryManagement, icon: "bi-database-gear", description: "Import inventory, review records, and export provider files"),
             Entry(MajordomeItem.Inventory, "Majordome", Enums.Controllers.Majordome, "Inventory", icon: "bi-car-front", description: "Browse and manage your vehicles"),
             Entry(MajordomeItem.VinDecoder, "Vindecoder", Enums.Controllers.VinDecoder, icon: "bi-upc-scan", description: "Decode vehicle details from a VIN"),
             Entry(MajordomeItem.Appraisal, "Appraisal", Enums.Controllers.Majordome, "Appraisal", icon: "bi-graph-up-arrow", description: "Research vehicle values and auction bids"),
