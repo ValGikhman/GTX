@@ -2632,7 +2632,7 @@ html[data-background-theme="dark"] .majordome-workspace > #myTab.nav.nav-tabs.no
     }
 
     #majordomeManagementGrid {
-        --pg-search-max-width: 120px;
+        --pg-search-max-width: 172.5px;
         --pg-color-border: var(--inventory-line);
         --pg-color-border-inner: var(--inventory-line);
         --pg-color-border-cell: var(--inventory-line);
