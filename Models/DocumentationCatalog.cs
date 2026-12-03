@@ -112,7 +112,7 @@ namespace GTX.Models
 
             new DocumentationSection("inventory-operations", "Inventory operations", "Use the staff inventory tools available to your role.", "bi-car-front",
                 new DocumentationArticle("inventory-dashboard", MajordomeItem.InventoryDashboard, "Read the inventory dashboard",
-                    "Use status and time in inventory charts to narrow the Inventory Detail grid.",
+                    "Use the charts to narrow Inventory Detail. Inventory By Time Terms groups current vehicles added or updated during the selected period by days in inventory.",
                     new[] { "aging", "age", "days on lot", "trend", "metrics", "current stock", "sold vehicles", "counts" },
                     new[] {
                         "Open Dashboard and review Inventory By Status, Inventory By Time Terms, and the status trend chart.",
@@ -120,7 +120,7 @@ namespace GTX.Models
                         "Remove filters you no longer need before comparing the grid with the overall totals."
                     }),
                 new DocumentationArticle("inventory-dashboard-location-code", DashboardPermission.LocationCode, "Filter the dashboard by Location Code",
-                    "Inventory By Location Code groups current inventory by location.",
+                    "Inventory By Location Code groups current vehicles added or updated during the selected period by location.",
                     new[] { "location code", "location totals", "location chart", "lot code", "location filter" },
                     new[] {
                         "Open Dashboard and select a reporting period.",
