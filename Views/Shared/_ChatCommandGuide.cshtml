@@ -2,6 +2,7 @@
 @{
     var carGurusEnabled = Model && GTX.Common.ServiceConfiguration.Enabled("CarGurus:Enabled");
     var canDecodeVin = GTX.Common.SiteAccess.Can(GTX.Common.SiteAccess.Current(ViewContext.HttpContext.Request), GTX.Common.MajordomeItem.VinDecoder);
+    var researchZip = GTX.Controllers.MajordomeController.AppraisalDefaultZip;
 }
 
 <section id="gtxChatCommandGuide"
@@ -40,7 +41,7 @@
                     Icon = "bi-upc-scan"
                 },
                 new {
-                    Prompt = "Appraise a 2021 Honda Accord EX-L with 42,000 odometer miles within 50 miles of ZIP 45202; show 10 comparables.",
+                    Prompt = $"Appraise a 2021 Honda Accord EX-L with 42,000 odometer miles within 50 miles of ZIP {researchZip}; show 10 comparables.",
                     Detail = "Sets subject mileage and geographic search radius separately.",
                     Icon = "bi-geo-alt"
                 },
@@ -65,7 +66,7 @@
                     Icon = "bi-currency-dollar"
                 },
                 new {
-                    Prompt = "What is the MarketCheck suggested retail price for VIN 4T1BE46K19U342407 with 85,000 miles in ZIP 45202?",
+                    Prompt = $"What is the MarketCheck suggested retail price for VIN 4T1BE46K19U342407 with 85,000 miles in ZIP {researchZip}?",
                     Detail = "Gets a retail estimate for a specific odometer reading and ZIP code.",
                     Icon = "bi-geo-alt"
                 },
@@ -75,7 +76,7 @@
                     Icon = "bi-calculator"
                 },
                 new {
-                    Prompt = "Appraise VIN 4T1BE46K19U342407 with 73,929 miles for auction within 75 miles of ZIP 45040",
+                    Prompt = $"Appraise VIN 4T1BE46K19U342407 with 73,929 miles for auction within 75 miles of ZIP {researchZip}",
                     Detail = "Sets the search area for the auction appraisal's comparable listings.",
                     Icon = "bi-pin-map"
                 },
@@ -94,7 +95,7 @@
                     Icon = "bi-sliders"
                 },
                 new {
-                    Prompt = "How many active used listings match VIN 4T1BE46K19U342407 around 100,000 odometer miles within 100 miles of ZIP 45040?",
+                    Prompt = $"How many active used listings match VIN 4T1BE46K19U342407 around 100,000 odometer miles within 100 miles of ZIP {researchZip}?",
                     Detail = "Decodes the VIN, counts active matches, and shows dealers and their asking prices when available.",
                     Icon = "bi-list-ol"
                 },
@@ -109,12 +110,12 @@
                     Icon = "bi-upc-scan"
                 },
                 new {
-                    Prompt = "Check market for VIN 4T1BE46K19U342407 around 75,000 miles within 50 miles of ZIP 45202",
+                    Prompt = $"Check market for VIN 4T1BE46K19U342407 around 75,000 miles within 50 miles of ZIP {researchZip}",
                     Detail = "Finds current and recent matches by VIN with a custom mileage target, ZIP, and radius.",
                     Icon = "bi-search"
                 },
                 new {
-                    Prompt = "Look at market for a 2017 Acura MDX around 100,000 miles within 150 miles of ZIP 45040",
+                    Prompt = $"Look at market for a 2017 Acura MDX around 100,000 miles within 150 miles of ZIP {researchZip}",
                     Detail = "Searches across trims. Current listings use the requested radius and recent listings use up to 100 miles.",
                     Icon = "bi-compass"
                 },
@@ -169,7 +170,7 @@
                     Icon = "bi-search"
                 },
                 new {
-                    Prompt = "Check CarGurus for a 2022 BMW X4 xDrive30i AWD within 50 miles of ZIP 45040",
+                    Prompt = $"Check CarGurus for a 2022 BMW X4 xDrive30i AWD within 50 miles of ZIP {researchZip}",
                     Detail = "Requests nearby listings using the ZIP and radius you enter.",
                     Icon = "bi-geo-alt"
                 },
@@ -179,7 +180,7 @@
                     Icon = "bi-upc-scan"
                 },
                 new {
-                    Prompt = "Check CarGurus for VIN 5J8TB1H25BA008242 with less than 120,000 odometer miles within 100 miles of ZIP 45040",
+                    Prompt = $"Check CarGurus for VIN 5J8TB1H25BA008242 with less than 120,000 odometer miles within 100 miles of ZIP {researchZip}",
                     Detail = "Combines a VIN search with an odometer limit, ZIP, and radius.",
                     Icon = "bi-speedometer2"
                 }
@@ -211,7 +212,7 @@
         {
             var retailExamples = new[]
             {
-                new { Prompt = "Search MarketCheck for a 2022 Honda CR-V EX within 50 miles of ZIP 45040", Detail = "Searches dealer inventory by vehicle, ZIP, and radius." },
+                new { Prompt = $"Search MarketCheck for a 2022 Honda CR-V EX within 50 miles of ZIP {researchZip}", Detail = "Searches dealer inventory by vehicle, ZIP, and radius." },
                 new { Prompt = "Find a 2022 Toyota RAV4 XLE on CarMax under 60,000 miles", Detail = "Shows CarMax listings with an odometer limit." },
                 new { Prompt = "Find a 2021 Honda Accord Sport on Carvana under $25,000", Detail = "Shows Carvana listings with an asking-price limit." },
                 new { Prompt = "Find a used Toyota RAV4 on Cars.com under $25,000", Detail = "Shows Cars.com listings with an asking-price limit." },
