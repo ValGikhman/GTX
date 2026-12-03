@@ -986,7 +986,8 @@ html[data-background-theme] .pe-editor .pe-body a {
 html[data-background-theme] :is(
     .majordome-workspace #tab-details, .vehicle-detail-page,
     .gtx-vehicle-profile, .gtx-vehicle-gallery-body, .gtx-vin-report,
-    .inventory-management-upload-log, .majordome-bulk-preview, .majordome-bulk-progress-log
+    .inventory-management-upload-log, .majordome-bulk-preview, .majordome-bulk-progress-log,
+    .inventory-export-options
 ) {
     --gtx-detail-panel-surface: var(--gtx-tinted-panel-background, #f8fafc);
     --gtx-detail-panel-surface-alt: var(--gtx-tinted-panel-background-alt, #fff);
@@ -997,7 +998,8 @@ html[data-background-theme] :is(
     html[data-background-theme="light"] :is(
         .majordome-workspace #tab-details, .vehicle-detail-page,
         .gtx-vehicle-profile, .gtx-vehicle-gallery-body, .gtx-vin-report,
-        .inventory-management-upload-log, .majordome-bulk-preview, .majordome-bulk-progress-log
+        .inventory-management-upload-log, .majordome-bulk-preview, .majordome-bulk-progress-log,
+        .inventory-export-options
     ) {
         --gtx-detail-panel-surface: color-mix(in srgb, var(--gtx-palette-tint-color) var(--gtx-panel-tint-amount), #f8fafc);
         --gtx-detail-panel-surface-alt: color-mix(in srgb, var(--gtx-palette-tint-color) var(--gtx-panel-tint-amount), white);
@@ -1007,7 +1009,8 @@ html[data-background-theme] :is(
 html[data-theme-finish="solid"] :is(
     .majordome-workspace #tab-details, .vehicle-detail-page,
     .gtx-vehicle-profile, .gtx-vehicle-gallery-body, .gtx-vin-report,
-    .inventory-management-upload-log, .majordome-bulk-preview, .majordome-bulk-progress-log
+    .inventory-management-upload-log, .majordome-bulk-preview, .majordome-bulk-progress-log,
+    .inventory-export-options
 ) {
     --gtx-detail-panel-finish: none;
 }
@@ -1018,7 +1021,8 @@ html[data-background-theme] .gtx-vin-report .avd-report,
 html[data-background-theme] :is(
     .gtx-vehicle-profile-body, .gtx-vehicle-gallery-body,
     .inventory-management-upload-log, .majordome-bulk-progress-log,
-    .majordome-remove-bg-filterbar, .majordome-remove-bg-token-card, .majordome-background-preview-card
+    .majordome-remove-bg-filterbar, .majordome-remove-bg-token-card, .majordome-background-preview-card,
+    .inventory-export-options
 ) {
     background-color: var(--gtx-detail-panel-surface);
     background-image: var(--gtx-detail-panel-finish);

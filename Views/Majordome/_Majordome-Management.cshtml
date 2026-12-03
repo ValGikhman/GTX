@@ -30,14 +30,18 @@
                 <div id="majordomeManagementLogMenu" class="majordome-management-log-tree" role="tree" aria-label="Inventory management log filters"></div>
             </aside>
             <div id="majordome-management-results" class="majordome-management-results rounded-top-4">
-                <div class="d-none">
-                    <div>
-                        <button type="button" id="inventoryManagementUploadInventoryButton" class="btn btn-gradient shadow inventory-management-upload-button" data-button-tone="new">
-                            <i class="bi bi-cloud-arrow-up-fill me-1" aria-hidden="true"></i>Upload inventory
+                <div id="inventoryManagementGridHeader" class="d-flex justify-content-end border-bottom p-2">
+                    <div id="inventoryManagementGridActions" class="d-flex flex-shrink-0 gap-1">
+                        <button type="button" id="inventoryManagementUploadInventoryButton" class="btn btn-sm btn-gradient shadow-sm text-nowrap" data-button-tone="new">
+                            <i class="bi bi-cloud-arrow-up-fill me-1" aria-hidden="true"></i>Upload
                         </button>
-                        <input type="file" name="dataCsv" id="inventoryManagementDataCsv" class="d-none" accept=".csv,text/csv" />
+                        <button type="button" class="btn btn-sm btn-gradient shadow-sm text-nowrap" data-button-tone="new"
+                                data-bs-toggle="modal" data-bs-target="#inventoryExportModal">
+                            <i class="bi bi-file-earmark-arrow-down me-1" aria-hidden="true"></i>Export
+                        </button>
                     </div>
                 </div>
+                <input type="file" name="dataCsv" id="inventoryManagementDataCsv" class="d-none" accept=".csv,text/csv" />
                 <div class="majordome-management-table-wrap table-responsive rounded-top-4">
                     <div id="majordomeManagementGrid" class="majordome-management-add-grid"></div>
                 </div>
@@ -111,6 +115,9 @@
 
 <script type="text/javascript">
     (function () {
+        const $gridActions = $("#inventoryManagementGridActions");
+        const $gridHeader = $("#inventoryManagementGridHeader");
+        const $gridTable = $(".majordome-management-table-wrap");
         const initialMajordomeManagementLogs = JSON.parse("@Html.Raw(managementLogsJson)");
         let majordomeManagementLogs = Array.isArray(initialMajordomeManagementLogs) ? initialMajordomeManagementLogs : [];
         let majordomeManagementRows = [];
@@ -471,7 +478,7 @@
             $("#majordomeManagementEmpty")
                 .toggleClass("d-none", hasFilteredRows)
                 .text(message);
-            $(".majordome-management-table-wrap").toggleClass("d-none", !hasFilteredRows);
+            setManagementTableVisible(hasFilteredRows);
         }
 
         function managementVehicleByStock(stock) {
@@ -973,15 +980,16 @@
             renderMajordomeManagementRows(getMajordomeManagementFilteredRows(), majordomeManagementRows.length);
         }
 
-        function placeInventoryManagementUploadButton() {
-            const $search = $("#majordomeManagementGrid .pg-search-input-group");
-            const $sourceButton = $("#inventoryManagementUploadInventoryButton");
-            if (!$search.length || !$sourceButton.length || $("#inventoryManagementUploadToolbarButton").length) return;
+        function placeInventoryManagementGridActions() {
+            const $search = $gridTable.not(".d-none").find("#majordomeManagementGrid .pg-search-input-group");
+            const $target = $search.length ? $search.parent() : $gridHeader;
+            if (!$gridActions.parent().is($target)) $target.append($gridActions);
+            $gridHeader.toggleClass("d-none", $search.length > 0);
+        }
 
-            const $toolbarButton = $sourceButton.clone(false)
-                .attr("id", "inventoryManagementUploadToolbarButton")
-                .addClass("btn-sm");
-            $search.after($toolbarButton);
+        function setManagementTableVisible(isVisible) {
+            $gridTable.toggleClass("d-none", !isVisible);
+            placeInventoryManagementGridActions();
         }
 
         function renderMajordomeManagementRows(rows, totalCount) {
@@ -992,7 +1000,7 @@
             updateMajordomeManagementEmptyState(vehicles.length, total);
             if (!window.inventoryManagementAddGrid || !window.inventoryManagementAddGrid.initialize(gridRows, {
                 onRender: function () {
-                    placeInventoryManagementUploadButton();
+                    placeInventoryManagementGridActions();
                     const selectedStock = managementStockKey(majordomeManagementSelectedStock);
                     if (!selectedStock) return;
                     $("#majordomeManagementBody .majordome-management-row").filter(function () {
@@ -1152,7 +1160,7 @@
             majordomeManagementRows = [];
             majordomeManagementSelectedStock = "";
             $("#majordomeManagementEmpty").removeClass("d-none").text("Loading management records...");
-            $(".majordome-management-table-wrap").addClass("d-none");
+            setManagementTableVisible(false);
 
             $.get(`${managementRoot()}InventoryManagement/GetInventoryManagementLogVehicles`, {
                 inventoryLogId: logId,
@@ -1169,7 +1177,7 @@
                 .fail(function () {
                     majordomeManagementRows = [];
                     $("#majordomeManagementEmpty").removeClass("d-none").text("Unable to load management records.");
-                    $(".majordome-management-table-wrap").addClass("d-none");
+                    setManagementTableVisible(false);
                 });
         }
 

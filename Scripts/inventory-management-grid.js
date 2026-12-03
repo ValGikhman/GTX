@@ -137,6 +137,7 @@
             searchable: true,
             showSearch: true,
             searchTerm: window.gtxInventorySearch ? window.gtxInventorySearch.readStoredTerm() : '',
+            searchPlaceholder: 'Search',
             searchLabel: 'Search management records',
             searchPredicate: function (item, term) {
                 if (window.gtxInventorySearch) {

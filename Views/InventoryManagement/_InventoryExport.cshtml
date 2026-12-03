@@ -1,0 +1,119 @@
+@model IEnumerable<GTX.Models.InventoryExportOption>
+
+@{
+    var providers = Model.ToArray();
+    var firstProvider = providers.FirstOrDefault();
+}
+
+<div class="modal fade" id="inventoryExportModal" tabindex="-1" aria-labelledby="inventoryExportTitle" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <span class="gtx-modal-title-icon" aria-hidden="true"><i class="bi bi-file-earmark-arrow-down"></i></span>
+                <h2 class="modal-title h5" id="inventoryExportTitle">Export</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            @if (firstProvider == null)
+            {
+                <div class="modal-body">No inventory export providers are available.</div>
+            }
+            else
+            {
+                <form id="inventoryExportForm" method="post" action="@Url.Action("ExportInventory", "InventoryManagement")">
+                    @Html.AntiForgeryToken()
+                    <div class="modal-body">
+                        <div class="inventory-export-options">
+                            <div class="row g-2">
+                                <div class="col-12 col-sm-6">
+                                    <label id="inventoryExportProviderCaption" for="inventoryExportProvider" class="form-label mb-1 inventory-export-field">Provider</label>
+                                    <div class="dropdown majordome-batch-actions-dropdown inventory-export-picker">
+                                        <input type="hidden" id="inventoryExportProviderValue" name="provider" value="@firstProvider.Provider" />
+                                        <button type="button" id="inventoryExportProvider"
+                                                class="btn btn-sm btn-gradient dropdown-toggle d-flex align-items-center gap-2 w-100 shadow majordome-inventory-actions-toggle"
+                                                data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}'
+                                                aria-expanded="false" aria-controls="inventoryExportProviderMenu"
+                                                aria-labelledby="inventoryExportProviderCaption inventoryExportProviderLabel">
+                                            <i class="bi bi-building" aria-hidden="true"></i>
+                                            <span id="inventoryExportProviderLabel" class="flex-grow-1 text-start text-truncate">@firstProvider.Name</span>
+                                        </button>
+                                        <div id="inventoryExportProviderMenu" class="dropdown-menu majordome-batch-actions-menu majordome-inventory-actions-menu p-1 shadow"
+                                             aria-labelledby="inventoryExportProvider">
+                                            @foreach (var provider in providers)
+                                            {
+                                                var selected = provider.Provider == firstProvider.Provider;
+                                                <button type="button" value="@provider.Provider"
+                                                        class="dropdown-item majordome-batch-action rounded-3 @(selected ? "active" : null)"
+                                                        data-file-name="@provider.FileName" data-content-type="@provider.ContentType"
+                                                        data-delivery-available="@(provider.DeliveryAvailable ? "true" : "false")"
+                                                        aria-pressed="@(selected ? "true" : "false")">
+                                                    <span class="majordome-batch-action-icon" aria-hidden="true"><i class="bi bi-building"></i></span>
+                                                    <strong>@provider.Name</strong>
+                                                </button>
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-12 col-sm-6">
+                                    <label id="inventoryExportDestinationCaption" for="inventoryExportDestination" class="form-label mb-1 inventory-export-field">Destination</label>
+                                    <div class="dropdown majordome-batch-actions-dropdown inventory-export-picker">
+                                        <input type="hidden" id="inventoryExportDestinationValue" name="destination" value="Download" />
+                                        <button type="button" id="inventoryExportDestination"
+                                                class="btn btn-sm btn-gradient dropdown-toggle d-flex align-items-center gap-2 w-100 shadow majordome-inventory-actions-toggle"
+                                                data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}'
+                                                aria-expanded="false" aria-controls="inventoryExportDestinationMenu"
+                                                aria-labelledby="inventoryExportDestinationCaption inventoryExportDestinationLabel"
+                                                aria-describedby="inventoryExportDestinationHint inventoryExportSetupHint">
+                                            <i class="bi bi-folder2-open" aria-hidden="true"></i>
+                                            <span id="inventoryExportDestinationLabel" class="flex-grow-1 text-start text-truncate">Save to this device</span>
+                                        </button>
+                                        <div id="inventoryExportDestinationMenu" class="dropdown-menu dropdown-menu-end majordome-batch-actions-menu majordome-inventory-actions-menu p-1 shadow"
+                                             aria-labelledby="inventoryExportDestination">
+                                            <button type="button" value="Download" class="dropdown-item majordome-batch-action rounded-3 active" aria-pressed="true">
+                                                <span class="majordome-batch-action-icon" aria-hidden="true"><i class="bi bi-save"></i></span>
+                                                <strong>Save to this device</strong>
+                                            </button>
+                                            <button type="button" value="Provider" class="dropdown-item majordome-batch-action rounded-3"
+                                                    aria-pressed="false" disabled="@(!firstProvider.DeliveryAvailable)">
+                                                <span class="majordome-batch-action-icon" aria-hidden="true"><i class="bi bi-cloud-arrow-up"></i></span>
+                                                <strong>Send to provider</strong>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="small text-body-secondary mt-2">
+                                <span class="me-1">Filename</span>
+                                <span class="font-monospace text-body" id="inventoryExportFileName">@firstProvider.FileName</span>
+                            </div>
+                            <p id="inventoryExportDestinationHint" class="form-text mb-0"></p>
+                            <p id="inventoryExportSetupHint" class="form-text mb-0 @(firstProvider.DeliveryAvailable ? "d-none" : "")">
+                                Configure this provider in Majordome Services to enable direct delivery.
+                            </p>
+                        </div>
+                        <div id="inventoryExportProgress" class="mt-3 d-none">
+                            <div class="d-flex justify-content-between gap-2 small mb-1">
+                                <span id="inventoryExportStatus" role="status"></span>
+                                <span id="inventoryExportPercent" aria-hidden="true"></span>
+                            </div>
+                            <div id="inventoryExportTrack" class="progress rounded-pill" role="progressbar"
+                                 aria-label="Inventory export progress" aria-valuemin="0" aria-valuemax="100">
+                                <div id="inventoryExportBar" class="progress-bar" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" data-button-tone="cancel" data-bs-dismiss="modal">
+                            <i class="bi bi-x-lg me-1" aria-hidden="true"></i>Close
+                        </button>
+                        <button type="submit" id="inventoryExportStart" class="btn btn-sm btn-success" data-button-tone="success">
+                            <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>Export
+                        </button>
+                        <button type="button" id="inventoryExportSaveAs" class="btn btn-sm btn-success d-none" data-button-tone="success">
+                            <i class="bi bi-save me-1" aria-hidden="true"></i>Save As
+                        </button>
+                    </div>
+                </form>
+            }
+        </div>
+    </div>
+</div>

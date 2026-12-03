@@ -4,6 +4,8 @@
 @{
     var inventoryVehiclesJson = System.Web.HttpUtility.JavaScriptStringEncode(
         JsonConvert.SerializeObject(ViewBag.InventoryManagementVehicles ?? Array.Empty<object>()));
+    var inventoryExportOptions = (IEnumerable<GTX.Models.InventoryExportOption>)ViewBag.InventoryExportOptions
+        ?? Enumerable.Empty<GTX.Models.InventoryExportOption>();
 }
 
 <head>
@@ -59,6 +61,12 @@
     { "Icon", "bi-diagram-3" }
 })
 
+@Html.Partial("_InventoryExport", inventoryExportOptions)
+
+@section scripts {
+    <script src="~/Scripts/inventory-export.js?v=@(System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/inventory-export.js")).Ticks)"></script>
+}
+
 <div id="inventoryManagementUploadOverlay" class="spinner-overlay spinner-hidden">
     <div class="spinner-border text-primary" role="status">
         <span class="visually-hidden">Working...</span>
@@ -70,7 +78,7 @@
         <div class="modal-content">
             <div class="modal-header">
                 <span class="gtx-modal-title-icon" aria-hidden="true"><i class="bi bi-cloud-arrow-up-fill"></i></span>
-                <div class="modal-title" id="inventoryManagementUploadTitle">Upload inventory</div>
+                <div class="modal-title" id="inventoryManagementUploadTitle">Upload</div>
                 <button type="button" id="inventoryManagementUploadHeaderClose" class="btn-close" aria-label="Close"></button>
             </div>
             <div class="modal-body">
@@ -87,8 +95,8 @@
                 <div id="inventoryManagementUploadLog" class="inventory-management-upload-log list-group rounded-3 small mt-3" aria-live="polite"></div>
             </div>
             <div class="modal-footer">
-                <button type="button" id="inventoryManagementUploadCancel" class="btn btn-outline-secondary" data-button-tone="cancel"><i class="bi bi-x-lg me-1" aria-hidden="true"></i>Cancel</button>
-                <button type="button" id="inventoryManagementUploadStart" class="btn btn-success" data-button-tone="success"><i class="bi bi-play-fill me-1" aria-hidden="true"></i>Start</button>
+                <button type="button" id="inventoryManagementUploadCancel" class="btn btn-sm btn-outline-secondary" data-button-tone="cancel"><i class="bi bi-x-lg me-1" aria-hidden="true"></i>Cancel</button>
+                <button type="button" id="inventoryManagementUploadStart" class="btn btn-sm btn-success" data-button-tone="success"><i class="bi bi-play-fill me-1" aria-hidden="true"></i>Start</button>
             </div>
         </div>
     </div>
@@ -180,7 +188,7 @@
 
         function uploadSetBusy(isBusy) {
             inventoryManagementUploadRunning = isBusy;
-            $("#inventoryManagementUploadInventoryButton, #inventoryManagementUploadToolbarButton, #inventoryManagementDataCsv, #inventoryManagementUploadStart")
+            $("#inventoryManagementUploadInventoryButton, #inventoryManagementDataCsv, #inventoryManagementUploadStart")
                 .prop("disabled", isBusy)
                 .toggleClass("disabled", isBusy);
         }
@@ -499,7 +507,7 @@
         }
 
         $(function () {
-            $(document).on("click", "#inventoryManagementUploadInventoryButton, #inventoryManagementUploadToolbarButton", function () {
+            $(document).on("click", "#inventoryManagementUploadInventoryButton", function () {
                 $("#inventoryManagementDataCsv").trigger("click");
             });
 
