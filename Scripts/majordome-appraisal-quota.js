@@ -67,45 +67,80 @@
         return state.request;
     }
 
-    function checkLive(panel, button, state) {
-        if (state.liveRequest) return state.liveRequest;
-        const token = document.querySelector('[data-appraisal-research-form] input[name="__RequestVerificationToken"]')?.value;
+    function checkBalance(panel, button, state, url) {
+        if (state.manualRequest) return state.manualRequest;
+        const live = canCheckLive(state.response);
+        const token = live ? document.querySelector('[data-appraisal-research-form] input[name="__RequestVerificationToken"]')?.value : null;
+        const previous = usableQuota(state.response);
+        const feedback = panel.querySelector('[data-appraisal-quota-feedback]');
         const error = panel.querySelector('[data-appraisal-live-quota-error]');
-        if (!token) {
-            error.textContent = 'Refresh the page before checking the live balance.';
+        const icon = button.querySelector('[data-appraisal-quota-refresh-icon]');
+        const spinner = button.querySelector('[data-appraisal-quota-spinner]');
+        function showFeedback(message) {
+            if (!feedback) return;
+            feedback.textContent = message;
+            feedback.hidden = !message;
+        }
+        function setPending(pending) {
+            button.disabled = pending;
+            if (icon && spinner) {
+                icon.hidden = pending;
+                spinner.hidden = !pending;
+            }
+        }
+        function showError(message) {
+            showFeedback('');
+            error.textContent = message;
             error.hidden = false;
+        }
+        if (live && !token) {
+            showError('Refresh the page before checking the live balance.');
             return Promise.resolve();
         }
 
-        button.disabled = true;
+        setPending(true);
         error.hidden = true;
-        state.liveRequest = Promise.resolve(state.queued || state.request)
+        showFeedback('Checking balance...');
+        state.manualRequest = Promise.resolve(state.queued || state.request)
             .then(function () {
                 return $.ajax({
-                    url: panel.dataset.appraisalLiveQuotaUrl,
-                    method: 'POST',
-                    data: { __RequestVerificationToken: token },
+                    url: live ? panel.dataset.appraisalLiveQuotaUrl : url,
+                    method: live ? 'POST' : 'GET',
+                    data: live ? { __RequestVerificationToken: token } : undefined,
+                    cache: false,
                     dataType: 'json',
-                    timeout: 25000
+                    timeout: live ? 25000 : 10000
                 });
             })
             .then(function (response) {
-                if (!usableQuota(response)) {
-                    throw new Error(response?.Status === 'busy'
+                const quota = usableQuota(response);
+                if (response?.Status !== 'ok' || (live && !quota)) {
+                    showError(response?.Status === 'busy'
                         ? 'Another live balance check is in progress.'
-                        : 'A current MarketCheck balance was unavailable.');
+                        : live ? 'A current MarketCheck balance was unavailable.' : 'Could not refresh the MarketCheck balance.');
+                    return;
                 }
                 storeSnapshot(state, response);
+                if (!quota) {
+                    showFeedback('No current balance has been reported.');
+                    return;
+                }
+                if (live) {
+                    showFeedback('Live balance checked.');
+                    return;
+                }
+                const unchanged = previous?.Remaining === quota.Remaining &&
+                    previous.ObservedAt === quota.ObservedAt && previous.ResetAt === quota.ResetAt;
+                showFeedback(unchanged ? 'Balance checked. The last reported count is unchanged.' : 'Latest reported balance loaded.');
             })
-            .catch(function (failure) {
-                error.textContent = failure instanceof Error ? failure.message : 'The live balance check failed.';
-                error.hidden = false;
+            .catch(function () {
+                showError(live ? 'The live balance check failed.' : 'Could not refresh the MarketCheck balance.');
             })
             .finally(function () {
-                state.liveRequest = null;
-                button.disabled = false;
+                state.manualRequest = null;
+                setPending(false);
             });
-        return state.liveRequest;
+        return state.manualRequest;
     }
 
     function refresh(container, force = false) {
@@ -114,18 +149,16 @@
         if (!url) return Promise.resolve();
 
         if (!states.has(url)) {
-            states.set(url, { panels: new Set(), readAt: 0, response: null, request: null, queued: null, liveRequest: null });
+            states.set(url, { panels: new Set(), readAt: 0, response: null, request: null, queued: null, manualRequest: null });
         }
         const state = states.get(url);
         if (!state.panels.has(panel)) {
             state.panels.add(panel);
             const button = panel.querySelector('[data-appraisal-live-quota-check]');
-            if (button) button.addEventListener('click', function () {
-                return canCheckLive(state.response) ? checkLive(panel, button, state) : refresh(container, true);
-            });
+            if (button) button.addEventListener('click', function () { return checkBalance(panel, button, state, url); });
         }
         if (state.readAt) render(panel, state.response);
-        if (state.liveRequest) return state.liveRequest;
+        if (state.manualRequest) return state.manualRequest;
 
         if (state.request) {
             if (!force) return state.request;

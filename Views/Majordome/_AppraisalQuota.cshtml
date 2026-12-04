@@ -12,6 +12,10 @@
     <div class="flex-grow-1">
         <div class="small fw-semibold">MarketCheck calls remaining</div>
         <div class="small text-body-secondary" data-appraisal-quota-detail role="status" hidden></div>
+        @if (canCheckLive)
+        {
+            <div class="small text-body-secondary" data-appraisal-quota-feedback role="status" hidden></div>
+        }
     </div>
     <div class="d-inline-flex align-items-center rounded-pill" data-appraisal-quota-badge>
         <span class="badge fs-6 text-reset py-2 ps-3 @(canCheckLive ? "pe-1" : "pe-3")" data-appraisal-quota-value hidden></span>
@@ -19,7 +23,8 @@
         {
             <button type="button" class="copyable-trigger ms-0 me-2" data-appraisal-live-quota-check
                     title="Refresh last reported balance" aria-label="Refresh last reported balance">
-                <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                <i class="bi bi-arrow-clockwise" aria-hidden="true" data-appraisal-quota-refresh-icon></i>
+                <span class="spinner-border spinner-border-sm" aria-hidden="true" data-appraisal-quota-spinner hidden></span>
             </button>
         }
     </div>
