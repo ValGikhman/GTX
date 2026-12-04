@@ -4,6 +4,9 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const url = '/Majordome/AppraisalQuota';
+const liveUrl = '/Majordome/AppraisalQuotaRefresh';
+const reportedLabel = 'Refresh last reported balance';
+const liveDisclosure = 'Check live balance. Uses 1 MarketCheck call. Data fees may apply.';
 let now = Date.parse('2026-12-04T12:00:00Z');
 class TestDate extends Date {
     static now() { return now; }
@@ -18,26 +21,41 @@ function mockClassList(classes) {
     };
 }
 
-function quotaCard() {
-    const classes = new Set();
-    const panelClasses = new Set();
-    const value = { textContent: '', classList: mockClassList(classes) };
-    const detail = { textContent: '' };
+function quotaCard(canCheckLive = false) {
+    const badgeClasses = new Set();
+    const panelClasses = new Set(canCheckLive ? ['d-flex'] : []);
+    const badge = { hidden: false, classList: mockClassList(badgeClasses) };
+    const value = { textContent: '', hidden: true };
+    const detail = { textContent: '', hidden: true };
+    const error = { textContent: '', hidden: true };
+    const button = canCheckLive ? {
+        disabled: false,
+        attributes: { title: reportedLabel, 'aria-label': reportedLabel },
+        addEventListener(name, handler) { assert.equal(name, 'click'); this.click = handler; },
+        setAttribute(name, value) { this.attributes[name] = value; },
+        getAttribute(name) { return this.attributes[name]; }
+    } : null;
     const elements = {
+        '[data-appraisal-quota-badge]': badge,
         '[data-appraisal-quota-value]': value,
-        '[data-appraisal-quota-detail]': detail
+        '[data-appraisal-quota-detail]': detail,
+        '[data-appraisal-live-quota-check]': button,
+        '[data-appraisal-live-quota-error]': error
     };
     const panel = {
-        hidden: true,
+        hidden: !canCheckLive,
         classList: mockClassList(panelClasses),
-        dataset: { appraisalQuotaUrl: url },
+        dataset: { appraisalQuotaUrl: url, appraisalLiveQuotaUrl: canCheckLive ? liveUrl : undefined },
         querySelector: selector => elements[selector]
     };
     return {
         container: { querySelector: selector => selector === '[data-appraisal-quota-url]' ? panel : null },
         value,
         detail,
-        classes,
+        error,
+        button,
+        badge,
+        badgeClasses,
         panel,
         panelClasses
     };
@@ -46,11 +64,20 @@ function quotaCard() {
 function assertQuotaBadge(card, value, tone) {
     assert.equal(card.panel.hidden, false);
     assert.ok(card.panelClasses.has('d-flex'));
+    assert.equal(card.value.hidden, false);
+    assert.equal(card.detail.hidden, false);
     assert.equal(card.value.textContent, value);
-    assert.deepEqual([...card.classes], [`text-bg-${tone}`]);
+    assert.deepEqual([...card.badgeClasses], [`text-bg-${tone}`]);
+}
+
+function assertUnavailableQuotaBadge(card) {
+    assert.equal(card.value.hidden, true);
+    assert.equal(card.detail.hidden, true);
+    assert.equal(card.badgeClasses.size, 0, 'An unavailable count clears its previous badge tone');
 }
 
 function assertHiddenQuota(card) {
+    assertUnavailableQuotaBadge(card);
     assert.equal(card.panel.hidden, true);
     assert.ok(!card.panelClasses.has('d-flex'));
 }
@@ -61,7 +88,7 @@ function assertEmptyQuota(card) {
     assert.equal(card.detail.textContent, '');
 }
 
-async function checkQuota() {
+function setupQuota(tokenInput = null) {
     const requests = [];
     const jQuery = {
         ajax(options) {
@@ -69,9 +96,19 @@ async function checkQuota() {
         }
     };
     const window = {};
+    const document = {
+        querySelector(selector) {
+            assert.equal(selector, '[data-appraisal-research-form] input[name="__RequestVerificationToken"]');
+            return tokenInput;
+        }
+    };
     const script = fs.readFileSync(path.join(__dirname, '../Scripts/majordome-appraisal-quota.js'), 'utf8');
-    vm.runInNewContext(script, { jQuery, window, Date: TestDate });
-    const { refresh } = window.majordomeAppraisalQuota;
+    vm.runInNewContext(script, { jQuery, window, document, Date: TestDate });
+    return { requests, refresh: window.majordomeAppraisalQuota.refresh };
+}
+
+async function checkQuota() {
+    const { requests, refresh } = setupQuota();
     const inventory = quotaCard();
     const history = quotaCard();
     const batch = quotaCard();
@@ -144,15 +181,114 @@ async function checkQuota() {
     await error;
     cards.forEach(assertHiddenQuota);
     assert.equal(requests.length, 7 + boundaries.length);
+    assert.ok(requests.every(request => request.options.method === 'GET' && request.options.url === url),
+        'Automatic and forced reads stay on the passive GET endpoint');
+}
+
+async function checkLiveQuota() {
+    const token = { value: 'appraisal-form-token' };
+    const { requests, refresh } = setupQuota(token);
+    const inventory = quotaCard(true);
+    const history = quotaCard(true);
+    const batch = quotaCard();
+    const cards = [inventory, history, batch];
+    const reads = cards.map(card => refresh(card.container));
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].options.method, 'GET');
+    requests[0].resolve({ Status: 'ok', Quota: { Remaining: null } });
+    await Promise.all(reads);
+    for (const card of [inventory, history]) {
+        assert.equal(card.panel.hidden, false, 'The check button is accessible without an observed count');
+        assertUnavailableQuotaBadge(card);
+        assert.equal(card.badge.hidden, false);
+        assert.equal(card.button.disabled, false);
+        assert.equal(card.button.getAttribute('title'), reportedLabel);
+        assert.equal(card.button.getAttribute('aria-label'), reportedLabel);
+    }
+    assertEmptyQuota(batch);
+
+    const cached = inventory.button.click();
+    assert.equal(requests.length, 2, 'A click refreshes cached data on an older backend');
+    assert.equal(requests[1].options.url, url);
+    assert.equal(requests[1].options.method, 'GET');
+    assert.equal(requests[1].options.data, undefined);
+    requests[1].resolve({ Status: 'ok', Quota: { Remaining: null, CanCheckLive: true } });
+    await cached;
+    for (const card of [inventory, history]) {
+        assertUnavailableQuotaBadge(card);
+        assert.equal(card.button.getAttribute('title'), liveDisclosure);
+        assert.equal(card.button.getAttribute('aria-label'), liveDisclosure);
+    }
+
+    const live = inventory.button.click();
+    assert.equal(history.button.click(), live, 'Concurrent clicks coalesce across registered cards');
+    assert.equal(refresh(batch.container, true), live, 'A passive refresh joins the active check');
+    assert.equal(inventory.button.disabled, true);
+    await Promise.resolve();
+    assert.equal(requests.length, 3, 'One explicit action makes one POST after capability is advertised');
+    const { options } = requests[2];
+    assert.equal(options.url, liveUrl);
+    assert.equal(options.method, 'POST');
+    assert.deepEqual(Object.entries(options.data), [['__RequestVerificationToken', token.value]]);
+    requests[2].resolve({ Status: 'ok', Quota: { Remaining: 42, CanCheckLive: true } });
+    await live;
+    cards.forEach(card => assertQuotaBadge(card, '42', 'warning'));
+    assert.equal(inventory.button.disabled, false);
+
+    const failure = history.button.click();
+    await Promise.resolve();
+    assert.equal(requests.length, 4);
+    requests[3].reject(new Error('network failure'));
+    await failure;
+    assert.equal(history.error.hidden, false);
+    assert.match(history.error.textContent, /live balance check failed/i);
+    assert.equal(history.button.disabled, false);
+    cards.forEach(card => assertQuotaBadge(card, '42', 'warning'));
+
+    token.value = '';
+    await inventory.button.click();
+    assert.equal(requests.length, 4, 'Missing form token prevents the POST');
+    assert.equal(inventory.error.hidden, false);
+    assert.match(inventory.error.textContent, /refresh the page/i);
+
+    const expired = refresh(inventory.container, true);
+    assert.equal(requests[4].options.method, 'GET', 'A forced read stays passive with a live-capable backend');
+    requests[4].resolve({ Status: 'ok', Quota: { Remaining: 42, ResetAt: '2026-12-04T12:00:00Z' } });
+    await expired;
+    for (const card of [inventory, history]) {
+        assertUnavailableQuotaBadge(card);
+        assert.equal(card.panel.hidden, false);
+        assert.equal(card.badge.hidden, false);
+        assert.equal(card.button.disabled, false);
+        assert.equal(card.button.getAttribute('title'), reportedLabel);
+    }
+    assertHiddenQuota(batch);
 }
 
 function checkStandaloneQuota() {
     const partial = fs.readFileSync(path.join(__dirname, '../Views/Majordome/_AppraisalQuota.cshtml'), 'utf8');
     const cardTag = partial.match(/<div\b[^>]*\bdata-appraisal-quota-url\b[^>]*>/)?.[0];
     assert.ok(cardTag, 'The shared quota partial includes a card');
-    assert.match(cardTag, /\shidden\b/);
-    assert.doesNotMatch(cardTag, /\bd-flex\b/);
-    assert.match(partial, /data-appraisal-quota-value>\s*<\/span>/);
+    assert.match(cardTag, /hidden="@\(!canCheckLive\)"/);
+    assert.match(cardTag, /data-appraisal-quota-url="@Url\.Action\("AppraisalQuota", "Majordome"\)"/);
+    assert.match(cardTag, /data-appraisal-live-quota-url="@\(canCheckLive \? Url\.Action\("AppraisalQuotaRefresh", "Majordome"\) : null\)"/);
+    const badge = partial.match(/<div\b([^>]*\bdata-appraisal-quota-badge\b[^>]*)>([\s\S]*?)<\/div>/);
+    assert.ok(badge, 'The quota partial includes a pill wrapper');
+    const [, badgeAttributes, badgeContent] = badge;
+    assert.match(badgeAttributes, /\bclass="[^"]*\brounded-pill\b/);
+    assert.doesNotMatch(badgeAttributes, /\shidden\b/);
+    assert.match(badgeContent, /<span\b[^>]*\bdata-appraisal-quota-value hidden>\s*<\/span>/);
+    const checkButton = badgeContent.match(/<button\b([^>]*\bdata-appraisal-live-quota-check\b[^>]*)>([\s\S]*?)<\/button>/);
+    assert.ok(checkButton, 'The same pill wraps the count and live check button');
+    const [buttonMarkup, attributes, content] = checkButton;
+    assert.match(attributes, /\btype="button"/);
+    assert.match(attributes, /\bclass="[^"]*\bcopyable-trigger\b/);
+    assert.equal(attributes.match(/\btitle="([^"]*)"/)?.[1], reportedLabel);
+    assert.equal(attributes.match(/\baria-label="([^"]*)"/)?.[1], reportedLabel);
+    assert.match(content.trim(), /^<i class="bi bi-arrow-clockwise" aria-hidden="true"><\/i>$/);
+    assert.doesNotMatch(partial.replace(buttonMarkup, ''), /Check live balance|Uses 1 MarketCheck call|Data fees may apply/,
+        'The fee disclosure remains in the tooltip and accessible name, with no visible caption');
+    assert.doesNotMatch(partial, /<form\b|AntiForgeryToken/, 'The confirmation dialog can include the partial inside its form');
     assert.doesNotMatch(partial, /Checking|Unavailable/);
 
     const view = fs.readFileSync(path.join(__dirname, '../Views/Majordome/Appraisal.cshtml'), 'utf8');
@@ -215,9 +351,93 @@ function checkStandaloneQuota() {
     assert.deepEqual(refreshes, [[root, false], [root, true]], 'Completed research rereads quota');
 }
 
-checkQuota().then(() => {
+function checkHealthQuota() {
+    const view = fs.readFileSync(path.join(__dirname, '../Views/Health/Index.cshtml'), 'utf8');
+    const start = view.indexOf('function refreshMarketCheckQuota(');
+    const end = view.indexOf('$(function () {', start);
+    assert.ok(start >= 0 && end > start);
+    const refreshScript = view.slice(start, end)
+        .replace(/@Url\.Action\("([^"]+)",\s*"Health"\)/g, '/Health/$1');
+    const initialCapability = view.match(/\blet marketCheckCanCheckLive = false;/)?.[0];
+    assert.ok(initialCapability, 'Health starts in passive mode');
+    const bindings = view.match(/\$\("#btnRefreshMarketCheckQuota"\)\.on\("click",[^\n]+\r?\n\s*refreshMarketCheckQuota\(\);/)?.[0];
+    assert.ok(bindings, 'Health wires an explicit click and a separate automatic read');
+    assert.match(view, /id="marketCheckQuotaToken" hidden>@Html\.AntiForgeryToken\(\)/);
+    assert.match(view, /id="marketCheckQuotaButtonLabel">Refresh count<\/span>/);
+    assert.match(view, /id="marketCheckQuotaCheckCost"[^>]*\shidden>Uses 1 MarketCheck call\. Data fees may apply\./);
+
+    function element() {
+        return {
+            length: 1, disabled: false, hidden: false, content: '',
+            prop(name, value) { if (arguments.length === 1) return this[name]; this[name] = value; return this; },
+            html(value) { if (!arguments.length) return this.content; this.content = value; return this; },
+            text(value) { this.content = value; return this; },
+            empty() { this.content = ''; return this; },
+            on(name, callback) { assert.equal(name, 'click'); this.click = callback; return this; }
+        };
+    }
+    const button = element();
+    const count = element();
+    const error = element();
+    const label = element();
+    const fee = element();
+    const nodes = {
+        '#btnRefreshMarketCheckQuota': button,
+        '#marketCheckQuotaCount': count,
+        '#marketCheckQuotaDetail': element(),
+        '#marketCheckQuotaLiveError': error,
+        '#marketCheckQuotaButtonLabel': label,
+        '#marketCheckQuotaCheckCost': fee,
+        "#marketCheckQuotaToken input[name='__RequestVerificationToken']": { val: () => 'health-form-token' }
+    };
+    const $ = selector => nodes[selector];
+    const requests = [];
+    $.ajax = options => {
+        const request = { options };
+        requests.push(request);
+        return {
+            done(callback) { request.done = callback; return this; },
+            fail(callback) { request.fail = callback; return this; },
+            always(callback) { request.always = callback; return this; }
+        };
+    };
+    vm.runInNewContext(`${initialCapability}\n${refreshScript}\n${bindings}`, { $, parseNetDate: () => null });
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].options.url, '/Health/MarketCheckQuota');
+    assert.equal(requests[0].options.method, 'GET');
+    assert.equal(requests[0].options.data, undefined);
+    requests[0].done({ Status: 'ok', Quota: { Remaining: 100 } });
+    requests[0].always();
+    assert.equal(label.content, 'Refresh count');
+    assert.equal(fee.hidden, true);
+
+    button.click();
+    assert.equal(requests.length, 2, 'Older upstreams keep the Health click passive');
+    assert.equal(requests[1].options.url, '/Health/MarketCheckQuota');
+    assert.equal(requests[1].options.method, 'GET');
+    assert.equal(requests[1].options.data, undefined);
+    requests[1].done({ Status: 'ok', Quota: { Remaining: 101, CanCheckLive: true } });
+    requests[1].always();
+    assert.equal(label.content, 'Check live balance');
+    assert.equal(fee.hidden, false);
+
+    button.click();
+    button.click();
+    assert.equal(requests.length, 3, 'A pending check prevents a second metered request');
+    assert.equal(requests[2].options.url, '/Health/MarketCheckQuotaRefresh');
+    assert.equal(requests[2].options.method, 'POST');
+    assert.deepEqual(Object.entries(requests[2].options.data), [['__RequestVerificationToken', 'health-form-token']]);
+    requests[2].fail();
+    requests[2].always();
+    assert.equal(count.content, '101');
+    assert.equal(error.hidden, false);
+    assert.equal(button.disabled, false);
+}
+
+checkQuota().then(checkLiveQuota).then(() => {
     checkStandaloneQuota();
-    console.log('PASS: Appraisal quota displays observed counts, shares or refreshes quota reads, and updates on the standalone page.');
+    checkHealthQuota();
+    console.log('PASS: Appraisal and Health refresh passively until live capability is advertised. Metered checks POST a form token, coalesce, and preserve prior counts on failure.');
 }).catch(error => {
     console.error(error);
     process.exitCode = 1;

@@ -28,7 +28,7 @@
                     <p class="inventory-appraisal-description" id="majordomeInventoryAppraisalDescription">Get a suggested retail price and compare dealers listing similar vehicles nearby.</p>
                 </section>
 
-                @Html.Partial("_AppraisalQuota", "mb-3")
+                @Html.Partial("_AppraisalQuota", "mb-3", new ViewDataDictionary { { "CanCheckLiveQuota", true } })
                 @Html.Partial("_AppraisalResearchForm", "inventory-appraisal")
 
                 <p class="inventory-appraisal-status" data-inventory-appraisal-status role="status"></p>

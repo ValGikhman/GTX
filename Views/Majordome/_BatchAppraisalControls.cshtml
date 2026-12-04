@@ -1,5 +1,5 @@
 ﻿<div class="pr-research-workspace">
-    @Html.Partial("_AppraisalQuota", "mb-3")
+    @Html.Partial("_AppraisalQuota", "mb-3", new ViewDataDictionary { { "CanCheckLiveQuota", true } })
     <div class="tab-content">
         <div class="tab-pane active" id="pr-individual-inputs" role="tabpanel" aria-labelledby="pr-individual-tab">
             @Html.Partial("_AppraisalResearchForm", "pr")
