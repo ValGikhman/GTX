@@ -112,7 +112,7 @@ namespace GTX.Models
 
             new DocumentationSection("inventory-operations", "Inventory operations", "Use the staff inventory tools available to your role.", "bi-car-front",
                 new DocumentationArticle("inventory-dashboard", MajordomeItem.InventoryDashboard, "Read the inventory dashboard",
-                    "Use the charts to narrow Inventory Detail. Inventory By Time Terms groups current vehicles added or updated during the selected period by days in inventory.",
+                    "Use the charts to narrow Inventory Detail. Inventory By Time Terms groups current stock by days in inventory across reporting periods.",
                     new[] { "aging", "age", "days on lot", "trend", "metrics", "current stock", "sold vehicles", "counts" },
                     new[] {
                         "Open Dashboard and review Inventory By Status, Inventory By Time Terms, and the status trend chart.",
@@ -120,10 +120,10 @@ namespace GTX.Models
                         "Remove filters you no longer need before comparing the grid with the overall totals."
                     }),
                 new DocumentationArticle("inventory-dashboard-location-code", DashboardPermission.LocationCode, "Filter the dashboard by Location Code",
-                    "Inventory By Location Code groups current vehicles added or updated during the selected period by location.",
+                    "Inventory By Location Code shows all current vehicles by location across reporting periods.",
                     new[] { "location code", "location totals", "location chart", "lot code", "location filter" },
                     new[] {
-                        "Open Dashboard and select a reporting period.",
+                        "Open Dashboard and review the current inventory totals by location.",
                         "Select a location in the Inventory By Location Code chart or legend to filter the Inventory Detail grid.",
                         "Clear the location filter to restore the unfiltered view."
                     }),
