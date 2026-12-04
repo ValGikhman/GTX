@@ -185,7 +185,7 @@ const recentUpdate = {
     Stock: 'updated', LocationCode: 'G', DaysInInventory: 380, Status: 0, IsCurrent: true,
     StatusEvents: [{ Status: 3, DateKey: '2026-11-30' }]
 };
-const oldUpdate = { Stock: 'older', LocationCode: 'T', DaysInInventory: 110, Status: 0, IsCurrent: true };
+const olderVehicle = { Stock: 'older', LocationCode: 'T', DaysInInventory: 110, IsCurrent: true };
 const skippedEvent = { Status: 0, DateKey: '2026-12-02' };
 const skippedVehicle = {
     Stock: 'skipped', LocationCode: 'T', DaysInInventory: 110, Status: 0, IsCurrent: true,
@@ -200,14 +200,16 @@ const periodDashboards = Object.fromEntries([7, 90].map(days => [days, {
     Days: days,
     PeriodStartDateKey: days === 7 ? '2026-11-26' : '2026-09-04',
     PeriodEndDateKey: '2026-12-03',
-    StatusCounts: [{ Status: 0, VehicleCount: 4 }, { Status: 1, VehicleCount: 1 }],
+    StatusCounts: [{ Status: 0, VehicleCount: days === 7 ? 4 : 3 }, { Status: 1, VehicleCount: days === 7 ? 1 : 2 }],
     RemovedCount: 1,
     LocationCounts: [{ LocationCode: 'T', VehicleCount: 2 }, { LocationCode: 'G', VehicleCount: 3 }],
     Vehicles: [recentAddition, recentUpdate, {
-        ...oldUpdate,
-        StatusEvents: days === 7 ? [skippedEvent] : [{ Status: 3, DateKey: '2026-10-02' }, skippedEvent]
+        ...olderVehicle,
+        Status: days === 7 ? 0 : 1,
+        StatusEvents: days === 7 ? [skippedEvent] : [{ Status: 1, DateKey: '2026-10-02' }, skippedEvent]
     }, skippedVehicle, unagedVehicle, soldVehicle]
 }]));
+const expectedTimeTerms = { 'under-90': 1, '90-181': 2, '182-364': 0, '365-plus': 1 };
 
 for (const showLocationTotals of [true, false]) {
     const { dashboard, charts, grid, textBySelector } = initializePeriodDashboard(showLocationTotals, periodDashboards);
@@ -225,35 +227,40 @@ for (const showLocationTotals of [true, false]) {
     dashboard.loadDashboard('90');
     assertCenters();
     assert.equal(textBySelector['#inventoryDashboardStatusTotal'], '5');
+    assert.deepEqual(charts.inventoryDashboardStatusCanvas, { 0: 3, 1: 2, 2: 1 });
     if (showLocationTotals) {
-        assert.deepEqual(charts.inventoryDashboardLocationCanvas, { G: 2, T: 1 });
-        dashboard.setActiveLocation('T');
-        assert.deepEqual(grid.rows, ['older']);
-        assertCenters({ location: ['1', 'T'] });
+        assert.deepEqual(charts.inventoryDashboardLocationCanvas, { G: 3, T: 2 });
+        dashboard.setActiveLocation(' t ');
+        assert.deepEqual(grid.rows, ['older', 'skipped']);
+        assertCenters({ location: ['2', 'T'] });
     } else {
         assert.equal(charts.inventoryDashboardLocationCanvas, undefined);
     }
-    assert.deepEqual(charts.inventoryDashboardTimeTermsCanvas, {
-        'under-90': 1, '90-181': 1, '182-364': 0, '365-plus': 1
-    });
+    assert.deepEqual(charts.inventoryDashboardTimeTermsCanvas, expectedTimeTerms);
     dashboard.setActiveTimeTerm('90-181');
-    assert.deepEqual(grid.rows, ['older']);
-    assertCenters({ location: ['1', 'T'], timeTerms: ['1', '90-181 days'] });
+    assert.deepEqual(grid.rows, ['older', 'skipped']);
+    assertCenters({ location: ['2', 'T'], timeTerms: ['2', '90-181 days'] });
 
     dashboard.loadDashboard('7');
+    assertCenters({ location: ['2', 'T'], timeTerms: ['2', '90-181 days'] });
+    assert.deepEqual(charts.inventoryDashboardStatusCanvas, { 0: 4, 1: 1, 2: 1 });
+    assert.deepEqual(charts.inventoryDashboardLocationCanvas, showLocationTotals ? { G: 3, T: 2 } : undefined);
+    assert.deepEqual(charts.inventoryDashboardTimeTermsCanvas, expectedTimeTerms);
+    assert.deepEqual(Array.from(dashboard.selectedFilters()), [showLocationTotals ? 'T' : null, '90-181']);
+    assert.deepEqual(grid.rows, ['older', 'skipped']);
+    if (showLocationTotals) {
+        dashboard.setActiveLocation('T');
+    }
+    dashboard.setActiveTimeTerm('90-181');
     assertCenters();
-    assert.deepEqual(charts.inventoryDashboardLocationCanvas, showLocationTotals ? { G: 2 } : undefined);
-    assert.deepEqual(charts.inventoryDashboardTimeTermsCanvas, {
-        'under-90': 1, '90-181': 0, '182-364': 0, '365-plus': 1
-    });
-    assert.deepEqual(Array.from(dashboard.selectedFilters()), [null, null]);
     assert.deepEqual(grid.rows, ['recent', 'updated', 'older', 'skipped', 'unaged']);
 
     dashboard.setActiveTimeTerm('365-plus');
     assertCenters({ timeTerms: ['1', '365+ days'] });
     if (showLocationTotals) {
-        dashboard.setActiveLocation('G');
-        assertCenters({ location: ['2', 'G'], timeTerms: ['1', '365+ days'] });
+        dashboard.setActiveLocation('g');
+        assert.deepEqual(grid.rows, ['updated']);
+        assertCenters({ location: ['3', 'G'], timeTerms: ['1', '365+ days'] });
         dashboard.setActiveLocation('G');
         assertCenters({ timeTerms: ['1', '365+ days'] });
     }
@@ -265,4 +272,4 @@ for (const showLocationTotals of [true, false]) {
     assertCenters();
 }
 
-console.log('PASS: Dashboard location permissions, period-specific charts, chart filters, and center totals.');
+console.log('PASS: Dashboard location permissions, all-stock location and time term totals, and chart filters.');
