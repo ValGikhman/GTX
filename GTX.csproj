@@ -641,6 +641,7 @@
     <Content Include="Scripts\chosen\index.html" />
     <Content Include="Scripts\chosen\index.proto.html" />
     <Content Include="Scripts\chosen\options.html" />
+    <Content Include="Scripts\blog-video-autoplay.js" />
     <Content Include="Scripts\inventory-search.js" />
     <Content Include="Scripts\inventory-history.js" />
     <Content Include="Scripts\inventory-management-grid.js" />
@@ -814,6 +815,8 @@
     <Content Include="Views\Inventory\DetailsQR.cshtml" />
     <Content Include="Views\Shared\_SearchHelp.cshtml" />
     <Content Include="Views\Shared\_BlogPost.cshtml" />
+    <Content Include="Views\Shared\_BlogVideoEmbed.cshtml" />
+    <Content Include="Views\Shared\_BlogVideoThumbnail.cshtml" />
     <Content Include="Views\Shared\_BlogPostEdit.cshtml" />
     <Content Include="Views\Shared\_BlogPostModal.cshtml" />
     <Content Include="Views\Blogs\List.cshtml" />

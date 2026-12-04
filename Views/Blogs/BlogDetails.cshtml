@@ -7,6 +7,7 @@
     string safeMediaUrl = Model?.SafeMediaUrl;
     string safeArticleUrl = SecuritySanitizer.SanitizeHttpOrRelativeUrl(Model?.ArticleURL);
     string videoContentType = Model?.VideoContentType;
+    var videoEmbed = Model?.VideoEmbed;
     bool hasVideo = !string.IsNullOrWhiteSpace(safeMediaUrl) && videoContentType != null;
     bool hasImg = !string.IsNullOrWhiteSpace(safeMediaUrl) && !hasVideo;
     string safeAuthor = string.IsNullOrWhiteSpace(Model?.Author) ? "Staff" : Model.Author;
@@ -38,8 +39,15 @@
             <article class="article-detail-card rounded-4 shadow-lg overflow-hidden p-0">
 
                 <!-- Hero -->
-                <div class="hero blog-hero position-relative @(hasVideo ? "blog-hero-has-video" : "")">
-                    @if (hasVideo)
+                <div id="@(hasVideo || videoEmbed != null ? "blog-video" : null)"
+                     class="hero blog-hero position-relative @(hasVideo || videoEmbed != null ? "blog-hero-has-video" : "")">
+                    @if (videoEmbed != null)
+                    {
+                        <div class="bg-body-tertiary">
+                            @Html.Partial("_BlogVideoEmbed", videoEmbed)
+                        </div>
+                    }
+                    else if (hasVideo)
                     {
                         <video class="blog-hero-video" controls playsinline preload="metadata" aria-label="@safeTitle">
                             <source src="@safeMediaUrl" type="@videoContentType" />
@@ -100,3 +108,7 @@
         }
     </div>
 </section>
+
+@section scripts {
+    <script src="~/Scripts/blog-video-autoplay.js?v=@(System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/blog-video-autoplay.js")).Ticks)"></script>
+}
