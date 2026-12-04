@@ -1,0 +1,25 @@
+@model GTX.Models.BlogPostModel
+
+@{
+    var thumbnailUrl = Model.VideoEmbed?.ThumbnailUrl;
+    var videoContentType = Model.VideoContentType;
+}
+
+<div class="position-absolute top-0 start-0 w-100 h-100 bg-dark overflow-hidden" aria-hidden="true">
+    @if (!string.IsNullOrWhiteSpace(thumbnailUrl))
+    {
+        <img class="position-absolute top-0 start-0 w-100 h-100 object-fit-cover" src="@thumbnailUrl" alt=""
+             loading="lazy" decoding="async" onerror="this.classList.add('d-none')" />
+    }
+    else if (videoContentType != null)
+    {
+        <video class="position-absolute top-0 start-0 w-100 h-100 object-fit-cover opacity-0 pe-none"
+               muted playsinline preload="metadata" loading="lazy" tabindex="-1" aria-hidden="true"
+               onloadeddata="this.classList.remove('opacity-0')" onerror="this.classList.add('d-none')">
+            <source src="@Model.SafeMediaUrl" type="@videoContentType" onerror="this.parentElement.classList.add('d-none')" />
+        </video>
+    }
+    <span class="position-absolute top-50 start-50 translate-middle rounded-circle bg-dark bg-opacity-75 text-white lh-1 p-2">
+        <i class="bi bi-play-fill" aria-hidden="true"></i>
+    </span>
+</div>

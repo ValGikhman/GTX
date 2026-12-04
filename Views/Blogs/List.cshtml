@@ -56,26 +56,22 @@
                     var safeTitle = string.IsNullOrWhiteSpace(post.Title) ? "Untitled story" : post.Title;
                     var preview = Truncate(StripHtml(post.Content), index == 0 ? 280 : 175);
                     var safeMediaUrl = post.SafeMediaUrl;
-                    var videoContentType = post.VideoContentType;
-                    var hasVideo = !string.IsNullOrWhiteSpace(safeMediaUrl) && videoContentType != null;
-                    var hasImage = !string.IsNullOrWhiteSpace(safeMediaUrl) && !hasVideo;
+                    var hasVideo = post.VideoContentType != null || post.VideoEmbed != null;
                     var postUrl = Url.Action("Blog", "Blogs", new { id = post.Id });
 
                     <article class="blog-list-item">
                         <div class="blog-list-card">
                             @if (hasVideo)
                             {
-                                <div class="blog-list-media blog-list-media-has-video">
-                                    <video controls playsinline preload="none" aria-label="@safeTitle">
-                                        <source src="@safeMediaUrl" type="@videoContentType" />
-                                        Your browser does not support this video. <a href="@safeMediaUrl">Open video</a>.
-                                    </video>
+                                <div class="blog-list-media blog-list-media-has-video d-block">
+                                    @Html.Partial("_BlogVideoThumbnail", post)
+                                    <a class="position-absolute top-0 start-0 w-100 h-100" href="@(postUrl + "#blog-video")" aria-label="Watch @safeTitle"></a>
                                 </div>
                             }
                             else
                             {
                                 <a class="blog-list-media" href="@postUrl" aria-label="Read @safeTitle">
-                                    @if (hasImage)
+                                    @if (!string.IsNullOrWhiteSpace(safeMediaUrl))
                                     {
                                         <img src="@safeMediaUrl" alt="@safeTitle" loading="lazy" />
                                     }

@@ -1,0 +1,21 @@
+@model GTX.Models.BlogVideoEmbed
+
+<div class="mx-auto p-2 text-center" style="max-width: 376px;">
+    <div class="ratio" style="--bs-aspect-ratio: @(Model.IsYouTube ? "calc(100% * 16 / 9)" : "calc(125% + 12rem)");">
+        @if (Model.IsYouTube)
+        {
+            <iframe class="border-0" src="@Model.EmbedUrl" title="@Model.Title" loading="lazy"
+                    data-blog-autoplay-src="@(Model.EmbedUrl + "&autoplay=1")"
+                    referrerpolicy="strict-origin-when-cross-origin"
+                    allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe>
+        }
+        else
+        {
+            <iframe class="border-0" src="@Model.EmbedUrl" title="@Model.Title" loading="lazy"
+                    referrerpolicy="strict-origin-when-cross-origin" allow="fullscreen" allowfullscreen></iframe>
+        }
+    </div>
+    <a class="btn btn-sm btn-outline-secondary mt-2" href="@Model.Url" target="_blank" rel="noopener noreferrer">
+        @Model.LinkText
+    </a>
+</div>
