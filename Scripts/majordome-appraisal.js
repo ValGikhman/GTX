@@ -41,6 +41,9 @@
             clearResults();
             notify('start');
         },
+        complete: function () {
+            window.majordomeAppraisalQuota?.refresh(root, true);
+        },
         error: function (message) {
             clearResults();
             error.textContent = message;
@@ -89,4 +92,5 @@
 
     let linkedBid = prefillFromLink();
     form.refreshSubmit();
+    window.majordomeAppraisalQuota?.refresh(root);
 }(window, document));

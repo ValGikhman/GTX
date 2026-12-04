@@ -25,6 +25,9 @@
         let vehicleTitle = '';
         let selectedVin = '';
         let selectedStock = '';
+        let savedOnly = false;
+        let savedForVehicle = false;
+        let onSaved;
         let findInventoryVehicle;
 
         function showInventoryPrice(vin) {
@@ -57,12 +60,21 @@
             },
             start: clearResults,
             input: clearResults,
+            complete: function (wasSavedOnly) {
+                if (!wasSavedOnly) window.majordomeAppraisalQuota?.refresh(modal, true);
+            },
             error: function (message) {
                 clearResults();
                 error.textContent = message;
                 error.hidden = false;
             },
             result: function (data, scope, demand, appraisedAtUtc) {
+                if (appraisedAtUtc && selectedStock && scope.Vin === selectedVin) savedForVehicle = true;
+                if (savedOnly) {
+                    search.fields.miles.value = scope.Miles;
+                    search.fields.zip.value = scope.Zip;
+                    search.fields.radius.value = scope.Radius;
+                }
                 results.hidden = false;
                 market.show(data, scope, demand, search.fields.vin.readOnly ? vehicleTitle : '');
                 showRecordedDate(appraisedAtUtc);
@@ -72,22 +84,27 @@
         search.fields.vin.addEventListener('input', function () { showInventoryPrice(this.value); });
 
         $modal.on('shown.bs.modal', function () {
-            if (search.fields.vin.readOnly && form.checkValidity()) {
-                form.requestSubmit();
+            window.majordomeAppraisalQuota?.refresh(modal);
+            if (savedOnly) {
+                search.loadSaved(selectedVin, selectedStock);
                 return;
             }
             (search.fields.vin.readOnly ? search.fields.miles : search.fields.vin).focus();
         }).on('hide.bs.modal', search.cancel).on('hidden.bs.modal', function () {
-            if (opener && document.contains(opener)) opener.focus();
+            const trigger = savedForVehicle ? onSaved?.(selectedStock, selectedVin, opener) || opener : opener;
+            if (trigger && document.contains(trigger)) trigger.focus();
             opener = null;
         });
 
         window.majordomeInventoryAppraisal = {
-            open: function (vehicle, trigger, findByVin) {
+            open: function (vehicle, trigger, findByVin, options = {}) {
                 search.cancel();
                 form.reset();
                 clearResults();
                 opener = trigger;
+                savedOnly = options.savedOnly === true;
+                onSaved = options.onSaved;
+                savedForVehicle = false;
                 const fields = search.fields;
                 selectedVin = String(vehicle.VIN ?? '').trim().toUpperCase();
                 selectedStock = String(vehicle.Stock ?? '').trim();

@@ -826,7 +826,7 @@ html.theme-silver .majordome-admin-grid {
     width: 102px;
 }
 
-#majordomeInventoryTable .majordome-inventory-col-upload {
+#majordomeInventoryTable .majordome-inventory-col-appraisal {
     width: 132px;
 }
 
@@ -1253,7 +1253,7 @@ body.majordome-inventory-page .body-content {
     height: 100%;
 }
 
-.majordome-workspace > #myTab {
+.majordome-tabs {
     gap: .25rem;
     padding: .3rem;
     border: 1px solid var(--bs-border-color-translucent, rgba(30, 41, 59, .12));
@@ -1263,11 +1263,11 @@ body.majordome-inventory-page .body-content {
     color: var(--gtx-gradient-ink);
 }
 
-html[data-background-theme="dark"] .majordome-workspace > #myTab.nav.nav-tabs.no-wrap-group {
+html[data-background-theme="dark"] .majordome-tabs.nav.nav-tabs.no-wrap-group {
     --bs-border-color-translucent: rgba(var(--bs-black-rgb), .175);
 }
 
-.majordome-workspace > #myTab .btn {
+.majordome-tabs > .btn[role="tab"] {
     min-height: 2.2rem;
     padding: .35rem .7rem;
     border-radius: .6rem !important;

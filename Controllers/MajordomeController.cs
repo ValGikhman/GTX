@@ -470,6 +470,7 @@ namespace GTX.Controllers
                         message = sitemapWarning ?? GetInventorySaveMessage(result.Status),
                         status = (int)result.Status,
                         statusText = GetInventorySaveStatusText(result.Status),
+                        hasSavedAppraisal = savedVehicle != null && LoadSavedAppraisalKeys().Contains(SavedAppraisalKey(savedVehicle)),
                         vehicle = savedVehicle
                     },
                     MaxJsonLength = int.MaxValue
@@ -495,9 +496,11 @@ namespace GTX.Controllers
             AppCache.Remove(Constants.FILTERS_CACHE);
         }
 
-        private static object[] ToMajordomeInventoryClientVehicles(IEnumerable<Models.GTX> vehicles) {
-            return (vehicles ?? Enumerable.Empty<Models.GTX>())
-                .Where(vehicle => vehicle != null)
+        private object[] ToMajordomeInventoryClientVehicles(IEnumerable<Models.GTX> vehicles) {
+            var inventory = (vehicles ?? Enumerable.Empty<Models.GTX>()).Where(vehicle => vehicle != null).ToArray();
+            if (inventory.Length == 0) return Array.Empty<object>();
+            var savedVehicles = LoadSavedAppraisalKeys();
+            return inventory
                 .Select(vehicle => (object)new {
                     vehicle.Stock,
                     vehicle.Year,
@@ -532,6 +535,7 @@ namespace GTX.Controllers
                         vehicle.Story.HtmlContent
                     },
                     HasDataOne = vehicle.HasDataOne || vehicle.DataOne != null,
+                    HasSavedAppraisal = savedVehicles.Contains(SavedAppraisalKey(vehicle)),
                     Images = (vehicle.Images ?? Array.Empty<Services.Image>()).Select(image => new {
                         image.Id,
                         image.Stock,
@@ -541,6 +545,21 @@ namespace GTX.Controllers
                 })
                 .ToArray();
         }
+
+        private HashSet<(string Stock, string Vin)> LoadSavedAppraisalKeys() {
+            if (CanUseAppraisal()) {
+                try {
+                    return new InventoryAppraisalStore().ReadSavedVehicleKeys();
+                }
+                catch (Exception ex) {
+                    System.Diagnostics.Trace.TraceWarning("Saved appraisal availability could not be loaded: {0}", ex);
+                }
+            }
+            return new HashSet<(string Stock, string Vin)>();
+        }
+
+        private static (string Stock, string Vin) SavedAppraisalKey(Models.GTX vehicle) =>
+            (vehicle.Stock?.Trim().ToUpperInvariant(), vehicle.VIN?.Trim().ToUpperInvariant());
 
         private static List<string> ValidateInventoryVehicleSaveRequest(InventoryVehicleSaveRequest request) {
             var errors = new List<string>();

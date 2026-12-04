@@ -1297,9 +1297,10 @@
                             : !canSort
                                 ? 'pg-th-inner pg-th-filter-only'
                                 : 'pg-th-inner';
+                    const title = col.title != null ? col.title : col.field;
                     th.innerHTML = '<div class="' + innerClass + '">'
                         + filterHtml
-                        + '<span class="pg-th-label">' + (col.title != null ? col.title : col.field) + '</span>'
+                        + '<span class="pg-th-label">' + (col.titleHtml || title) + '</span>'
                         + sortHtml
                         + '</div>';
 

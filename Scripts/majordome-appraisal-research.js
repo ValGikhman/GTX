@@ -36,26 +36,27 @@
             updateSubmit(false);
         }));
 
-        form.addEventListener('submit', function (event) {
-            event.preventDefault();
-            if (request || !form.reportValidity()) return;
-
-            const vin = fields.vin.value.trim().toUpperCase();
+        function load(submitted, stock, savedOnly) {
+            if (request) return;
+            const vin = submitted.vin;
             const token = form.elements.namedItem('__RequestVerificationToken');
             if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(vin)) { handlers.error('Enter a valid 17-character VIN.'); return; }
             if (!token || !token.value) { handlers.error('Refresh the page and sign in again before researching a price.'); return; }
             if (typeof $.fn.addGrid !== 'function') { handlers.error('The comparables grid could not be loaded. Refresh the page and try again.'); return; }
 
-            const submitted = { vin: vin, miles: Number(fields.miles.value), zip: fields.zip.value.trim(), radius: Number(fields.radius.value) };
-            const body = new URLSearchParams({ vin: submitted.vin, miles: submitted.miles, __RequestVerificationToken: token.value });
-            if (submitted.zip) body.set('zip', submitted.zip);
-            if (submitted.radius) body.set('radius', submitted.radius);
-            const stock = handlers.stockForVin?.(vin);
+            const body = new URLSearchParams({ vin: vin, __RequestVerificationToken: token.value });
+            if (savedOnly) {
+                body.set('savedOnly', 'true');
+            } else {
+                body.set('miles', submitted.miles);
+                if (submitted.zip) body.set('zip', submitted.zip);
+                if (submitted.radius) body.set('radius', submitted.radius);
+            }
             if (stock) body.set('stock', stock);
 
             handlers.start();
             setBusy(true);
-            const active = $.ajax({ url: form.action, method: 'POST', data: body.toString(), dataType: 'json', timeout: stock ? 230000 : 150000 });
+            const active = $.ajax({ url: form.action, method: 'POST', data: body.toString(), dataType: 'json', timeout: savedOnly ? 30000 : (stock ? 230000 : 150000) });
             request = active;
 
             active.done(function (report) {
@@ -89,11 +90,26 @@
                 if (request !== active) return;
                 request = null;
                 setBusy(false);
+                handlers.complete?.(savedOnly);
             });
+        }
+
+        form.addEventListener('submit', function (event) {
+            event.preventDefault();
+            if (request || !form.reportValidity()) return;
+
+            const vin = fields.vin.value.trim().toUpperCase();
+            const submitted = { vin: vin, miles: Number(fields.miles.value), zip: fields.zip.value.trim(), radius: Number(fields.radius.value) };
+            load(submitted, handlers.stockForVin?.(vin), false);
         });
 
         updateSubmit(false);
-        return { fields: fields, cancel: cancel, refreshSubmit: function () { updateSubmit(request !== null); } };
+        return {
+            fields: fields,
+            cancel: cancel,
+            loadSaved: function (vin, stock) { load({ vin: vin }, stock, true); },
+            refreshSubmit: function () { updateSubmit(request !== null); }
+        };
     }
 
     function createMarket(root, gridHeight) {
@@ -130,14 +146,18 @@
                 const rows = comparables.show(data, scope);
                 const priced = rows.current.filter(row => row.Price > 0);
                 const estimate = grid.numeric(data.marketcheck_price);
+                const savedMean = grid.numeric(data.savedEstimatedPrice);
+                const usesSavedMean = priced.length === 0 && savedMean > 0;
+                const askingMean = priced.length ? priced.reduce((sum, row) => sum + row.Price, 0) / priced.length : savedMean;
                 text(overview, 'vehicle-title', (rows.subject && rows.subject.Vehicle) || fallbackTitle || (data.marketCheckReferences && data.marketCheckReferences.vehicle) || 'Vehicle price research');
                 text(overview, 'request-summary', scope.Vin + ' · ' + integer.format(scope.Miles) + ' miles · ZIP ' + scope.Zip + ' · ' + scope.Radius + '-mile radius · Independent dealer');
                 text(overview, 'prediction', estimate > 0 ? money.format(estimate) : 'Unavailable');
-                text(overview, 'local-mean', priced.length ? money.format(priced.reduce((sum, row) => sum + row.Price, 0) / priced.length) : '—');
+                text(overview, 'local-mean', askingMean > 0 ? money.format(askingMean) : '—');
                 text(overview, 'current-count', integer.format(rows.current.length));
                 text(overview, 'recent-count', integer.format(rows.recent.length));
-                root.querySelector('[data-appraisal-note]').textContent += ' The current asking-price mean uses ' + priced.length
-                    + ' priced current comparables without mileage or condition adjustments. The MarketCheck estimate is the provider prediction.';
+                const meanNote = usesSavedMean ? ' The current asking-price mean comes from the saved appraisal.'
+                    : ' The current asking-price mean uses ' + priced.length + ' priced current comparables without mileage or condition adjustments.';
+                root.querySelector('[data-appraisal-note]').textContent += meanNote + ' The MarketCheck estimate is the provider prediction.';
                 showDemand(demand);
                 return estimate > 0 ? estimate : null;
             },
