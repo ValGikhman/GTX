@@ -175,12 +175,17 @@ public class HealthController : BaseController
     }
 
     [HttpGet]
-    public async Task<ActionResult> MarketCheckQuota()
+    public Task<ActionResult> MarketCheckQuota() => ReadMarketCheckQuota(false);
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public Task<ActionResult> MarketCheckQuotaRefresh() => ReadMarketCheckQuota(true);
+
+    private async Task<ActionResult> ReadMarketCheckQuota(bool live)
     {
         Response.Cache.SetNoStore();
         if (!ServiceConfiguration.Enabled("CarGurus:Enabled"))
             return Json(new { Status = "disabled" }, JsonRequestBehavior.AllowGet);
-        var result = await MarketCheckQuotaReader.GetAsync();
+        var result = await (live ? MarketCheckQuotaReader.CheckLiveAsync() : MarketCheckQuotaReader.GetAsync());
         if (result.Quota != null)
             return Json(new { result.Status, result.Quota }, JsonRequestBehavior.AllowGet);
         return Json(new { result.Status }, JsonRequestBehavior.AllowGet);

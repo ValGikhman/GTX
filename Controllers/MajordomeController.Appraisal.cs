@@ -136,6 +136,15 @@ namespace GTX.Controllers
             return AppraisalJson(200, new { result.Status, result.Quota });
         }
 
+        [HttpPost]
+        public async Task<ActionResult> AppraisalQuotaRefresh()
+        {
+            var error = ValidateAppraisalRequest();
+            if (error != null) return error;
+            var result = await MarketCheckQuotaReader.CheckLiveAsync();
+            return AppraisalJson(200, new { result.Status, result.Quota });
+        }
+
         [HttpPost, AsyncTimeout(155000)]
         public async Task<ActionResult> AppraisalEstimate(string stock, bool requested = false, long? latestId = null, string confirmedVin = null)
         {
