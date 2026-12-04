@@ -42,22 +42,32 @@ namespace GTX.Controllers
         }
 
         [HttpPost, AsyncTimeout(230000)]
-        public async Task<ActionResult> AppraisalResearch(string vin, int? miles, string zip, int? radius, string stock = null)
+        public async Task<ActionResult> AppraisalResearch(string vin, int? miles, string zip, int? radius, string stock = null, bool savedOnly = false)
         {
             var error = ValidateAppraisalRequest();
             if (error != null) return error;
+            var stockKey = (stock ?? "").Trim().ToUpperInvariant();
+            var normalizedVin = (vin ?? "").Trim().ToUpperInvariant();
+            if (savedOnly || stockKey.Length > 0)
+            {
+                if (!SiteAccess.Can(SiteAccess.Current(Request), MajordomeItem.Inventory))
+                    return AppraisalJson(403, new { message = "Sign in with a role that has Inventory access." });
+                var vehicle = stockKey.Length <= 10 ? FindCachedVehicleForStock(stockKey) : null;
+                if (vehicle == null || !string.Equals(vehicle.VIN?.Trim(), normalizedVin, StringComparison.OrdinalIgnoreCase))
+                    return AppraisalJson(404, new { message = "The selected stock and VIN no longer match. Reopen the vehicle and try again." });
+            }
+
+            if (savedOnly)
+            {
+                if (!Regex.IsMatch(normalizedVin, @"\A[A-HJ-NPR-Z0-9]{17}\z"))
+                    return AppraisalJson(400, new { message = "This vehicle needs a valid VIN for an appraisal." });
+                return await LoadSavedAppraisalResearchAsync(stockKey, normalizedVin);
+            }
+
             var actualZip = string.IsNullOrWhiteSpace(zip) ? AppraisalDefaultZip : zip.Trim();
             var actualRadius = radius ?? SiteProfileStore.Current.ResearchRadiusMiles;
             var payload = new JObject { ["vin"] = vin, ["miles"] = miles, ["zip"] = actualZip, ["radius"] = actualRadius };
-            if (string.IsNullOrWhiteSpace(stock)) return await RequestAppraisalAsync("", payload, HttpMethod.Post);
-
-            if (!SiteAccess.Can(SiteAccess.Current(Request), MajordomeItem.Inventory))
-                return AppraisalJson(403, new { message = "Sign in with a role that has Inventory access." });
-            var stockKey = stock.Trim().ToUpperInvariant();
-            var vehicle = stockKey.Length <= 10 ? FindCachedVehicleForStock(stockKey) : null;
-            var normalizedVin = (vin ?? "").Trim().ToUpperInvariant();
-            if (vehicle == null || !string.Equals(vehicle.VIN?.Trim(), normalizedVin, StringComparison.OrdinalIgnoreCase))
-                return AppraisalJson(404, new { message = "The selected stock and VIN no longer match. Reopen the vehicle and try again." });
+            if (stockKey.Length == 0) return await RequestAppraisalAsync("", payload, HttpMethod.Post);
             if (!Regex.IsMatch(normalizedVin, @"\A[A-HJ-NPR-Z0-9]{17}\z") || !miles.HasValue || miles < 0 || miles > 2000000
                 || !Regex.IsMatch(actualZip, @"\A[0-9]{5}\z") || actualRadius < 1 || actualRadius > 500)
                 return AppraisalJson(400, new { message = "Check the VIN, odometer mileage, ZIP and radius." });
@@ -74,11 +84,7 @@ namespace GTX.Controllers
                 if (upstreamResponse != null) return upstreamResponse;
                 if (saved == null) return AppraisalJson(502, new { message = "The appraisal report could not be loaded." });
 
-                var report = JObject.Parse(saved.ReportJson);
-                if (report["demand"] == null)
-                    report["demand"] = new JObject { ["status"] = "unavailable", ["message"] = "Local market demand is unavailable for this saved appraisal." };
-                report["appraisedAtUtc"] = saved.AppraisedAtUtc;
-                return AppraisalJson(200, report);
+                return SavedAppraisalResearchResponse(saved, JObject.Parse(saved.ReportJson));
             }
             catch (Exception ex) when (ex is SqlException || ex is TimeoutException || ex is JsonException)
             {
@@ -86,13 +92,46 @@ namespace GTX.Controllers
             }
         }
 
+        private async Task<ActionResult> LoadSavedAppraisalResearchAsync(string stock, string vin)
+        {
+            try
+            {
+                var saved = await new InventoryAppraisalStore().ReadLatestAsync(stock, vin);
+                if (saved == null) return AppraisalJson(404, new { message = "No saved appraisal is available for this vehicle." });
+
+                var report = string.IsNullOrWhiteSpace(saved.ReportJson) ? new JObject() : JObject.Parse(saved.ReportJson);
+                if (!(report["data"] is JObject))
+                {
+                    var data = new JObject { ["marketcheck_price"] = saved.SuggestedPrice };
+                    if (saved.EstimatedPrice.HasValue) data["savedEstimatedPrice"] = saved.EstimatedPrice.Value;
+                    report["data"] = data;
+                }
+                report["request"] = new JObject
+                {
+                    ["vin"] = vin, ["miles"] = saved.Miles, ["zip"] = saved.Zip,
+                    ["radius"] = saved.Radius, ["dealer_type"] = "independent"
+                };
+                return SavedAppraisalResearchResponse(saved, report);
+            }
+            catch (Exception ex) when (ex is SqlException || ex is TimeoutException || ex is JsonException)
+            {
+                System.Diagnostics.Trace.TraceWarning("The saved appraisal could not be loaded: {0}", ex);
+                return AppraisalJson(503, new { message = "The saved appraisal history is unavailable. Try again shortly." });
+            }
+        }
+
+        private ActionResult SavedAppraisalResearchResponse(InventoryAppraisal saved, JObject report)
+        {
+            if (report["demand"] == null)
+                report["demand"] = new JObject { ["status"] = "unavailable", ["message"] = "Local market demand is unavailable for this saved appraisal." };
+            report["appraisedAtUtc"] = saved.AppraisedAtUtc;
+            return AppraisalJson(200, report);
+        }
+
         [HttpGet]
         public async Task<ActionResult> AppraisalQuota()
         {
             if (!CanUseAppraisal()) return AppraisalJson(403, new { message = "Sign in with a role that has Appraisal access." });
-            if (!SiteAccess.Can(SiteAccess.Current(Request), MajordomeItem.Inventory))
-                return AppraisalJson(403, new { message = "Sign in with a role that has Inventory access." });
-
             var result = await MarketCheckQuotaReader.GetAsync();
             return AppraisalJson(200, new { result.Status, result.Quota });
         }

@@ -22,6 +22,7 @@
     @if (canAppraise)
     {
         <script src="~/Scripts/majordome-appraisal-comparables.js?v=@(System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/majordome-appraisal-comparables.js")).Ticks)"></script>
+        <script src="~/Scripts/majordome-appraisal-quota.js?v=@(System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/majordome-appraisal-quota.js")).Ticks)"></script>
         <script src="~/Scripts/majordome-appraisal-research.js?v=@(System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/majordome-appraisal-research.js")).Ticks)"></script>
         <script src="~/Scripts/majordome-inventory-appraisal.js?v=@(System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/majordome-inventory-appraisal.js")).Ticks)"></script>
     }
@@ -116,6 +117,7 @@
                             </table>
                         </div>
                     </section>
+                    @Html.Partial("_AppraisalQuota", "mt-3")
                 }
             </div>
             <div class="modal-footer">
@@ -125,7 +127,6 @@
                         <label class="form-check form-switch d-inline-flex align-items-center gap-2 bg-body border rounded-pill px-3 py-2 mb-0 small fw-semibold">
                             <input id="majordomePriceHistoryAppraisal" class="form-check-input float-none m-0" type="checkbox" role="switch"
                                    data-appraisal-url="@Url.Action("AppraisalEstimate", "Majordome")"
-                                   data-appraisal-quota-url="@Url.Action("AppraisalQuota", "Majordome")"
                                    aria-haspopup="dialog" aria-controls="majordomePriceHistoryAppraisalConfirm"
                                    aria-describedby="majordomePriceHistoryAppraisalStatus" disabled />
                             <span><i class="bi bi-graph-up-arrow me-1" aria-hidden="true"></i>Appraise</span>
@@ -155,11 +156,7 @@
                         VIN <strong id="majordomePriceHistoryAppraisalConfirmVin"></strong> will be
                         <span id="majordomePriceHistoryAppraisalConfirmAction">appraised</span> using one MarketCheck pricing request.
                     </p>
-                    <div class="bg-body-tertiary text-body border rounded-3 p-3" role="status">
-                        <div class="small fw-semibold">Estimated appraisal runs remaining</div>
-                        <div id="majordomePriceHistoryAppraisalRuns" class="h5 my-1"></div>
-                        <div id="majordomePriceHistoryAppraisalQuotaDetail" class="small text-body-secondary"></div>
-                    </div>
+                    @Html.Partial("_AppraisalQuota", "")
                 </div>
                 <div class="modal-footer">
                     <button type="submit" value="cancel" class="btn btn-outline-secondary" data-button-tone="cancel" autofocus>Cancel</button>
@@ -410,7 +407,7 @@
 </div>
 
 <div class="this-container majordome-workspace container-fluid px-2 my-0">
-    <nav class="nav nav-tabs no-wrap-group" id="myTab" role="tablist">
+    <nav class="nav nav-tabs no-wrap-group majordome-tabs" id="myTab" role="tablist">
         <button class="btn btn-gradient-grey text-shadow-small active" id="inventory-tab" data-bs-toggle="tab" data-bs-target="#tab-inventory" type="button" role="tab">
             Inventory
         </button>
@@ -753,6 +750,7 @@
 
         $("#majordomePriceHistoryModal").on("shown.bs.modal", function () {
             majordomePriceHistory.shown = true;
+            window.majordomeAppraisalQuota?.refresh(this);
             renderMajordomePriceHistory(majordomePriceHistory.stockKey);
             loadMajordomePriceHistoryAppraisals();
         }).on("hide.bs.modal", function () {
@@ -771,7 +769,7 @@
         $("#majordomePriceHistoryAppraisalConfirm").on("keydown", function (event) {
             if (event.key === "Escape") event.stopPropagation();
         }).on("close", function () {
-            cancelMajordomePriceHistoryAppraisalQuota();
+            majordomePriceHistory.appraisalQuotaRequest = null;
             if (!majordomePriceHistory.shown || this.dataset.stock !== majordomePriceHistory.stockKey) return;
 
             if (this.returnValue === "appraise") {
@@ -1074,9 +1072,11 @@
             e.stopPropagation();
             const vehicle = findMajordomeInventoryVehicle($(this).attr("data-stock"));
             if (vehicle && window.majordomeInventoryAppraisal) {
-                const toggle = this.closest(".majordome-actions").querySelector(".majordome-row-actions-toggle");
-                window.majordomeInventoryAppraisal.open(vehicle, toggle, function (vin) {
+                window.majordomeInventoryAppraisal.open(vehicle, this, function (vin) {
                     return inventoryVehiclesSource.find(row => safeText(row.VIN).trim().toUpperCase() === vin);
+                }, {
+                    savedOnly: this.hasAttribute("data-saved-appraisal"),
+                    onSaved: markMajordomeAppraisalSaved
                 });
             }
         });
@@ -1808,6 +1808,9 @@
             }
 
             if (response.vehicle) {
+                if (typeof response.hasSavedAppraisal === "boolean") {
+                    response.vehicle.HasSavedAppraisal = response.hasSavedAppraisal;
+                }
                 mergeMajordomeInventoryVehicle(response.vehicle, payload.OriginalStock, response.status);
             } else if (Array.isArray(response.data)) {
                 updateRow(response.data);
@@ -1851,6 +1854,11 @@
         });
         const existing = existingIndex >= 0 ? rows[existingIndex] : null;
         const merged = normalizeVehicle(Object.assign({}, existing || {}, incoming));
+        if (existing?.HasSavedAppraisal && incoming.HasSavedAppraisal === undefined &&
+            (safeText(existing.Stock).trim().toUpperCase() !== stockKey ||
+                safeText(existing.VIN).trim().toUpperCase() !== safeText(merged.VIN).trim().toUpperCase())) {
+            merged.HasSavedAppraisal = false;
+        }
         const statuses = Array.isArray(merged.HistoryStatuses) ? merged.HistoryStatuses : [];
         if (getMajordomeStatusDotInfo(savedStatus).label && !statuses.some(code => Number(code) === Number(savedStatus))) {
             merged.HistoryStatuses = [...statuses, savedStatus];
@@ -3818,7 +3826,6 @@
         const vehicleTitle = [vehicle.Year, vehicle.Make, vehicle.Model, vehicle.VehicleStyle].filter(Boolean).join(" ");
         const detailsButton = window.majordomeVehicleCells.renderDetailsButton(vehicle.Stock, vehicleTitle, true);
         const imagesCount = vehicle.Images ? vehicle.Images.length : 0;
-        const hasAppraisal = !!document.getElementById("majordomeInventoryAppraisalModal");
         const buttonClass = "dropdown-item majordome-batch-action rounded-3";
         const disabledDuringBulk = majordomeBulkToolbarBusy ? "disabled" : "";
 
@@ -3833,11 +3840,6 @@
                         </button>
                     </div>
                     ${detailsButton}
-                    ${hasAppraisal ? `
-                        <button type="button" class="${buttonClass} js-amm-appraise" data-stock="${stock}" aria-haspopup="dialog" aria-controls="majordomeInventoryAppraisalModal">
-                            <span class="majordome-batch-action-icon" aria-hidden="true"><i class="bi bi-graph-up-arrow"></i></span>
-                            <span><strong>Appraisal</strong><small>Research market prices</small></span>
-                        </button>` : ""}
                 </div>
                 <div class="border rounded-3 p-1" role="group" aria-label="Images">
                     <div class="dropdown-header">Images</div>
@@ -3882,7 +3884,7 @@
         const stock = safeText(row.Stock);
         const search = buildVehicleSearch(searchObject);
         const tokenSearch = buildVehicleTokenSearch(searchObject);
-        const upload = safeText(row.SetToUpload).toUpperCase() === "Y";
+        const hasSavedAppraisal = row.HasSavedAppraisal === true;
         const story = hasStory(row);
         const dataOne = hasDataOne(row);
         const detailsCounter = toMajordomeCounter(row.DetailsCounter);
@@ -3924,7 +3926,6 @@
             Days: Number.isFinite(numericDays) ? numericDays : Number.NEGATIVE_INFINITY,
             DaysFilter: daysText,
             Counter: detailsCounter,
-            Upload: upload ? "Y" : "N",
             Story: story ? "Y" : "N",
             DataOne: dataOne ? "Y" : "N",
             ActionsKey: stock,
@@ -3944,7 +3945,7 @@
             GtxHtml: `<span class="majordome-status-pill majordome-status-location ${escapeHtml(gtxBadge.toneClass)} shadow">${escapeHtml(gtxBadge.label)}</span>`,
             StatusHtml: renderMajordomeStatusDots(row.HistoryStatuses),
             PriceHistoryHtml: statusLabels.includes("Updated")
-                ? `<button type="button" class="btn btn-sm btn-gradient d-inline-flex align-items-center gap-2 px-3 py-2 lh-sm fw-semibold rounded-3 shadow-sm text-nowrap js-majordome-price-history" aria-haspopup="dialog" aria-controls="majordomePriceHistoryModal" aria-label="View price history for stock ${escapeHtml(stock)}">
+                ? `<button type="button" class="btn btn-sm btn-gradient-grey light-gradient-action d-inline-flex align-items-center gap-2 px-3 py-2 lh-sm fw-semibold rounded-3 shadow-sm text-nowrap js-majordome-price-history" aria-haspopup="dialog" aria-controls="majordomePriceHistoryModal" aria-label="View price history for stock ${escapeHtml(stock)}">
                        <i class="bi bi-graph-up" aria-hidden="true"></i>View
                    </button>`
                 : "",
@@ -3954,7 +3955,9 @@
                     <span>${escapeHtml(daysText)}</span>
                 </span>`,
             CounterHtml: `<span class="shadow majordome-status-pill majordome-status-counter" title="${detailsCounter} Details page views"><i class="bi bi-eye-fill me-1" aria-hidden="true"></i>${detailsCounter}</span>`,
-            UploadHtml: `<span class="shadow majordome-status-pill majordome-status-upload ${upload ? "is-on" : ""}">${upload ? "Y" : "N"}</span>`,
+            AppraisalHtml: `<button type="button" class="btn btn-sm btn-gradient-grey${hasSavedAppraisal ? " light-gradient-action" : ""} d-inline-flex align-items-center gap-2 px-3 py-2 lh-sm fw-semibold rounded-3 shadow-sm text-nowrap js-amm-appraise" ${hasSavedAppraisal ? "data-saved-appraisal " : ""}data-stock="${escapeHtml(stock)}" aria-haspopup="dialog" aria-controls="majordomeInventoryAppraisalModal" aria-label="${hasSavedAppraisal ? "View saved appraisal for" : "Appraise"} stock ${escapeHtml(stock)}">
+                               <i class="bi bi-graph-up-arrow" aria-hidden="true"></i>${hasSavedAppraisal ? "View" : "Appraise"}
+                           </button>`,
             StoryHtml: `<span class="shadow majordome-status-pill majordome-status-story ${story ? "is-on" : ""}">${story ? "Y" : "N"}</span>`,
             DataOneHtml: `<span class="shadow majordome-status-pill majordome-status-dataone ${dataOne ? "is-on" : ""}">${dataOne ? "Y" : "N"}</span>`,
             ActionsHtml: renderMajordomeActionToggle(stock),
@@ -3999,19 +4002,13 @@
         majordomePriceHistory.appraisalRequest = null;
         majordomePriceHistory.appraisals = [];
         request?.abort();
-        cancelMajordomePriceHistoryAppraisalQuota();
+        majordomePriceHistory.appraisalQuotaRequest = null;
         const dialog = document.getElementById("majordomePriceHistoryAppraisalConfirm");
         if (dialog?.open) dialog.close("cancel");
         $("#majordomePriceHistoryAppraisal").prop({ checked: false, disabled: true });
         $("#majordomePriceHistoryAppraisalStatus").text("");
         $("#majordomePriceHistoryAppraisals").addClass("d-none");
         $("#majordomePriceHistoryAppraisalRows").empty();
-    }
-
-    function cancelMajordomePriceHistoryAppraisalQuota() {
-        const request = majordomePriceHistory.appraisalQuotaRequest;
-        majordomePriceHistory.appraisalQuotaRequest = null;
-        request?.abort();
     }
 
     function confirmMajordomePriceHistoryAppraisal() {
@@ -4033,46 +4030,32 @@
         dialog.dataset.vin = vin;
         $("#majordomePriceHistoryAppraisalConfirmVin").text(vin);
         $("#majordomePriceHistoryAppraisalConfirmAction").text(majordomePriceHistory.appraisals.length ? "reappraised" : "appraised");
-        $("#majordomePriceHistoryAppraisalRuns").text("Checking...");
-        $("#majordomePriceHistoryAppraisalQuotaDetail").text("");
         const $confirm = $("#majordomePriceHistoryAppraisalConfirmSubmit").prop("disabled", true);
         dialog.showModal();
 
-        const request = $.ajax({
-            url: $switch.attr("data-appraisal-quota-url"),
-            cache: false,
-            dataType: "json",
-            timeout: 10000
-        });
+        const request = Promise.resolve().then(() => window.majordomeAppraisalQuota?.refresh(dialog));
         majordomePriceHistory.appraisalQuotaRequest = request;
-        request.done(function (data) {
-            if (dialog.open && majordomePriceHistory.appraisalQuotaRequest === request) showMajordomePriceHistoryAppraisalQuota(data);
-        }).fail(function () {
-            if (dialog.open && majordomePriceHistory.appraisalQuotaRequest === request) showMajordomePriceHistoryAppraisalQuota(null);
-        }).always(function () {
-            if (majordomePriceHistory.appraisalQuotaRequest !== request) return;
+        request.then(function () {
+            if (!dialog.open || majordomePriceHistory.appraisalQuotaRequest !== request) return;
             majordomePriceHistory.appraisalQuotaRequest = null;
             $confirm.prop("disabled", false);
         });
     }
 
-    function showMajordomePriceHistoryAppraisalQuota(data) {
-        const quota = data?.Status === "ok" ? data.Quota : null;
-        const $runs = $("#majordomePriceHistoryAppraisalRuns").text("Unavailable");
-        const $detail = $("#majordomePriceHistoryAppraisalQuotaDetail");
-        if (quota?.ResetAt && Date.parse(quota.ResetAt) <= Date.now()) {
-            $detail.text("The last reported quota window has ended.");
-            return;
-        }
-        if (!Number.isSafeInteger(quota?.Remaining) || quota.Remaining < 0) {
-            $detail.text("No remaining call count is available from MarketCheck.");
-            return;
+    function markMajordomeAppraisalSaved(stock, vin, trigger) {
+        const vehicle = findMajordomeInventoryVehicle(stock);
+        if (!vehicle || vehicle.HasSavedAppraisal === true || safeText(vehicle.VIN).trim().toUpperCase() !== vin) {
+            return trigger;
         }
 
-        $runs.text(quota.Remaining.toLocaleString("en-US"));
-        const observed = Date.parse(quota.ObservedAt);
-        const reported = Number.isFinite(observed) ? "Last reported " + priceHistoryAppraisalDate.format(observed) + ". " : "";
-        $detail.text(reported + "One request per appraisal. Other MarketCheck calls share this quota.");
+        vehicle.HasSavedAppraisal = true;
+        const selector = trigger?.matches(".js-majordome-price-history")
+            ? ".js-majordome-price-history"
+            : ".js-amm-appraise[data-saved-appraisal]";
+        const stockKey = window.gtxInventoryHistory.normalizeStockKey(stock);
+        renderMajordomeInventoryRows();
+        const row = getMajordomeFilterMatchedRows().filter(function () { return this.dataset.stockKey === stockKey; })[0];
+        return row?.querySelector(selector) || trigger;
     }
 
     function loadMajordomePriceHistoryAppraisals(confirmedVin = null) {
@@ -4112,6 +4095,9 @@
                 if (requested) $status.text("No appraisal estimate available for this vehicle.");
                 return;
             }
+            if (requested) {
+                majordomePriceHistory.trigger = markMajordomeAppraisalSaved(stock, confirmedVin, majordomePriceHistory.trigger);
+            }
             if (requested && result.appraisals[0].id === latestId) {
                 $status.text("Appraisal unchanged.");
                 return;
@@ -4128,6 +4114,7 @@
             if (majordomePriceHistory.appraisalRequest !== request) return;
             majordomePriceHistory.appraisalRequest = null;
             $switch.prop({ checked: false, disabled: false });
+            if (requested) window.majordomeAppraisalQuota?.refresh(document.getElementById("majordomePriceHistoryModal"), true);
         });
     }
 
@@ -4354,6 +4341,7 @@
         const grid = window.majordomeInventoryAddGrid;
 
         if (!grid || !grid.initialize(gridRows, {
+            canAppraise: !!document.getElementById("majordomeInventoryAppraisalModal"),
             dblClick: function (detail) {
                 const $target = $(detail.event.target);
                 if ($target.closest("a, button, input, select, textarea").length) return;

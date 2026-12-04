@@ -129,4 +129,140 @@ for (const initialGrant of [true, false]) {
     }
 }
 
-console.log('PASS: Dashboard GTX column label, location filtering, count visibility, and period reload after a location permission change.');
+function initializePeriodDashboard(showLocationTotals, dashboards) {
+    const scriptStart = view.indexOf('(function ($) {');
+    const readyStart = view.indexOf('$(function () {', scriptStart);
+    assert.ok(scriptStart >= 0 && readyStart > scriptStart, 'Locate the Dashboard script before its event bindings');
+    const script = view.slice(scriptStart, readyStart)
+        .replace('@(showDashboardLocationTotals ? "true" : "false")', String(showLocationTotals))
+        .replace(/@@/g, '@');
+
+    const charts = {};
+    const grid = { rows: [] };
+    const textBySelector = {};
+    const element = { children: () => [] };
+    for (const method of ['addClass', 'append', 'appendTo', 'attr', 'css', 'empty', 'prop', 'toggleClass']) {
+        element[method] = function () { return this; };
+    }
+    const context = vm.createContext({
+        captureChart(canvasId, keys, values) {
+            charts[canvasId] = Object.fromEntries(Array.from(keys, (key, index) => [key, values[index]]));
+        },
+        document: { getElementById: () => ({ textContent: JSON.stringify(dashboards) }) },
+        jQuery: selector => ({
+            ...element,
+            text(value) { textBySelector[selector] = value; return this; }
+        }),
+        window: {
+            inventoryDashboardAddGrid: {
+                initialize(rows) { grid.rows = Array.from(rows); return true; }
+            }
+        }
+    });
+    const dashboard = vm.runInContext(`${script}
+        renderDashboardDoughnutChart = function (chart, selector, canvasId, labels, values, colors, keys) {
+            captureChart(canvasId, keys, values);
+        };
+        renderStatusTrend = function () {};
+        buildDashboardGridRow = function (vehicle) { return vehicle.Stock; };
+        return {
+            loadDashboard,
+            setActiveLocation,
+            setActiveStatus,
+            setActiveTimeTerm,
+            selectedFilters: () => [activeLocationCode, activeTimeTermKey]
+        };
+    })(jQuery);`, context);
+
+    return { dashboard, charts, grid, textBySelector };
+}
+
+const recentAddition = {
+    Stock: 'recent', LocationCode: ' g ', DaysInInventory: 4, Status: 1, IsCurrent: true,
+    StatusEvents: [{ Status: 1, DateKey: '2026-11-29' }, { Status: 3, DateKey: '2026-12-02' }]
+};
+const recentUpdate = {
+    Stock: 'updated', LocationCode: 'G', DaysInInventory: 380, Status: 0, IsCurrent: true,
+    StatusEvents: [{ Status: 3, DateKey: '2026-11-30' }]
+};
+const oldUpdate = { Stock: 'older', LocationCode: 'T', DaysInInventory: 110, Status: 0, IsCurrent: true };
+const skippedEvent = { Status: 0, DateKey: '2026-12-02' };
+const skippedVehicle = {
+    Stock: 'skipped', LocationCode: 'T', DaysInInventory: 110, Status: 0, IsCurrent: true,
+    StatusEvents: [skippedEvent]
+};
+const unagedVehicle = { Stock: 'unaged', LocationCode: 'G', Status: 0, IsCurrent: true };
+const soldVehicle = {
+    Stock: 'sold', LocationCode: 'T', DaysInInventory: 110, Status: 2, IsCurrent: false,
+    StatusEvents: [{ Status: 2, DateKey: '2026-12-01' }]
+};
+const periodDashboards = Object.fromEntries([7, 90].map(days => [days, {
+    Days: days,
+    PeriodStartDateKey: days === 7 ? '2026-11-26' : '2026-09-04',
+    PeriodEndDateKey: '2026-12-03',
+    StatusCounts: [{ Status: 0, VehicleCount: 4 }, { Status: 1, VehicleCount: 1 }],
+    RemovedCount: 1,
+    LocationCounts: [{ LocationCode: 'T', VehicleCount: 2 }, { LocationCode: 'G', VehicleCount: 3 }],
+    Vehicles: [recentAddition, recentUpdate, {
+        ...oldUpdate,
+        StatusEvents: days === 7 ? [skippedEvent] : [{ Status: 3, DateKey: '2026-10-02' }, skippedEvent]
+    }, skippedVehicle, unagedVehicle, soldVehicle]
+}]));
+
+for (const showLocationTotals of [true, false]) {
+    const { dashboard, charts, grid, textBySelector } = initializePeriodDashboard(showLocationTotals, periodDashboards);
+    function assertCenters({ location = ['5', 'In stock'], timeTerms = ['5', 'In stock'] } = {}) {
+        assert.deepEqual([
+            textBySelector['#inventoryDashboardLocationTotal'],
+            textBySelector['#inventoryDashboardLocationCenterLabel']
+        ], showLocationTotals ? location : [undefined, undefined]);
+        assert.deepEqual([
+            textBySelector['#inventoryDashboardTimeTermsTotal'],
+            textBySelector['#inventoryDashboardTimeTermsCenterLabel']
+        ], timeTerms);
+    }
+
+    dashboard.loadDashboard('90');
+    assertCenters();
+    assert.equal(textBySelector['#inventoryDashboardStatusTotal'], '5');
+    if (showLocationTotals) {
+        assert.deepEqual(charts.inventoryDashboardLocationCanvas, { G: 2, T: 1 });
+        dashboard.setActiveLocation('T');
+        assert.deepEqual(grid.rows, ['older']);
+        assertCenters({ location: ['1', 'T'] });
+    } else {
+        assert.equal(charts.inventoryDashboardLocationCanvas, undefined);
+    }
+    assert.deepEqual(charts.inventoryDashboardTimeTermsCanvas, {
+        'under-90': 1, '90-181': 1, '182-364': 0, '365-plus': 1
+    });
+    dashboard.setActiveTimeTerm('90-181');
+    assert.deepEqual(grid.rows, ['older']);
+    assertCenters({ location: ['1', 'T'], timeTerms: ['1', '90-181 days'] });
+
+    dashboard.loadDashboard('7');
+    assertCenters();
+    assert.deepEqual(charts.inventoryDashboardLocationCanvas, showLocationTotals ? { G: 2 } : undefined);
+    assert.deepEqual(charts.inventoryDashboardTimeTermsCanvas, {
+        'under-90': 1, '90-181': 0, '182-364': 0, '365-plus': 1
+    });
+    assert.deepEqual(Array.from(dashboard.selectedFilters()), [null, null]);
+    assert.deepEqual(grid.rows, ['recent', 'updated', 'older', 'skipped', 'unaged']);
+
+    dashboard.setActiveTimeTerm('365-plus');
+    assertCenters({ timeTerms: ['1', '365+ days'] });
+    if (showLocationTotals) {
+        dashboard.setActiveLocation('G');
+        assertCenters({ location: ['2', 'G'], timeTerms: ['1', '365+ days'] });
+        dashboard.setActiveLocation('G');
+        assertCenters({ timeTerms: ['1', '365+ days'] });
+    }
+    dashboard.setActiveTimeTerm('365-plus');
+    assertCenters();
+
+    dashboard.setActiveStatus(2);
+    assert.equal(textBySelector['#inventoryDashboardStatusTotal'], '1');
+    assertCenters();
+}
+
+console.log('PASS: Dashboard location permissions, period-specific charts, chart filters, and center totals.');

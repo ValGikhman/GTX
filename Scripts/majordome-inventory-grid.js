@@ -8,7 +8,7 @@
         if (typeof callbacks[name] === 'function') callbacks[name](detail || {});
     }
 
-    function columns() {
+    function columns(canAppraise) {
         return [
             {
                 field: 'ExpandKey', title: '', width: 52,
@@ -53,7 +53,8 @@
                 template: '#majordome-add-grid-status-template'
             },
             {
-                field: 'PriceHistory', title: 'Price History', width: 140,
+                field: 'PriceHistory', title: '$ History', width: 140,
+                titleHtml: '<span class="text-success-emphasis">$</span> History',
                 sortable: false, filterable: false, searchable: false,
                 headerClass: 'text-center text-nowrap',
                 cellClass: 'text-center',
@@ -74,13 +75,13 @@
                 cellClass: 'text-center',
                 template: '#majordome-add-grid-counter-template'
             },
-            {
-                field: 'Upload', title: 'Upload', width: 132,
-                columnClass: 'majordome-inventory-col-md',
-                headerClass: 'text-center d-none d-md-table-cell majordome-inventory-col-upload',
-                cellClass: 'text-center d-none d-md-table-cell',
-                template: '#majordome-add-grid-upload-template'
-            },
+            ...(canAppraise ? [{
+                field: 'Appraisal', title: 'Appraisal', width: 132,
+                sortable: false, filterable: false, searchable: false,
+                headerClass: 'text-center majordome-inventory-col-appraisal',
+                cellClass: 'text-center',
+                template: '#majordome-add-grid-appraisal-template'
+            }] : []),
             {
                 field: 'Story', title: 'Story', width: 123,
                 columnClass: 'majordome-inventory-col-md',
@@ -118,7 +119,7 @@
 
         $grid.addGrid({
             data: rows || [],
-            columns: columns(),
+            columns: columns(callbacks.canAppraise),
             tableId: 'majordomeInventoryTable',
             tableClass: 'table align-middle m-0',
             tbodyId: 'majordomeInventoryBody',

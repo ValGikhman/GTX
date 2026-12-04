@@ -10,6 +10,8 @@
     const progress = document.getElementById('pr-batch-progress');
     const progressBar = document.getElementById('pr-batch-progress-bar');
     const zip = document.getElementById('pr-batch-zip'), radius = document.getElementById('pr-batch-radius');
+    const multipleTab = document.getElementById('pr-multiple-tab');
+    const batchResults = document.getElementById('pr-batch-results');
     const $grid = $('#pr-batch-grid');
     const money = new Intl.NumberFormat('en-US', {style:'currency',currency:'USD',maximumFractionDigits:0});
     const printMoney = new Intl.NumberFormat('en-US', {style:'currency',currency:'USD'});
@@ -23,6 +25,7 @@
     const number = value => typeof value === 'number' && Number.isFinite(value);
     const vehicleSlug = name => (name || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
     function showError(message) { error.textContent = message; error.hidden = !message; }
+
     function busy() {
         file.disabled = parsing || running; run.disabled = parsing || running || !rows.length;
         stop.hidden = !running; stop.disabled = stopping;
@@ -238,6 +241,8 @@
     }
 
     function render() {
+        batchResults.hidden = !rows.length || !multipleTab.classList.contains('active');
+        if (batchResults.hidden) return;
         if ($grid.data('add-grid')) { $grid.addGrid('setData', rows, {preserveState:true}); return; }
         $grid.addGrid({data:rows, columns:[
             {field:'Run',title:'LANE',width:'8%',filterable:false},
@@ -286,17 +291,18 @@
         const previousFocus = document.activeElement;
         running=true; stopping=false; showError(''); busy(); render();
         try {
-            status.textContent = '';
             progress.setAttribute('aria-valuenow', '0');
             progressBar.style.width = '0%';
             progressMessage.textContent = 'Starting appraisal…';
             modal.show();
+            window.majordomeAppraisalQuota?.refresh(progressModal);
             for (let i=0;i<queue.length && !stopping;i++) {
                 progressMessage.textContent = `Appraising ${i + 1} of ${queue.length} · ${queue[i].Vehicle} · ${queue[i].Vin}`;
                 await appraise(queue[i]);
                 const percent = Math.round((i + 1) * 100 / queue.length);
                 progress.setAttribute('aria-valuenow', String(percent));
                 progressBar.style.width = `${percent}%`;
+                window.majordomeAppraisalQuota?.refresh(progressModal, stopping || i + 1 === queue.length);
             }
         } finally {
             running = false;
@@ -318,7 +324,7 @@
             if (!Array.isArray(parsed.vehicles) || !parsed.vehicles.length) throw new Error('No vehicles were found in this file.');
             rows=parsed.vehicles.map(row=>({Run:row.Run,Vin:row.Vin,Vehicle:row.Vehicle||'Vehicle · PDF page '+row.Page,Year:row.Year,Make:row.Make,Model:row.Model,Miles:row.Miles,Estimate:null,Maximum:null,Done:false,Status:row.Warning||'Ready',StatusTone:row.Warning?'danger':'info'}));
             parsing = false;
-            render(); status.textContent='';
+            render();
             document.getElementById('pr-pdf-drop-title').textContent = selected.name;
             document.getElementById('pr-pdf-drop-summary').textContent =
                 rows.length === 1 ? '1 vehicle imported' : `${rows.length} vehicles imported`;
@@ -329,7 +335,7 @@
             const importedRows = rows;
             importedRows.forEach(row => prepareMarketplaceLinks(row, importedRows));
         } catch (failure) { showError(failure.responseJSON && failure.responseJSON.message || failure.message || 'Could not read this file.'); }
-        finally { parsing=false;file.value='';busy(); }
+        finally { status.textContent='';parsing=false;file.value='';busy(); }
 
     }
     form.addEventListener('submit',event=>{event.preventDefault();return start();});
@@ -341,20 +347,11 @@
     $grid.on('click','button.pr-batch-retry',function(){const row=rows.find(row=>row.Vin===this.dataset.vin);if(row)start([row]);});
     $grid.on('click','button[data-marketplace-vin]',function(){const row=rows.find(row=>row.Vin===this.dataset.marketplaceVin);if(row)prepareMarketplaceLinks(row, rows);});
     [zip,radius].forEach(input=>input.addEventListener('input',()=>{if(running||parsing)return;rows.forEach(row=>{row.Done=false;row.Estimate=row.Maximum=null;row.Status='Ready';row.StatusTone='info';});if(rows.length)render();}));
-    const modeSwitch = document.getElementById('pr-multiple-mode');
-    function updateMode() {
-        const multiple = modeSwitch.checked;
-        const mode = multiple ? 'multiple' : 'individual';
-        document.getElementById('pr-individual-inputs').hidden = multiple;
-        form.hidden = !multiple;
-        document.querySelectorAll('[data-appraisal-scope]').forEach(scope => {
-            scope.hidden = scope.dataset.appraisalScope !== mode;
-        });
+    document.getElementById('pr-appraisal-tabs').addEventListener('shown.bs.tab', function (event) {
+        const multiple = event.target === multipleTab;
         document.getElementById('pr-individual-results').hidden = multiple;
-        document.getElementById('pr-batch-results').hidden = !multiple;
-        if (multiple && rows.length) render();
-    }
-    modeSwitch.addEventListener('change', updateMode);
-    updateMode();
+        if (multiple) render();
+        else batchResults.hidden = true;
+    });
     window.addEventListener('beforeunload',event=>{if(running){event.preventDefault();event.returnValue='';}});
 }(window.jQuery,window,document));

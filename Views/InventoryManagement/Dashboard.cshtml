@@ -116,7 +116,7 @@
                                 <canvas id="inventoryDashboardLocationCanvas" aria-hidden="true"></canvas>
                                 <div class="inventory-dashboard-donut-center">
                                     <span id="inventoryDashboardLocationTotal" class="inventory-dashboard-number">0</span>
-                                    <span id="inventoryDashboardLocationCenterLabel" class="inventory-dashboard-center-label">Vehicles</span>
+                                    <span id="inventoryDashboardLocationCenterLabel" class="inventory-dashboard-center-label">In stock</span>
                                 </div>
                             </div>
                             <div id="inventoryDashboardLocationLegend" class="inventory-dashboard-legend"></div>
@@ -136,7 +136,7 @@
                             <canvas id="inventoryDashboardTimeTermsCanvas" aria-hidden="true"></canvas>
                             <div class="inventory-dashboard-donut-center">
                                 <span id="inventoryDashboardTimeTermsTotal" class="inventory-dashboard-number">0</span>
-                                <span id="inventoryDashboardTimeTermsCenterLabel" class="inventory-dashboard-center-label">Vehicles</span>
+                                <span id="inventoryDashboardTimeTermsCenterLabel" class="inventory-dashboard-center-label">In stock</span>
                             </div>
                         </div>
                         <div id="inventoryDashboardTimeTermsLegend" class="inventory-dashboard-legend"></div>
@@ -668,6 +668,19 @@
 
             function getDashboardVehicles(data) {
                 return valueOf(data, "Vehicles", []) || [];
+            }
+
+            function getDashboardPeriodVehicles(data) {
+                return getDashboardVehicles(data).filter(function (vehicle) {
+                    if (!isDashboardVehicleCurrent(vehicle)) return false;
+
+                    // StatusEvents are already scoped to the period. Routine imports also log unchanged stock.
+                    const events = valueOf(vehicle, "StatusEvents", []) || [];
+                    return events.some(function (entry) {
+                        const status = getStatusCode(entry);
+                        return status === addedStatusCode || status === updatedStatusCode;
+                    });
+                });
             }
 
             function getDashboardStatusTrend(data) {
@@ -1355,12 +1368,8 @@
                 }
             }
 
-            function renderStatusBreakdown(data) {
+            function renderStatusBreakdown(data, currentTotal) {
                 const statuses = getDashboardStatuses(data);
-                // Current status counts already exclude sold vehicles.
-                const currentTotal = getDashboardCurrentStatuses(data).reduce(function (sum, status) {
-                    return sum + asNumber(valueOf(status, "VehicleCount", 0));
-                }, 0);
                 const graphTotal = statuses.reduce(function (sum, status) {
                     return sum + asNumber(valueOf(status, "VehicleCount", 0));
                 }, 0);
@@ -1444,27 +1453,28 @@
                 });
             }
 
-            function renderLocations(data) {
-                const locations = valueOf(data, "LocationCounts", []) || [];
+            function getDashboardLocations(vehicles) {
+                const counts = new Map();
+                vehicles.forEach(function (vehicle) {
+                    const code = normalizeLocationFilterCode(valueOf(vehicle, "LocationCode", ""));
+                    counts.set(code, (counts.get(code) || 0) + 1);
+                });
+                return Array.from(counts, function ([code, count]) {
+                    return { LocationCode: code, VehicleCount: count };
+                }).sort(function (left, right) {
+                    return right.VehicleCount - left.VehicleCount || left.LocationCode.localeCompare(right.LocationCode);
+                });
+            }
+
+            function renderLocations(locations, currentTotal) {
                 const total = locations.reduce(function (sum, location) {
                     return sum + asNumber(valueOf(location, "VehicleCount", 0));
                 }, 0);
-                clearMissingLocationFilter(locations);
-                let centerLocationCount = total;
-                let centerLocationLabel = "Vehicles";
-                if (activeLocationCode !== null) {
-                    const activeLocation = locations.find(function (location) {
-                        return normalizeLocationFilterCode(valueOf(location, "LocationCode", "N/A")) === activeLocationCode;
-                    });
-
-                    if (activeLocation) {
-                        centerLocationCount = asNumber(valueOf(activeLocation, "VehicleCount", 0));
-                        centerLocationLabel = normalizeLocationFilterCode(valueOf(activeLocation, "LocationCode", "N/A"));
-                    }
-                }
-
-                $("#inventoryDashboardLocationTotal").text(formatNumber(centerLocationCount));
-                $("#inventoryDashboardLocationCenterLabel").text(centerLocationLabel);
+                const activeLocation = locations.find(function (location) {
+                    return location.LocationCode === activeLocationCode;
+                });
+                $("#inventoryDashboardLocationTotal").text(formatNumber(activeLocation ? activeLocation.VehicleCount : currentTotal));
+                $("#inventoryDashboardLocationCenterLabel").text(activeLocation ? activeLocation.LocationCode : "In stock");
                 $("#inventoryDashboardLocationDonut")
                     .toggleClass("is-clickable", locations.length > 0)
                     .attr("role", locations.length > 0 ? "button" : null)
@@ -1550,10 +1560,9 @@
                 renderDashboard(currentDashboardDays);
             }
 
-            function renderTimeTerms(data) {
+            function renderTimeTerms(vehicles, currentTotal) {
                 const counts = {};
-                getDashboardVehicles(data).forEach(function (vehicle) {
-                    if (!isDashboardVehicleCurrent(vehicle)) return;
+                vehicles.forEach(function (vehicle) {
                     const key = vehicleTimeTermKey(vehicle);
                     if (key !== null) counts[key] = (counts[key] || 0) + 1;
                 });
@@ -1566,10 +1575,13 @@
                     };
                 });
                 const total = terms.reduce(function (sum, term) { return sum + term.count; }, 0);
-                const activeTerm = terms.find(function (term) { return term.key === activeTimeTermKey; });
+                const activeTerm = terms.find(function (term) {
+                    return term.key === activeTimeTermKey && term.count > 0;
+                });
+                if (!activeTerm) activeTimeTermKey = null;
 
-                $("#inventoryDashboardTimeTermsTotal").text(formatNumber(activeTerm ? activeTerm.count : total));
-                $("#inventoryDashboardTimeTermsCenterLabel").text(activeTerm ? activeTerm.label : "Vehicles");
+                $("#inventoryDashboardTimeTermsTotal").text(formatNumber(activeTerm ? activeTerm.count : currentTotal));
+                $("#inventoryDashboardTimeTermsCenterLabel").text(activeTerm ? activeTerm.label : "In stock");
                 $("#inventoryDashboardTimeTermsDonut")
                     .toggleClass("is-clickable", total > 0)
                     .attr("role", total > 0 ? "button" : null)
@@ -1593,6 +1605,7 @@
                     const $item = $("<button></button>")
                         .attr("type", "button")
                         .attr("data-time-term", term.key)
+                        .prop("disabled", term.count === 0)
                         .addClass("inventory-dashboard-legend-item")
                         .toggleClass("is-active", activeTimeTermKey === term.key)
                         .css("--dashboard-location-color", term.color);
@@ -2057,8 +2070,11 @@
                 };
             }
 
-            function renderStatusGrid(data) {
+            function renderStatusGrid(data, periodVehicles, locations) {
                 const vehicles = getDashboardVehicles(data);
+                const periodVehicleSet = activeLocationCode !== null || activeTimeTermKey !== null
+                    ? new Set(periodVehicles)
+                    : null;
                 const filteredVehicles = vehicles.filter(function (vehicle) {
                     const statusCodes = getVehicleStatusCodes(vehicle);
                     const isCurrent = isDashboardVehicleCurrent(vehicle);
@@ -2068,10 +2084,10 @@
                         statusMatched = dashboardVehicleMatchesTrendFilter(vehicle);
                     } else if (activeStatusCode === removedStatusCode) {
                         statusMatched = statusCodes.indexOf(removedStatusCode) !== -1;
-                    } else if (activeStatusCode === null) {
-                        statusMatched = isCurrent;
                     } else {
-                        statusMatched = isCurrent && statusCodes.indexOf(activeStatusCode) !== -1;
+                        statusMatched = isCurrent &&
+                            (activeStatusCode === null || statusCodes.includes(activeStatusCode)) &&
+                            (periodVehicleSet === null || periodVehicleSet.has(vehicle));
                     }
 
                     const locationMatched = activeTrendRange !== null ||
@@ -2100,7 +2116,7 @@
                     },
                     onSearchChange: function (detail) {
                         activeDashboardSearchText = dashboardText(detail && detail.term);
-                        renderDashboardFilterChips(dashboardFor(currentDashboardDays));
+                        renderDashboardFilterChips(data, locations);
                         if (window.gtxInventorySearch) {
                             window.gtxInventorySearch.writeStoredTerm(activeDashboardSearchText);
                         }
@@ -2339,7 +2355,7 @@
                 return null;
             }
 
-            function renderDashboardFilterChips(data) {
+            function renderDashboardFilterChips(data, locations) {
                 const $chips = $("#inventoryDashboardFilterChips").empty();
                 function addChip(key, label, color) {
                     $("<button>", {
@@ -2361,7 +2377,6 @@
                     addChip("status", dashboardStatusLabelFromCode(activeStatusCode, data), color);
                 }
                 if (activeLocationCode !== null) {
-                    const locations = valueOf(data, "LocationCounts", []) || [];
                     const index = locations.findIndex(function (location) {
                         return normalizeLocationFilterCode(valueOf(location, "LocationCode", "N/A")) === activeLocationCode;
                     });
@@ -2384,16 +2399,21 @@
                 const data = dashboardFor(days);
                 const start = formatDate(dashboardPeriodDate(data, "Start"));
                 const end = formatDate(dashboardPeriodDate(data, "End"));
+                const currentTotal = getDashboardCurrentStatuses(data).reduce(function (sum, status) {
+                    return sum + asNumber(valueOf(status, "VehicleCount", 0));
+                }, 0);
+                const periodVehicles = getDashboardPeriodVehicles(data);
+                const locations = showLocationTotals ? getDashboardLocations(periodVehicles) : [];
 
-                if (showLocationTotals) clearMissingLocationFilter(valueOf(data, "LocationCounts", []) || []);
+                if (showLocationTotals) clearMissingLocationFilter(locations);
                 clearMissingTrendFilter(data);
                 $("#inventoryDashboardRange").text(start && end ? `${start} - ${end}` : "");
-                renderStatusBreakdown(data);
+                renderStatusBreakdown(data, currentTotal);
                 renderStatusTrend(data);
-                if (showLocationTotals) renderLocations(data);
-                renderTimeTerms(data);
-                renderStatusGrid(data);
-                renderDashboardFilterChips(data);
+                if (showLocationTotals) renderLocations(locations, currentTotal);
+                renderTimeTerms(periodVehicles, currentTotal);
+                renderStatusGrid(data, periodVehicles, locations);
+                renderDashboardFilterChips(data, locations);
             }
 
             function loadDashboard(days, forceRefresh) {
@@ -2543,13 +2563,14 @@
                     });
                     $("#inventoryDashboardLocationDonut").on("click", function (event) {
                         if (dashboardChartsAvailable()) return;
-                        const locationCode = getClickedLocationCode(event, valueOf(dashboardFor(currentDashboardDays), "LocationCounts", []) || []);
+                        const locations = getDashboardLocations(getDashboardPeriodVehicles(dashboardFor(currentDashboardDays)));
+                        const locationCode = getClickedLocationCode(event, locations);
                         if (locationCode !== null) {
                             setActiveLocation(locationCode);
                         }
                     }).on("keydown", function (event) {
                         if (event.key !== "Enter" && event.key !== " ") return;
-                        const locations = valueOf(dashboardFor(currentDashboardDays), "LocationCounts", []) || [];
+                        const locations = getDashboardLocations(getDashboardPeriodVehicles(dashboardFor(currentDashboardDays)));
                         if (!locations.length) return;
 
                         event.preventDefault();
@@ -2561,8 +2582,11 @@
                 }
                 $("#inventoryDashboardTimeTermsDonut").on("keydown", function (event) {
                     if (event.key !== "Enter" && event.key !== " ") return;
+                    const firstTermKey = $("#inventoryDashboardTimeTermsLegend [data-time-term]:enabled").first().attr("data-time-term");
+                    if (!firstTermKey) return;
+
                     event.preventDefault();
-                    setActiveTimeTerm(activeTimeTermKey === null ? timeTerms[0].key : activeTimeTermKey);
+                    setActiveTimeTerm(activeTimeTermKey === null ? firstTermKey : activeTimeTermKey);
                 });
                 $("#inventoryDashboardFilterChips").on("click", "[data-filter-key]", function () {
                     const key = $(this).attr("data-filter-key");

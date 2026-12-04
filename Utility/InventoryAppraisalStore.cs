@@ -18,6 +18,32 @@ namespace GTX {
     }
 
     internal sealed class InventoryAppraisalStore : BaseService {
+        internal HashSet<(string Stock, string Vin)> ReadSavedVehicleKeys() {
+            using (var connection = new SqlConnection(connectionString))
+            using (var command = new SqlCommand("SELECT DISTINCT Stock, Vin FROM dbo.InventoryAppraisals;", connection)) {
+                connection.Open();
+                using (var reader = command.ExecuteReader()) {
+                    var keys = new HashSet<(string Stock, string Vin)>();
+                    while (reader.Read()) keys.Add((reader.GetString(0), reader.GetString(1)));
+                    return keys;
+                }
+            }
+        }
+
+        internal async Task<InventoryAppraisal> ReadLatestAsync(string stock, string vin) {
+            NormalizeVehicleKey(ref stock, ref vin);
+            using (var connection = new SqlConnection(connectionString))
+            using (var command = new SqlCommand(@"
+SELECT TOP (1) Id, AppraisedAtUtc, EstimatedPrice, SuggestedPrice, Miles, Zip, Radius, ReportJson
+FROM dbo.InventoryAppraisals
+WHERE Stock = @stock AND Vin = @vin
+ORDER BY AppraisedAtUtc DESC, Id DESC;", connection)) {
+                await connection.OpenAsync();
+                AddVehicleParameters(command, stock, vin);
+                return await ReadSingleReportAsync(command);
+            }
+        }
+
         public async Task<InventoryAppraisal[]> GetOrCreateAsync(string stock, string vin, bool requested, long? latestId, Func<Task<InventoryAppraisal>> quote) {
             NormalizeVehicleKey(ref stock, ref vin);
             if (quote == null) throw new ArgumentNullException(nameof(quote));
@@ -136,12 +162,16 @@ WHERE Stock = @stock AND Vin = @vin AND Miles = @miles AND Zip = @zip AND Radius
 ORDER BY AppraisedAtUtc DESC, Id DESC;", connection)) {
                 AddVehicleParameters(command, stock, vin);
                 AddScopeParameters(command, miles, zip, radius);
-                using (var reader = await command.ExecuteReaderAsync(CommandBehavior.SingleRow)) {
-                    if (!await reader.ReadAsync()) return null;
-                    var report = ReadAppraisal(reader);
-                    report.ReportJson = reader.GetString(7);
-                    return report;
-                }
+                return await ReadSingleReportAsync(command);
+            }
+        }
+
+        private static async Task<InventoryAppraisal> ReadSingleReportAsync(SqlCommand command) {
+            using (var reader = await command.ExecuteReaderAsync(CommandBehavior.SingleRow)) {
+                if (!await reader.ReadAsync()) return null;
+                var report = ReadAppraisal(reader);
+                report.ReportJson = reader.IsDBNull(7) ? null : reader.GetString(7);
+                return report;
             }
         }
 
