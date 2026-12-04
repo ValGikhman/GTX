@@ -377,10 +377,13 @@
                     <div id="marketCheckQuotaDetail" class="kpi-sub d-flex flex-column align-items-start gap-2 mt-2"
                          aria-live="polite" aria-atomic="true">Loading MarketCheck quota...</div>
                     <div class="kpi-sub mt-2">From the latest MarketCheck response with quota data.</div>
+                    <div id="marketCheckQuotaLiveError" class="small text-danger mt-2" role="alert" hidden></div>
                     <div class="health-refresh-actions health-refresh-actions-single pt-4 mt-auto">
+                        <div id="marketCheckQuotaToken" hidden>@Html.AntiForgeryToken()</div>
                         <button type="button" id="btnRefreshMarketCheckQuota" class="btn btn-sm btn-gradient shadow-sm">
-                            <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>Refresh count
+                            <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i><span id="marketCheckQuotaButtonLabel">Refresh count</span>
                         </button>
+                        <div id="marketCheckQuotaCheckCost" class="kpi-sub mt-2" hidden>Uses 1 MarketCheck call. Data fees may apply.</div>
                     </div>
                 </div>
             </div>
@@ -402,6 +405,7 @@
     let pollTimer = null;
     let healthRequest = null;
     let disposed = false;
+    let marketCheckCanCheckLive = false;
 
     function setHealthValue($target, value, state) {
         if (!$target.length) return;
@@ -792,25 +796,39 @@
         return healthRequest;
     }
 
-    function refreshMarketCheckQuota() {
+    function refreshMarketCheckQuota(live = false) {
         const $button = $("#btnRefreshMarketCheckQuota");
         if (!$button.length || $button.prop("disabled")) return;
         const originalHtml = $button.html();
         const $marketCheckCount = $("#marketCheckQuotaCount");
         const $marketCheckDetail = $("#marketCheckQuotaDetail");
+        const $liveError = $("#marketCheckQuotaLiveError");
         $button.prop("disabled", true)
-            .html('<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Refreshing...');
-        $marketCheckDetail.text("Loading MarketCheck quota...");
+            .html('<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Checking...');
+        $liveError.prop("hidden", true);
+
+        function showQuotaError(message, state) {
+            if (live) {
+                $liveError.text(message).prop("hidden", false);
+                return;
+            }
+            setHealthValue($marketCheckCount, null, state);
+            $marketCheckDetail.text(message);
+        }
 
         $.ajax({
-            url: '@Url.Action("MarketCheckQuota", "Health")',
+            url: live ? '@Url.Action("MarketCheckQuotaRefresh", "Health")' : '@Url.Action("MarketCheckQuota", "Health")',
+            method: live ? "POST" : "GET",
+            data: live ? { __RequestVerificationToken: $("#marketCheckQuotaToken input[name='__RequestVerificationToken']").val() } : undefined,
             cache: false,
             dataType: "json",
-            timeout: 10000
+            timeout: live ? 25000 : 10000
         }).done(function (data) {
+            if (!live) marketCheckCanCheckLive = data?.Status === "ok" && data.Quota?.CanCheckLive === true;
             if (!data || data.Status !== "ok" || !data.Quota) {
-                setHealthValue($marketCheckCount, null);
-                $marketCheckDetail.text(data && data.Status === "unconfigured" ? "AutoDealer.dev appraisal is not configured." : "Could not read quota from AutoDealer.dev.");
+                showQuotaError(data?.Status === "busy" ? "Another live balance check is in progress."
+                    : data?.Status === "unconfigured" ? "AutoDealer.dev appraisal is not configured."
+                    : live ? "A current MarketCheck balance was unavailable." : "Could not read quota from AutoDealer.dev.");
                 return;
             }
 
@@ -818,13 +836,12 @@
             const reset = parseNetDate(quota.ResetAt);
             const observed = parseNetDate(quota.ObservedAt);
             if (reset && reset <= new Date()) {
-                setHealthValue($marketCheckCount, null, "waiting");
-                $marketCheckDetail.text("The previous quota window ended. Waiting for a new MarketCheck response.");
+                showQuotaError("The previous quota window ended. Waiting for a new MarketCheck response.", "waiting");
                 return;
             }
             if (quota.Remaining == null) {
-                setHealthValue($marketCheckCount, null, observed ? "unavailable" : "waiting");
-                $marketCheckDetail.text(observed ? "MarketCheck did not report a remaining call count." : "No MarketCheck quota headers have been captured yet.");
+                showQuotaError(observed ? "MarketCheck did not report a remaining call count." : "No MarketCheck quota headers have been captured yet.",
+                    observed ? "unavailable" : "waiting");
                 return;
             }
             $marketCheckCount.text(Number(quota.Remaining).toLocaleString("en-US"));
@@ -846,10 +863,12 @@
                     }), tone);
             }
         }).fail(function () {
-            setHealthValue($marketCheckCount, null);
-            $marketCheckDetail.text("Could not load the MarketCheck quota.");
+            if (!live) marketCheckCanCheckLive = false;
+            showQuotaError(live ? "The live balance check failed." : "Could not load the MarketCheck quota.");
         }).always(function () {
             $button.prop("disabled", false).html(originalHtml);
+            $("#marketCheckQuotaButtonLabel").text(marketCheckCanCheckLive ? "Check live balance" : "Refresh count");
+            $("#marketCheckQuotaCheckCost").prop("hidden", !marketCheckCanCheckLive);
         });
     }
 
@@ -944,7 +963,7 @@
         refreshRemoveBgBalance();
         $("#btnRefreshCloudflareBucket").on("click", refreshCloudflareBucketStats);
         refreshCloudflareBucketStats();
-        $("#btnRefreshMarketCheckQuota").on("click", refreshMarketCheckQuota);
+        $("#btnRefreshMarketCheckQuota").on("click", function () { refreshMarketCheckQuota(marketCheckCanCheckLive); });
         refreshMarketCheckQuota();
 
         $(document).on("visibilitychange.health", function () {

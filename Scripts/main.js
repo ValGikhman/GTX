@@ -171,7 +171,7 @@
     });
 
     document.addEventListener("click", function (event) {
-        const trigger = event.target && event.target.closest ? event.target.closest(".copyable-trigger") : null;
+        const trigger = event.target && event.target.closest ? event.target.closest(".copyable .copyable-trigger") : null;
         if (!trigger) return;
 
         event.preventDefault();

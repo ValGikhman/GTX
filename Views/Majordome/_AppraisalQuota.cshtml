@@ -1,13 +1,30 @@
 @model string
+@{
+    var canCheckLive = Equals(ViewData["CanCheckLiveQuota"], true);
+}
 
-<div class="flex-wrap align-items-center gap-3 rounded-3 border bg-body-tertiary px-3 py-2 @Model"
-     data-appraisal-quota-url="@Url.Action("AppraisalQuota", "Majordome")" role="status" hidden>
+<div class="@(canCheckLive ? "d-flex" : "") flex-wrap align-items-center gap-3 rounded-3 border bg-body-tertiary px-3 py-2 @Model"
+     data-appraisal-quota-url="@Url.Action("AppraisalQuota", "Majordome")"
+     data-appraisal-live-quota-url="@(canCheckLive ? Url.Action("AppraisalQuotaRefresh", "Majordome") : null)" hidden="@(!canCheckLive)">
     <span class="d-inline-flex align-items-center justify-content-center rounded-2 bg-primary-subtle text-primary-emphasis p-2" aria-hidden="true">
         <i class="bi bi-speedometer2"></i>
     </span>
     <div class="flex-grow-1">
         <div class="small fw-semibold">MarketCheck calls remaining</div>
-        <div class="small text-body-secondary" data-appraisal-quota-detail></div>
+        <div class="small text-body-secondary" data-appraisal-quota-detail role="status" hidden></div>
     </div>
-    <span class="badge rounded-pill fs-6 px-3 py-2" data-appraisal-quota-value></span>
+    <div class="d-inline-flex align-items-center rounded-pill" data-appraisal-quota-badge>
+        <span class="badge fs-6 text-reset py-2 ps-3 @(canCheckLive ? "pe-1" : "pe-3")" data-appraisal-quota-value hidden></span>
+        @if (canCheckLive)
+        {
+            <button type="button" class="copyable-trigger ms-0 me-2" data-appraisal-live-quota-check
+                    title="Refresh last reported balance" aria-label="Refresh last reported balance">
+                <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+            </button>
+        }
+    </div>
+    @if (canCheckLive)
+    {
+        <div class="small text-danger w-100" data-appraisal-live-quota-error role="alert" hidden></div>
+    }
 </div>
