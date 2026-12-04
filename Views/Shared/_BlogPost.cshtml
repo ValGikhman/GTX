@@ -44,14 +44,15 @@
                         foreach (var p in Model)
                         {
                             var safeMediaUrl = p.SafeMediaUrl;
-                            var mediaKind = string.IsNullOrWhiteSpace(safeMediaUrl) ? "None" : p.VideoContentType != null ? "Video" : "Image";
+                            var mediaKind = string.IsNullOrWhiteSpace(safeMediaUrl) ? "None"
+                                : p.VideoContentType != null || p.VideoEmbed != null ? "Video" : "Image";
                             <tr data-grid-row="true" data-published="@(p.IsPublished ? "1" : "0")">
                                 <td data-media-kind="@mediaKind">
                                     @if (mediaKind == "Video")
                                     {
-                                        <span class="badge gtx-palette-badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle">
-                                            <i class="bi bi-play-btn me-1" aria-hidden="true"></i>Video
-                                        </span>
+                                        <div class="position-relative rounded-2 border overflow-hidden" style="width:90px;height:60px;" role="img" aria-label="Video">
+                                            @Html.Partial("_BlogVideoThumbnail", p)
+                                        </div>
                                     }
                                     else if (mediaKind == "Image")
                                     {
