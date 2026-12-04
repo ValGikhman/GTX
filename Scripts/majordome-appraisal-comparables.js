@@ -17,7 +17,7 @@
             if (!/^https?:\/\//i.test(String(value || ''))) return 'No listing URL';
             const url = new URL(value);
             if (url.username || url.password || !/^https?:$/.test(url.protocol)) return 'No listing URL';
-            return $('<a>', { class: 'btn btn-gradient-grey border-0 shadow appraisal-listing-button', href: url.href, target: '_blank', rel: 'noopener noreferrer', text: 'View' })[0].outerHTML;
+            return $('<a>', { class: 'btn btn-gradient-grey light-gradient-action border-0 shadow appraisal-listing-button', href: url.href, target: '_blank', rel: 'noopener noreferrer', text: 'View' })[0].outerHTML;
         } catch (_) {
             return 'No listing URL';
         }

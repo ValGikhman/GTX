@@ -25,6 +25,16 @@
         <div class="marketing-section-label">
             <span id="appraisal-controls-label">Vehicle pricing</span>
         </div>
+        <nav class="nav nav-tabs no-wrap-group majordome-tabs mb-2" id="pr-appraisal-tabs" role="tablist" aria-label="Appraisal mode">
+            <button type="button" class="btn btn-gradient-grey text-shadow-small active" id="pr-individual-tab" role="tab"
+                    data-bs-toggle="tab" data-bs-target="#pr-individual-inputs" aria-controls="pr-individual-inputs" aria-selected="true">
+                Individual
+            </button>
+            <button type="button" class="btn btn-gradient-grey text-shadow-small" id="pr-multiple-tab" role="tab"
+                    data-bs-toggle="tab" data-bs-target="#pr-multiple-inputs" aria-controls="pr-multiple-inputs" aria-selected="false" tabindex="-1">
+                Multiple
+            </button>
+        </nav>
         <section class="vin-decoder-console" aria-labelledby="appraisal-controls-label">
             @Html.Partial("_BatchAppraisalControls")
         </section>
@@ -159,9 +169,7 @@
                     <span class="pr-batch-heading-icon" aria-hidden="true"><i class="bi bi-collection-fill"></i></span>
                     <div><span class="pr-batch-eyebrow">Batch appraisal</span><h2>Auction shortlist</h2></div>
                 </div>
-                <span id="pr-batch-status" role="status" aria-live="polite"></span>
             </header>
-            <div id="pr-batch-error" class="alert alert-danger" role="alert" hidden></div>
             <div id="pr-batch-grid" class="gtx-admin-add-grid"></div>
         </section>
     </section>
@@ -179,6 +187,7 @@
                 <div id="pr-batch-progress" class="progress" role="progressbar" aria-label="Vehicles processed" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
                     <div id="pr-batch-progress-bar" class="progress-bar progress-bar-striped progress-bar-animated" style="width: 0%"></div>
                 </div>
+                @Html.Partial("_AppraisalQuota", "mt-3")
             </div>
             <div class="modal-footer">
                 <button type="button" id="pr-batch-stop" class="btn btn-outline-secondary">Stop after current</button>
@@ -188,6 +197,7 @@
 </div>
 
 @section scripts {
+    <script src="@Url.Content("~/Scripts/majordome-appraisal-quota.js")?v=@(System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/majordome-appraisal-quota.js")).Ticks)"></script>
     <script src="@Url.Content("~/Scripts/majordome-appraisal-batch.js")?v=@(System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/majordome-appraisal-batch.js")).Ticks)"></script>
     <script src="@Url.Content("~/Scripts/majordome-appraisal-bid.js")?v=@(System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/majordome-appraisal-bid.js")).Ticks)"></script>
     <script src="@Url.Content("~/Scripts/majordome-appraisal-comparables.js")?v=@(System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/majordome-appraisal-comparables.js")).Ticks)"></script>

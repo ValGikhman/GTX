@@ -1,0 +1,13 @@
+@model string
+
+<div class="flex-wrap align-items-center gap-3 rounded-3 border bg-body-tertiary px-3 py-2 @Model"
+     data-appraisal-quota-url="@Url.Action("AppraisalQuota", "Majordome")" role="status" hidden>
+    <span class="d-inline-flex align-items-center justify-content-center rounded-2 bg-primary-subtle text-primary-emphasis p-2" aria-hidden="true">
+        <i class="bi bi-speedometer2"></i>
+    </span>
+    <div class="flex-grow-1">
+        <div class="small fw-semibold">MarketCheck calls remaining</div>
+        <div class="small text-body-secondary" data-appraisal-quota-detail></div>
+    </div>
+    <span class="badge rounded-pill fs-6 px-3 py-2" data-appraisal-quota-value></span>
+</div>

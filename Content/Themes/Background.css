@@ -219,7 +219,7 @@ html[data-background-theme="dark"] :is(
     .majordome-management-add-grid,
     .majordome-inventory-grid-style
 ) .pg-grid-table > thead,
-html[data-background-theme="dark"] .majordome-workspace > #myTab {
+html[data-background-theme="dark"] .majordome-tabs {
     --gtx-addgrid-header-background: var(--gtx-palette-header-background);
     --gtx-addgrid-header-ink: var(--gtx-palette-header-ink);
 }
@@ -755,8 +755,7 @@ html[data-background-theme="dark"] .gtx-status-switch > .form-check-input {
     }
 }
 
-html[data-background-theme="dark"] .gtx-status-switch > .form-check-input:checked,
-html[data-background-theme] #pr-multiple-mode {
+html[data-background-theme="dark"] .gtx-status-switch > .form-check-input:checked {
     --bs-form-switch-bg: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%23fff'/%3e%3c/svg%3e");
     background-image: var(--bs-form-switch-bg);
 }
@@ -765,37 +764,28 @@ html[data-background-theme="dark"] .gtx-status-switch > .form-check-input:checke
     background-position: right center;
 }
 
-/* The appraisal switch selects between two modes. */
-html[data-background-theme="dark"] :is(.form-switch, .gtx-status-switch) .form-check-input:not(:checked):where(:not(#pr-multiple-mode)) {
+html[data-background-theme="dark"] :is(.form-switch, .gtx-status-switch) .form-check-input:not(:checked) {
     background-color: transparent;
     border-color: #6c7889;
     background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='2.25' fill='none' stroke='%23808da0' stroke-width='1.25'/%3e%3c/svg%3e");
 }
 
-html[data-background-theme="dark"] :is(.form-switch, .gtx-status-switch) .form-check-input:checked,
-html[data-background-theme] #pr-multiple-mode {
+html[data-background-theme="dark"] :is(.form-switch, .gtx-status-switch) .form-check-input:checked {
     background-color: var(--gtx-palette-tint-color);
     border-color: var(--gtx-palette-tint-color);
     border-color: color-mix(in srgb, var(--gtx-palette-tint-color) 56%, white);
 }
 
-html.theme-silver[data-background-theme="dark"] :is(.form-switch, .gtx-status-switch) .form-check-input:checked,
-html.theme-silver[data-background-theme] #pr-multiple-mode {
+html.theme-silver[data-background-theme="dark"] :is(.form-switch, .gtx-status-switch) .form-check-input:checked {
     --bs-form-switch-bg: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%23111827'/%3e%3c/svg%3e");
 }
 
-html[data-background-theme="dark"] :is(.form-switch, .gtx-status-switch) .form-check-input:focus,
-html[data-background-theme] #pr-multiple-mode:focus {
+html[data-background-theme="dark"] :is(.form-switch, .gtx-status-switch) .form-check-input:focus {
     box-shadow: none;
 }
 
 html[data-background-theme="dark"] :is(.form-switch, .gtx-status-switch) .form-check-input:focus-visible {
     outline: 2px solid var(--gtx-dark-field-placeholder);
-    outline-offset: 2px;
-}
-
-html[data-background-theme] #pr-multiple-mode:focus-visible {
-    outline: 2px solid var(--bs-body-color);
     outline-offset: 2px;
 }
 
@@ -1236,7 +1226,7 @@ html[data-background-theme="dark"] .nav.nav-tabs :is(.nav-link, .btn[role="tab"]
 html[data-background-theme] body :is(
     .header .btn.light-gradient-action,
     #mobileMenuOffcanvas .btn.light-gradient-action,
-    #myTab > .btn[role="tab"].active,
+    .majordome-tabs > .btn[role="tab"].active,
     .majordome-inventory-actions-toggle,
     #majordomeInventoryDecodeVin,
     .pg-action-cell .btn
@@ -1287,7 +1277,7 @@ html[data-background-theme="dark"] body .btn:is([data-button-tone="danger"], [da
 html[data-background-theme] body :is(
     .header .btn.light-gradient-action,
     #mobileMenuOffcanvas .btn.light-gradient-action,
-    #myTab > .btn[role="tab"].active,
+    .majordome-tabs > .btn[role="tab"].active,
     .majordome-inventory-actions-toggle,
     #majordomeInventoryDecodeVin,
     .pg-action-cell .btn

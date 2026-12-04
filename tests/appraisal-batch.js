@@ -20,9 +20,12 @@ async function scenario(failFirst, extension = 'pdf', mileages = [[116589, 15000
     const nodes = {};
     for (const id of ['pr-batch-inputs', 'pr-pdf-file', 'pr-pdf-drop', 'pr-batch-status', 'pr-batch-error',
         'pr-batch-run', 'pr-batch-stop', 'pr-batch-zip', 'pr-batch-radius', 'pr-individual-inputs',
-        'pr-individual-results', 'pr-batch-results']) nodes[id] = node();
-    const modeSwitch = nodes['pr-multiple-mode'] = node({ checked: false });
-    const scopes = ['individual', 'multiple'].map(appraisalScope => node({ dataset: { appraisalScope } }));
+        'pr-multiple-inputs', 'pr-individual-results', 'pr-batch-results', 'pr-appraisal-tabs',
+        'pr-individual-tab', 'pr-multiple-tab']) nodes[id] = node({ id });
+    nodes['pr-batch-results'].hidden = true;
+    const tabs = nodes['pr-appraisal-tabs'];
+    let multipleActive = false;
+    nodes['pr-multiple-tab'].classList.contains = name => name === 'active' && multipleActive;
     const form = nodes['pr-batch-inputs'];
     form.dataset = { parseUrl: 'parse', appraiseUrl: 'appraise', decodeUrl: 'decode', cargurusLogo: '/Content/images/cargurus.svg' };
     form.reportValidity = () => true;
@@ -40,11 +43,12 @@ async function scenario(failFirst, extension = 'pdf', mileages = [[116589, 15000
     let releaseFirstDecode;
     const firstDecode = new Promise(resolve => { releaseFirstDecode = resolve; });
     const decodeCalls = [], calls = [], progressSteps = [];
-    let progressVisible = false, rows = [], columns = [], ready = false, active = 0, maxActive = 0;
+    let progressVisible = false, rows = [], columns = [], ready = false, active = 0, maxActive = 0, gridRenders = 0;
     let activeDecodes = 0, maxActiveDecodes = 0, retiredRows, staleRender = false, parseCalls = 0;
     const grid = {
         data() { return ready; },
         addGrid(argument, data) {
+            gridRenders++;
             if (typeof argument === 'object') { ready = true; rows = argument.data; columns = argument.columns; }
             else if (argument === 'setData') { if (retiredRows && data === retiredRows) staleRender = true; rows = data; }
             return this;
@@ -63,6 +67,7 @@ async function scenario(failFirst, extension = 'pdf', mileages = [[116589, 15000
         }
         assert.ok(options.url === 'parse' || options.data.__RequestVerificationToken === 'token');
         if (options.url === 'parse') {
+            if (options.data.get('file').name === 'empty.' + extension) return { vehicles: [] };
             const vehicles = [
                 // Wrong import fields ensure marketplace searches use the decoded VIN.
                 { Vin: lexusVin, Miles: lexusMiles, Vehicle: '2000 Toyota Wrong', Year: '2000', Make: 'Toyota', Model: 'Wrong' },
@@ -96,42 +101,63 @@ async function scenario(failFirst, extension = 'pdf', mileages = [[116589, 15000
         return { marketCheckRetailUsd: 16000, maximumHammerBidUsd: 10500, message: 'Complete' };
     };
     const window = { jQuery: $, bootstrap: { Modal: { getOrCreateInstance() { return { show() { progressVisible = true; }, hide() { progressVisible = false; } }; } } }, addEventListener() {} };
-    const document = { getElementById: id => nodes[id], querySelectorAll: selector => selector === '[data-appraisal-scope]' ? scopes : [] };
+    const document = { getElementById: id => nodes[id] };
     vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../Scripts/majordome-appraisal-batch.js'), 'utf8'),
         { window, document, Intl, FormData, URLSearchParams, console });
-    function assertMode(multiple) {
-        assert.equal(nodes['pr-individual-inputs'].hidden, multiple);
+    function assertMode(multiple, hasVehicles = false) {
         assert.equal(nodes['pr-individual-results'].hidden, multiple);
-        assert.equal(scopes[0].hidden, multiple);
-        assert.equal(form.hidden, !multiple);
-        assert.equal(nodes['pr-batch-results'].hidden, !multiple);
-        assert.equal(scopes[1].hidden, !multiple);
+        assert.equal(nodes['pr-batch-results'].hidden, !multiple || !hasVehicles);
+        for (const id of ['pr-individual-inputs', 'pr-multiple-inputs', 'pr-batch-inputs']) {
+            assert.equal(nodes[id].hidden, false, 'Bootstrap owns input panel visibility');
+        }
+    }
+    function showTab(multiple, hasVehicles = false) {
+        multipleActive = multiple;
+        const id = multiple ? 'pr-multiple-tab' : 'pr-individual-tab';
+        tabs.handlers['shown.bs.tab']({ target: nodes[id] });
+        assertMode(multiple, hasVehicles);
     }
     assertMode(false);
-    modeSwitch.checked = true;
-    modeSwitch.handlers.change();
+    showTab(true);
+    assert.equal(gridRenders, 0, 'Opening Multiple with no vehicles does not render a grid');
+    nodes['pr-pdf-file'].files = [new File(['no vehicles'], 'empty.' + extension)];
+    const emptyImport = nodes['pr-pdf-file'].handlers.change();
     assertMode(true);
+    assert.match(nodes['pr-batch-status'].textContent, /^Reading /);
+    await emptyImport;
+    assertMode(true);
+    assert.equal(nodes['pr-batch-status'].textContent, '');
+    assert.equal(nodes['pr-batch-error'].hidden, false);
+    assert.equal(nodes['pr-batch-error'].textContent, 'No vehicles were found in this file.');
+    assert.equal(gridRenders, 0);
     const actions = row => columns.find(column => column.field === 'Actions').template(row);
     const marketplace = (row, hostname) => [...actions(row).matchAll(/href="([^"]+)"/g)]
         .map(match => new URL(match[1].replaceAll('&amp;', '&'))).find(url => url.hostname === hostname);
     nodes['pr-pdf-file'].files = [new File(['%PDF-test'], 'all.' + extension, { type: extension === 'csv' ? 'text/csv' : 'application/pdf' })];
-    await nodes['pr-pdf-file'].handlers.change();
+    const firstImport = nodes['pr-pdf-file'].handlers.change();
+    showTab(false);
+    await firstImport;
+    assertMode(false, true);
+    assert.equal(gridRenders, 0, 'An import completed on Individual waits to render until Multiple opens');
+    showTab(true, true);
     assert.equal(calls.length, 0, 'Uploading must not trigger appraisals');
     assert.equal(rows.length, 4, 'Uploading must populate the grid');
     assert.equal(nodes['pr-pdf-drop-title'].textContent, 'all.' + extension);
     assert.equal(nodes['pr-pdf-drop-summary'].textContent, '4 vehicles imported');
     assert.equal(nodes['pr-pdf-drop-badge'].hidden, false);
     const firstRows = rows;
-    modeSwitch.checked = false;
-    modeSwitch.handlers.change();
-    assertMode(false);
-    modeSwitch.checked = true;
-    modeSwitch.handlers.change();
-    assertMode(true);
+    const rendersBeforeSwitch = gridRenders;
+    showTab(false);
+    assert.equal(gridRenders, rendersBeforeSwitch, 'The individual tab does not rerender the batch');
+    showTab(true, true);
+    assert.equal(gridRenders, rendersBeforeSwitch + 1, 'Showing the multiple tab refreshes the visible grid');
     assert.equal(rows, firstRows, 'Switching modes preserves the imported batch');
     assert.equal(marketplace(firstRows[0], 'www.cars.com'), undefined, 'No guessed Cars.com link before VIN decoding');
     assert.equal(marketplace(firstRows[0], 'www.cargurus.com'), undefined, 'No guessed CarGurus link before VIN decoding');
     await waitFor(() => decodeCalls.includes(lexusVin), 'VIN decoding must start after parsing');
+    await nodes['pr-pdf-drop'].handlers.drop({ preventDefault() {}, dataTransfer: { files: [new File(['no vehicles'], 'empty.' + extension)] } });
+    assertMode(true, true);
+    assert.equal(rows, firstRows, 'An empty replacement keeps the last imported batch');
     await nodes['pr-pdf-drop'].handlers.drop({ preventDefault() {}, dataTransfer: { files: [new File(['replacement'], 'replacement.' + extension)] } });
     assert.equal(nodes['pr-pdf-drop-title'].textContent, 'replacement.' + extension);
     assert.equal(calls.length, 0, 'Replacing a file must not trigger appraisals');
@@ -205,6 +231,12 @@ async function scenario(failFirst, extension = 'pdf', mileages = [[116589, 15000
         assert.equal(rows[1].Done, true);
         assert.equal(rows[2].Status, 'Mileage missing or invalid in file; skipped');
     }
+    const completedRows = rows;
+    const appraisalCount = calls.length;
+    showTab(false);
+    showTab(true, true);
+    assert.equal(rows, completedRows, 'Switching tabs keeps the processed batch');
+    assert.equal(calls.length, appraisalCount, 'Switching tabs does not request appraisals');
 }
 const watchdog = setTimeout(() => {
     console.error('Batch regression did not complete; import or decoding may be blocking.');
