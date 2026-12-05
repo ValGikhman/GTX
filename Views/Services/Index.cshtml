@@ -77,7 +77,7 @@
                                        required="@(service.Enabled && field.RequiredWhenEnabled)" data-required-when-enabled="@(field.RequiredWhenEnabled ? "true" : "false")"
                                        autocomplete="off" spellcheck="false" autocapitalize="off" />
                                     if (field.Type == "ftp-feed") {
-                                        <div class="form-text">Use an ftp:// folder ending in / for the dated export, or enter the agreed CSV file URL. The connection uses TLS.</div>
+                                        <div class="form-text">Enter an ftp:// folder ending in / or a CSV URL in that folder. AutoRaptor receives vehicles.csv over TLS.</div>
                                     }
                                 }
                             </div>

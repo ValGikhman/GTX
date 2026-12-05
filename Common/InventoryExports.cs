@@ -63,13 +63,16 @@ namespace GTX.Common
         private static readonly Regex SafeStockLabel = new Regex(@"\A[A-Za-z0-9_-]+\z");
         private static readonly Regex HtmlTags = new Regex(@"<!--[\s\S]*?-->|<(?:[^<>""']|""[^""]*""|'[^']*')+>");
         private static readonly Regex RepeatedSpaces = new Regex(" {2,}");
+        private static readonly Regex DescriptionSentenceEnd = new Regex(@"[.!?]+[""')\]]*(?= |$)");
+        private static readonly Regex DescriptionAbbreviation = new Regex(
+            @"\b(?:(?:Mr|Mrs|Ms|Dr|St|No|vs)\.|(?:[A-Za-z]\.){2,})\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         public string DisplayName => "AutoRaptor";
         public string ContentType => "text/csv; charset=us-ascii";
 
         public string GetFileName(DateTime date)
         {
-            return "Autorapter-" + date.ToString("yyyy-MM-dd", FeedCulture) + ".CSV";
+            return "vehicles.csv";
         }
 
         public byte[] Create(string dealerId, IEnumerable<InventoryExportVehicle> vehicles)
@@ -146,7 +149,7 @@ namespace GTX.Common
                 string.Empty, // base_retail_price (MSRP)
                 string.Empty, // invoice_price
                 string.Empty, // destination_charge
-                string.Empty, // new_or_used
+                "used", // new_or_used
                 string.Empty, // is_new
                 string.Empty, // is_used
                 Description(vehicle.Story?.HtmlContent),
@@ -179,8 +182,23 @@ namespace GTX.Common
 
         private static string Description(string html)
         {
+            const int maxLength = 255;
             var safeHtml = SecuritySanitizer.SanitizeRichHtml(html);
-            return FeedText(HttpUtility.HtmlDecode(HtmlTags.Replace(safeHtml, " ")), 255);
+            var description = NormalizeFeedText(HttpUtility.HtmlDecode(HtmlTags.Replace(safeHtml, " ")));
+            if (description.Length <= maxLength) return description;
+
+            var sentenceEnd = 0;
+            foreach (Match match in DescriptionSentenceEnd.Matches(description))
+            {
+                var end = match.Index + match.Length;
+                if (end > maxLength) break;
+                if (match.Value == "." && DescriptionAbbreviation.IsMatch(description.Substring(0, end))) continue;
+                sentenceEnd = end;
+            }
+
+            if (sentenceEnd > 0) return description.Substring(0, sentenceEnd);
+            var wordEnd = description.LastIndexOf(' ', maxLength);
+            return description.Substring(0, wordEnd > 0 ? wordEnd : maxLength);
         }
 
         private static string Transmission(Vehicle vehicle)
@@ -195,6 +213,12 @@ namespace GTX.Common
         }
 
         private static string FeedText(string value, int maxLength)
+        {
+            var result = NormalizeFeedText(value);
+            return result.Length > maxLength ? result.Substring(0, maxLength).TrimEnd() : result;
+        }
+
+        private static string NormalizeFeedText(string value)
         {
             if (string.IsNullOrWhiteSpace(value)) return string.Empty;
 
@@ -211,8 +235,7 @@ namespace GTX.Common
                 else if (!char.IsControl(character)) text.Append(character);
             }
 
-            var result = RepeatedSpaces.Replace(text.ToString(), " ").Trim();
-            return result.Length > maxLength ? result.Substring(0, maxLength).TrimEnd() : result;
+            return RepeatedSpaces.Replace(text.ToString(), " ").Trim();
         }
 
         private static string PublicUrl(string value)
