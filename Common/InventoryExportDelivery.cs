@@ -26,6 +26,10 @@ namespace GTX.Common {
                 string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password) ||
                 !TryParseFeedUrl(ServiceConfiguration.Get(prefix + "FeedUrl"), out var feedUrl)) return null;
 
+            // Keep existing AutoRaptor destinations while using the filename their import watches.
+            if (provider == InventoryExportProvider.AutoRaptor && !feedUrl.AbsolutePath.EndsWith("/", StringComparison.Ordinal))
+                feedUrl = new Uri(feedUrl, ".");
+
             return new InventoryExportDelivery(feedUrl, username.Trim(), password);
         }
 
