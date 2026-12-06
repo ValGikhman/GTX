@@ -51,8 +51,13 @@ function setup(canAppraise = true) {
                     attributes.set(name, value);
                     return this;
                 },
-                empty() { return this; },
-                append() { return this; },
+                data(name) { return name === 'add-grid' ? this.grid : undefined; },
+                addGrid(options, rows) {
+                    if (options === 'destroy') this.grid = undefined;
+                    else if (options === 'setData') this.grid.data = rows;
+                    else this.grid = options;
+                    return this;
+                },
                 val() { return 'form-token'; }
             });
         }
@@ -64,6 +69,7 @@ function setup(canAppraise = true) {
     const confirmation = jquery('#majordomePriceHistoryAppraisalConfirm');
     const confirm = jquery('#majordomePriceHistoryAppraisalConfirmSubmit')[0];
     const appraisalControls = jquery('[data-price-history-appraisal]');
+    const appraisalGrid = jquery('[data-appraisal-grid]');
     const posts = [];
     const quotaChecks = [];
     const historyRequests = [];
@@ -101,7 +107,7 @@ function setup(canAppraise = true) {
     });
 
     return {
-        posts, quotaChecks, historyRequests, confirmation: confirmation[0], confirm, appraisalControls,
+        posts, quotaChecks, historyRequests, confirmation: confirmation[0], confirm, appraisalControls, appraisalGrid,
         open: (stock, allowAppraisal = true) => priceHistory.open(stock, 'Vehicle', null, allowAppraisal),
         close: () => modal.trigger('hide.bs.modal').trigger('hidden.bs.modal'),
         appraise: () => toggle.prop('checked', true).trigger('change')
@@ -118,6 +124,10 @@ async function testConfirmation() {
     assert.equal(lookup.options.url, '/Majordome/AppraisalEstimate');
     assert.deepEqual({ ...lookup.options.data }, { stock: 'GTX17', __RequestVerificationToken: 'form-token' });
     lookup.resolve({ appraisals: [saved] });
+    const grid = modal.appraisalGrid.grid;
+    assert.deepEqual(Array.from(grid.columns, column => column.title), ['Date', 'Odometer', 'Estimated asking price', 'Suggested retail']);
+    assert.equal(grid.data[0].id, saved.id);
+    assert.equal(grid.rowClass(grid.data[0]), 'table-active');
 
     modal.appraise();
     assert.equal(modal.confirmation.open, true);
@@ -147,8 +157,12 @@ async function testConfirmation() {
     });
     modal.posts[1].resolve({ appraisals: [{ ...saved, id: 18 }, saved] });
     assert.equal(modal.quotaChecks[4].force, true);
+    assert.strictEqual(modal.appraisalGrid.grid, grid, 'Reappraising updates the existing grid');
+    assert.deepEqual(Array.from(grid.data, row => row.id), [18, 17]);
+    assert.deepEqual(Array.from(grid.data, grid.rowClass), ['table-active', '']);
 
     modal.close();
+    assert.equal(modal.appraisalGrid.grid, undefined, 'Closing clears the grid instance');
     modal.open('SOLD17', false);
     assert.equal(modal.historyRequests[1].options.stockKey, 'SOLD17');
     assert.ok(modal.appraisalControls.classes.has('d-none'));
@@ -162,7 +176,7 @@ async function testConfirmation() {
 }
 
 testConfirmation().then(() => {
-    console.log('PASS: Price History saved lookup, quota-gated confirmation, confirmed appraisal request, and access limits.');
+    console.log('PASS: Price History saved grid, quota-gated confirmation, confirmed appraisal request, and access limits.');
 }).catch(error => {
     console.error(error);
     process.exitCode = 1;

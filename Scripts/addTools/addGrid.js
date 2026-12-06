@@ -459,6 +459,7 @@
                 this._page        = 1;
                 this._filterState = {};
                 this._sortState   = (this._opts.defaultSort || []).slice();
+                this._updateSortIcons();
             }
             this._selectedRows.clear();
             if (this._tbody) { this._renderBody(); } else { this._renderAll(); }
@@ -712,7 +713,8 @@
                 const icon = el.querySelector('i');
                 icon.className = dir === 'asc'  ? 'bi bi-arrow-up pg-sort-on'
                                : dir === 'desc' ? 'bi bi-arrow-down pg-sort-on'
-                               :                  'bi bi-arrow-down-up';
+                               :                  '';
+                el.hidden = !icon.className;
             });
         },
 
@@ -1287,18 +1289,11 @@
                         : '';
                     const sortHtml = canSort
                         ? '<span class="pg-sort-icon" data-field="' + col.field
-                            + '"><i class="bi bi-arrow-down-up"></i></span>'
+                            + '" hidden><i></i></span>'
                         : '';
 
-                    const innerClass = !canFilter && !canSort
-                        ? 'pg-th-inner pg-th-plain'
-                        : !canFilter
-                            ? 'pg-th-inner pg-th-sort-only'
-                            : !canSort
-                                ? 'pg-th-inner pg-th-filter-only'
-                                : 'pg-th-inner';
                     const title = col.title != null ? col.title : col.field;
-                    th.innerHTML = '<div class="' + innerClass + '">'
+                    th.innerHTML = '<div class="pg-th-inner">'
                         + filterHtml
                         + '<span class="pg-th-label">' + (col.titleHtml || title) + '</span>'
                         + sortHtml

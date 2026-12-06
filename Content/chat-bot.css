@@ -633,6 +633,8 @@
 .bot-market-listings-wrap { min-width: 0; }
 .bot-market-listings-wrap.is-appraisal { overflow-x: auto; }
 .bot-market-listings-wrap.is-appraisal .bot-market-listings { min-width: 24rem; }
+.bot-market-listings-wrap.is-appraisal .bot-market-listings thead th { font-size: .625rem; }
+.bot-market-listings-wrap.is-appraisal .bot-market-listings tbody th { font-size: .66rem; }
 
 .bot-market-listings {
     width: 100%;

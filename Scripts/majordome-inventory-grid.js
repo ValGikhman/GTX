@@ -60,6 +60,13 @@
                 cellClass: 'text-center',
                 template: '#majordome-add-grid-price-history-template'
             },
+            ...(canAppraise ? [{
+                field: 'Appraisal', title: 'Appraisal', width: 132,
+                sortable: false, filterable: false, searchable: false,
+                headerClass: 'text-center majordome-inventory-col-appraisal',
+                cellClass: 'text-center',
+                template: '#majordome-add-grid-appraisal-template'
+            }] : []),
             {
                 field: 'Days', title: 'Days', width: 98,
                 filterField: 'DaysFilter',
@@ -75,13 +82,6 @@
                 cellClass: 'text-center',
                 template: '#majordome-add-grid-counter-template'
             },
-            ...(canAppraise ? [{
-                field: 'Appraisal', title: 'Appraisal', width: 132,
-                sortable: false, filterable: false, searchable: false,
-                headerClass: 'text-center majordome-inventory-col-appraisal',
-                cellClass: 'text-center',
-                template: '#majordome-add-grid-appraisal-template'
-            }] : []),
             {
                 field: 'Story', title: 'Story', width: 123,
                 columnClass: 'majordome-inventory-col-md',

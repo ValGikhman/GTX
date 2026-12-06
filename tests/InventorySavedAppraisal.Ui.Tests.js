@@ -23,6 +23,9 @@ for (const canAppraise of [true, false]) {
     const appraisal = options.columns.find(column => column.field === 'Appraisal');
     assert.equal(Boolean(appraisal), canAppraise);
     if (canAppraise) {
+        const historyIndex = options.columns.findIndex(column => column.field === 'PriceHistory');
+        assert.ok(historyIndex >= 0);
+        assert.equal(options.columns[historyIndex + 1], appraisal);
         assert.equal(appraisal.template, '#majordome-add-grid-appraisal-template');
         const classes = [appraisal.columnClass, appraisal.headerClass, appraisal.cellClass].join(' ');
         assert.doesNotMatch(classes, /\bd-(?:[a-z]+-)?none\b|\bmajordome-inventory-col-(?:md|xl)\b/);
@@ -30,10 +33,11 @@ for (const canAppraise of [true, false]) {
 }
 
 const inventoryView = source('Views/Majordome/Inventory.cshtml');
+const tasksToggleStart = inventoryView.indexOf('function renderMajordomeActionToggle(');
 const tasksStart = inventoryView.indexOf('function renderMajordomeActionButtons(');
 const rowStart = inventoryView.indexOf('function buildMajordomeInventoryGridRow(');
 const rowEnd = inventoryView.indexOf('function majordomeHistoryContents(', rowStart);
-assert.ok(tasksStart >= 0 && rowStart > tasksStart && rowEnd > rowStart, 'Locate the Majordome Tasks and row renderers');
+assert.ok(tasksToggleStart >= 0 && tasksStart > tasksToggleStart && rowStart > tasksStart && rowEnd > rowStart, 'Locate the Majordome Tasks and row renderers');
 
 const emptyText = () => '';
 const rowRenderer = vm.createContext({
@@ -49,13 +53,13 @@ const rowRenderer = vm.createContext({
     normalizeMajordomeGtxValue: emptyText,
     getMajordomeDaysToneClass: emptyText,
     getMajordomeDaysIconClass: emptyText,
+    getMajordomeStatusDotInfo: label => ({ label }),
     formatPurchaseDate: emptyText,
     expandedMajordomeHistoryStocks: {},
     majordomeHistoryCache: {},
     hasMajordomeImage: () => false,
     escapeHtml: value => String(value).replace(/"/g, '&quot;'),
     renderMajordomeStatusDots: emptyText,
-    renderMajordomeActionToggle: emptyText,
     majordomeBulkToolbarBusy: false,
     document: { getElementById: () => ({}) },
     window: {
@@ -63,7 +67,7 @@ const rowRenderer = vm.createContext({
         majordomeVehicleCells: { renderDetailsButton: () => '<button>Vehicle details</button>' }
     }
 });
-vm.runInContext(inventoryView.slice(tasksStart, rowEnd), rowRenderer);
+vm.runInContext(inventoryView.slice(tasksToggleStart, rowEnd), rowRenderer);
 
 const tasks = rowRenderer.renderMajordomeActionButtons({ Stock: 'GTX17', VIN: '1HGCM82633A004352' });
 for (const action of ['js-amm-edit-inventory', 'Vehicle details', 'js-amm-upload-trigger', 'js-amm-delete-images',
@@ -72,19 +76,22 @@ for (const action of ['js-amm-edit-inventory', 'Vehicle details', 'js-amm-upload
 }
 assert.doesNotMatch(tasks, /js-amm-appraise|majordomeInventoryAppraisalModal|>Appraisal</);
 
-const savedButton = rowRenderer.buildMajordomeInventoryGridRow({ Stock: 'GTX"17', HasSavedAppraisal: true }).AppraisalHtml;
-assert.match(savedButton, /\bbtn-gradient-grey light-gradient-action\b/);
+const savedRow = rowRenderer.buildMajordomeInventoryGridRow({ Stock: 'GTX"17', HasSavedAppraisal: true, HistoryStatuses: ['Updated'] });
+const savedButton = savedRow.AppraisalHtml;
 assert.match(savedButton, /js-amm-appraise" data-saved-appraisal data-stock="GTX&quot;17"/);
 assert.match(savedButton, /aria-controls="majordomeInventoryAppraisalModal"/);
 assert.match(savedButton, />View\s*<\/button>/);
 const appraiseButton = rowRenderer.buildMajordomeInventoryGridRow({ Stock: 'GTX18' }).AppraisalHtml;
-assert.match(appraiseButton, /\bbtn-gradient-grey\b/);
-assert.match(appraiseButton, /\bjs-amm-appraise\b/);
 assert.match(appraiseButton, /data-stock="GTX18"/);
 assert.match(appraiseButton, /aria-controls="majordomeInventoryAppraisalModal"/);
 assert.match(appraiseButton, />Appraise\s*<\/button>/);
 assert.doesNotMatch(appraiseButton, /data-saved-appraisal/);
-assert.doesNotMatch(appraiseButton, /\blight-gradient-action\b/);
+const historyButtonClasses = savedRow.PriceHistoryHtml.match(/class="([^"]+) js-majordome-price-history"/)[1];
+assert.match(historyButtonClasses, /\bgtx-action-button\b/);
+assert.match(savedRow.ActionsHtml, /\bgtx-action-button\b/);
+for (const button of [savedButton, appraiseButton]) {
+    assert.equal(button.match(/class="([^"]+) js-amm-appraise"/)[1], historyButtonClasses);
+}
 
 let focusedField;
 const fields = Object.fromEntries(

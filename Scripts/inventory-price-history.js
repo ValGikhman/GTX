@@ -19,7 +19,7 @@
         const $switch = $modal.find("#majordomePriceHistoryAppraisal");
         const $appraisalStatus = $modal.find("#majordomePriceHistoryAppraisalStatus");
         const $appraisals = $modal.find("#majordomePriceHistoryAppraisals");
-        const $appraisalRows = $modal.find("#majordomePriceHistoryAppraisalRows");
+        const $appraisalGrid = $appraisals.find("[data-appraisal-grid]");
         const $dialog = $modal.find("#majordomePriceHistoryAppraisalConfirm");
         const dialog = $dialog[0];
         const $confirm = $dialog.find("#majordomePriceHistoryAppraisalConfirmSubmit");
@@ -47,7 +47,7 @@
             $switch.prop({ checked: false, disabled: true });
             $appraisalStatus.text("");
             $appraisals.addClass("d-none");
-            $appraisalRows.empty();
+            if ($appraisalGrid.data("add-grid")) $appraisalGrid.addGrid("destroy");
         }
 
         function renderChart(session) {
@@ -77,17 +77,44 @@
                 .text(date.format(new Date(latest.appraisedAtUtc)));
             $appraisals.find("#majordomePriceHistoryEstimatedPrice").text(price(latest.estimatedPrice));
             $appraisals.find("#majordomePriceHistorySuggestedPrice").text(price(latest.suggestedPrice));
-            const rows = appraisals.map(function (entry, index) {
-                const timestamp = $("<time>").attr("datetime", entry.appraisedAtUtc).text(date.format(new Date(entry.appraisedAtUtc)));
-                return $("<tr>").toggleClass("table-active", index === 0).append(
-                    $("<th>", { scope: "row", class: "fw-normal text-nowrap" }).append(timestamp),
-                    $("<td>", { class: "text-end text-nowrap" }).text(entry.miles.toLocaleString("en-US") + " mi"),
-                    $("<td>", { class: "text-end" }).text(price(entry.estimatedPrice)),
-                    $("<td>", { class: "text-end fw-semibold" }).text(price(entry.suggestedPrice))
-                );
-            });
-            $appraisalRows.empty().append(rows);
             $appraisals.removeClass("d-none");
+
+            const rows = appraisals.map((entry, index) => ({ ...entry, isLatest: index === 0 }));
+            if ($appraisalGrid.data("add-grid")) {
+                $appraisalGrid.addGrid("setData", rows, { preserveState: true });
+                return;
+            }
+
+            $appraisalGrid.addGrid({
+                data: rows,
+                columns: [
+                    {
+                        field: "appraisedAtUtc", title: "Date", cellClass: "text-nowrap",
+                        sortValue: row => Date.parse(row.appraisedAtUtc),
+                        template: row => $("<time>").attr("datetime", row.appraisedAtUtc)
+                            .text(date.format(new Date(row.appraisedAtUtc)))[0].outerHTML
+                    },
+                    {
+                        field: "miles", title: "Odometer", headerClass: "text-end", cellClass: "text-end",
+                        template: row => row.miles.toLocaleString("en-US") + " mi"
+                    },
+                    {
+                        field: "estimatedPrice", title: "Estimated asking price", headerClass: "text-end", cellClass: "text-end",
+                        template: row => price(row.estimatedPrice)
+                    },
+                    {
+                        field: "suggestedPrice", title: "Suggested retail", headerClass: "text-end", cellClass: "text-end fw-semibold",
+                        template: row => price(row.suggestedPrice)
+                    }
+                ],
+                tableClass: "table align-middle m-0",
+                rowClass: row => row.isLatest ? "table-active" : "",
+                defaultSort: [{ field: "appraisedAtUtc", dir: "desc" }],
+                height: null, pageable: false, showSearch: false, filterable: false,
+                selectable: false, resizable: false, exportToExcel: false, exportToPdf: false
+            });
+            $appraisalGrid.find(".pg-grid-table").attr("aria-label", "Saved appraisals");
+            $appraisalGrid.find(".pg-grid-scroll").attr({ tabindex: "0", role: "region", "aria-labelledby": "majordomePriceHistoryAppraisalsTitle" });
         }
 
         function requestAppraisals(session, confirmedVin = null) {
