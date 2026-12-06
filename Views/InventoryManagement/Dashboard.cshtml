@@ -3,6 +3,9 @@
 
 @{
     var showDashboardLocationTotals = ViewBag.ShowDashboardLocationTotals is bool && (bool)ViewBag.ShowDashboardLocationTotals;
+    var dashboardRole = GTX.Common.SiteAccess.Current(ViewContext.HttpContext.Request);
+    var canAppraise = GTX.Common.SiteAccess.Can(dashboardRole, GTX.Common.MajordomeItem.Appraisal)
+        && GTX.Common.SiteAccess.Can(dashboardRole, GTX.Common.MajordomeItem.Inventory);
     var dashboards = Model ?? new System.Collections.Generic.Dictionary<int, Services.InventoryDashboardSummary>();
     var dashboardsJson = JsonConvert.SerializeObject(
         dashboards,
@@ -184,11 +187,14 @@
 <script type="text/x-addgrid-template" id="dashboard-add-grid-vehicle-template">{{VehicleHtml}}</script>
 <script type="text/x-addgrid-template" id="dashboard-add-grid-status-template">{{StatusHtml}}</script>
 <script type="text/x-addgrid-template" id="dashboard-add-grid-location-template">{{LocationHtml}}</script>
+<script type="text/x-addgrid-template" id="dashboard-add-grid-price-history-template">{{PriceHistoryHtml}}</script>
 <script type="text/x-addgrid-template" id="dashboard-add-grid-days-template">{{DaysHtml}}</script>
 <script type="text/x-addgrid-template" id="dashboard-add-grid-details-template">{{DetailsHtml}}</script>
 <script type="text/x-addgrid-template" id="dashboard-add-grid-history-template">{{HistoryHtml}}</script>
 
 @Html.Partial("~/Views/InventoryManagement/_DashboardVehicleDetailsModal.cshtml")
+
+@Html.Partial("~/Views/Shared/_InventoryPriceHistoryModal.cshtml", canAppraise)
 
 <script type="application/json" id="inventoryDashboardData">@Html.Raw(dashboardsJson)</script>
 <script>
@@ -201,6 +207,11 @@
 @Html.Partial("~/Views/Majordome/_Majordome-VehicleCellsScript.cshtml")
 
 @section scripts {
+    @if (canAppraise)
+    {
+        <script src="~/Scripts/majordome-appraisal-quota.js?v=@(System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/majordome-appraisal-quota.js")).Ticks)"></script>
+    }
+    <script src="~/Scripts/inventory-price-history.js?v=@(System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/inventory-price-history.js")).Ticks)"></script>
     <script src="~/Scripts/chartjs/chart.umd.min.js?v=@(System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/chartjs/chart.umd.min.js")).Ticks)"></script>
     <script src="~/Scripts/inventory-dashboard-grid.js?v=@(System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/inventory-dashboard-grid.js")).Ticks)"></script>
     <script>
@@ -2040,6 +2051,11 @@
                     VehicleHtml: `${vehicleDetailsHtml}<span class="shadow majordome-status-pill majordome-status-counter inventory-dashboard-vehicle-views" title="${viewsText} Details page views"><i class="bi bi-eye-fill me-1" aria-hidden="true"></i>${viewsText}</span>`,
                     StatusHtml: renderDashboardStatusDots(row.HistoryStatuses),
                     LocationHtml: `<span class="inventory-dashboard-gtx-code ${locationBadge.toneClass}">${escapeDashboardHtml(locationBadge.label)}</span>`,
+                    PriceHistoryHtml: stockKey && row.HistoryStatuses.includes(updatedStatusCode)
+                        ? `<button type="button" class="btn btn-gradient-grey light-gradient-action shadow-sm js-dashboard-price-history" title="View price history" aria-haspopup="dialog" aria-controls="majordomePriceHistoryModal" aria-label="View price history for stock ${escapeDashboardHtml(row.Stock)}">
+                               <i class="bi bi-graph-up" aria-hidden="true"></i>
+                           </button>`
+                        : "",
                     DaysHtml: `
                         <span class="inventory-dashboard-days-number ${daysToneClass}" title="${escapeDashboardHtml(daysTitle)}">
                             ${daysIconClass ? `<i class="bi ${daysIconClass}" aria-hidden="true"></i>` : ""}
@@ -2114,50 +2130,43 @@
                 if (item) item.HistoryHtml = renderDashboardHistoryPanel(item.StockKey);
             }
 
-            function loadDashboardVehicleHistory(stockKey) {
-                const normalizedStockKey = normalizeStockKey(stockKey);
-                const $contents = dashboardHistoryContents(normalizedStockKey);
-                if (!normalizedStockKey || !$contents.length) return;
+            function requestDashboardVehicleHistory(stockKey) {
+                const cached = dashboardHistoryCache[stockKey];
+                if (cached) return $.Deferred().resolve(cached).promise();
+                if (dashboardHistoryRequests[stockKey]) return dashboardHistoryRequests[stockKey];
 
-                if (dashboardHistoryCache[normalizedStockKey]) {
-                    $contents.each(function () {
-                        const html = renderDashboardHistoryRows(dashboardHistoryCache[normalizedStockKey], normalizedStockKey);
+                const request = $.getJSON(`${dashboardRoot()}InventoryManagement/GetInventoryDashboardVehicleHistory`, { stock: stockKey })
+                    .then(function (payload) {
+                        const history = valueOf(payload, "history", null);
+                        if (payload?.success === false || !Array.isArray(history)) {
+                            throw new Error("Unable to load inventory history.");
+                        }
+                        dashboardHistoryCache[stockKey] = history;
+                        syncDashboardGridHistoryData(stockKey);
+                        return history;
+                    });
+                dashboardHistoryRequests[stockKey] = request;
+                request.always(function () { delete dashboardHistoryRequests[stockKey]; });
+                return request;
+            }
+
+            function loadDashboardVehicleHistory(stock) {
+                const stockKey = normalizeStockKey(stock);
+                if (!stockKey || !dashboardHistoryContents(stockKey).length) return;
+
+                requestDashboardVehicleHistory(stockKey).done(function (history) {
+                    const html = renderDashboardHistoryRows(history, stockKey);
+                    dashboardHistoryContents(stockKey).each(function () {
                         if (window.gtxSecurity && typeof window.gtxSecurity.setSafeHtml === "function") {
                             window.gtxSecurity.setSafeHtml($(this), html);
                         } else {
                             $(this).html(html);
                         }
                     });
-                    return;
-                }
-
-                if (dashboardHistoryRequests[normalizedStockKey]) return;
-
-                dashboardHistoryRequests[normalizedStockKey] = $.get(`${dashboardRoot()}InventoryManagement/GetInventoryDashboardVehicleHistory`, {
-                    stock: normalizedStockKey
-                })
-                    .done(function (payload) {
-                        const history = payload && payload.success !== false
-                            ? (valueOf(payload, "history", []) || [])
-                            : [];
-                        dashboardHistoryCache[normalizedStockKey] = history;
-                        syncDashboardGridHistoryData(normalizedStockKey);
-                        dashboardHistoryContents(normalizedStockKey).each(function () {
-                            const html = renderDashboardHistoryRows(history, normalizedStockKey);
-                            if (window.gtxSecurity && typeof window.gtxSecurity.setSafeHtml === "function") {
-                                window.gtxSecurity.setSafeHtml($(this), html);
-                            } else {
-                                $(this).html(html);
-                            }
-                        });
-                    })
-                    .fail(function () {
-                        dashboardHistoryContents(normalizedStockKey).html(
-                            `<div class="text-danger small">Unable to load inventory history.</div>`);
-                    })
-                    .always(function () {
-                        delete dashboardHistoryRequests[normalizedStockKey];
-                    });
+                }).fail(function () {
+                    dashboardHistoryContents(stockKey).html(
+                        `<div class="text-danger small">Unable to load inventory history.</div>`);
+                });
             }
 
             function hydrateExpandedDashboardHistoryRows() {
@@ -2498,6 +2507,16 @@
                         $(this).attr("data-dashboard-trend-status"),
                         $(this).attr("data-dashboard-trend-date"),
                         $(this).attr("data-dashboard-trend-end-date"));
+                });
+                const priceHistory = window.gtxPriceHistory.create({
+                    loadHistory: requestDashboardVehicleHistory,
+                    getVin: stockKey => window.inventoryDashboardAddGrid.findDataItem(stockKey)?.Original?.VIN
+                });
+                $("#inventoryDashboardStatusGrid").on("click", ".js-dashboard-price-history", function (event) {
+                    event.stopPropagation();
+                    const stockKey = $(this).closest(".inventory-dashboard-main-row").attr("data-stock-key");
+                    const item = window.inventoryDashboardAddGrid.findDataItem(stockKey);
+                    if (item) priceHistory.open(stockKey, item.VehicleLabel, this, isDashboardVehicleCurrent(item.Original));
                 });
                 $("#inventoryDashboardStatusGrid").on("click", ".inventory-dashboard-history-change-toggle", function (event) {
                     event.preventDefault();

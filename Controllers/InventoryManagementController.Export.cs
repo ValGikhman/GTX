@@ -48,16 +48,19 @@ namespace GTX.Controllers {
             try {
                 var inventory = InventoryService.GetInventory(includeHiddenInventory: false, includeDataOneContent: false).vehicles;
                 if (inventory == null) return ExportError(503, "Inventory is unavailable. Try the export again.");
+                var entryDates = new InventoryEntryDateStore().Read(inventory);
                 var vehicles = DecideImages(Models.GTX.ToGTX(inventory));
-                var rows = vehicles.Select((vehicle, index) => new InventoryExportVehicle {
+                var rows = vehicles.Select(vehicle => new InventoryExportVehicle {
                     Vehicle = vehicle,
-                    EntryDate = inventory[index].DateCreated,
+                    EntryDate = entryDates.TryGetValue((vehicle.Stock ?? string.Empty).Trim(), out var entryDate)
+                        ? TimeZoneInfo.ConvertTimeFromUtc(entryDate, ExportTimeZone).Date
+                        : (DateTime?)null,
                     PhotoUrls = vehicle.Images
                         .Where(image => image != null && !string.IsNullOrWhiteSpace(image.Source) &&
                             image.Source.IndexOf("no-image", StringComparison.OrdinalIgnoreCase) < 0)
                         .Select(image => new Uri(PublicInventorySite,
-                            InventoryImageUrl.Build(image.Source, vehicle.Stock, InventoryImageVariant.Detail)).AbsoluteUri)
-                        .Distinct(StringComparer.OrdinalIgnoreCase),
+                            InventoryImageUrl.Build(image.Source, string.IsNullOrWhiteSpace(image.Stock) ? vehicle.Stock : image.Stock,
+                                InventoryImageVariant.Detail)).AbsoluteUri),
                     PublicSiteUrl = new Uri(PublicInventorySite, Url.Action("Details", "Inventory", new { stock = vehicle.Stock?.Trim() })).AbsoluteUri
                 });
                 var dealerId = ServiceConfiguration.Get(provider.Value + ":InventoryDealerId");

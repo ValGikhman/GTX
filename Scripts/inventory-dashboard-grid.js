@@ -11,7 +11,7 @@
     function columns(showLocationTotals) {
         return [
             {
-                field: 'ExpandKey', title: '', width: 52,
+                field: 'ExpandKey', title: '', width: 42,
                 sortable: false, filterable: false, searchable: false,
                 resizable: false, reorderable: false,
                 headerClass: 'inventory-dashboard-col-expand',
@@ -19,13 +19,13 @@
                 template: '#dashboard-add-grid-expand-template'
             },
             {
-                field: 'ImageCount', title: 'Image', width: 81,
+                field: 'ImageCount', title: 'Image', width: 68,
                 sortable: false, filterable: false, searchable: false,
                 headerClass: 'inventory-dashboard-col-image',
                 template: '#dashboard-add-grid-image-template'
             },
             {
-                field: 'VehicleLabel', title: 'Vehicle', width: 187,
+                field: 'VehicleLabel', title: 'Vehicle', width: 174,
                 sortField: 'VehicleSort', filterField: 'VehicleLabel', searchField: 'SearchText',
                 filterable: false,
                 headerClass: 'inventory-dashboard-col-vehicle',
@@ -33,7 +33,7 @@
                 template: '#dashboard-add-grid-vehicle-template'
             },
             {
-                field: 'Status', title: 'Status', width: 106,
+                field: 'Status', title: 'Status', width: 78,
                 filterField: 'StatusFilter', searchField: 'StatusFilter',
                 filterable: false,
                 headerClass: 'inventory-dashboard-col-status text-center',
@@ -41,7 +41,7 @@
                 template: '#dashboard-add-grid-status-template'
             },
             {
-                field: 'Location', title: 'GTX', width: 105,
+                field: 'Location', title: 'GTX', width: 76,
                 sortField: 'LocationSort', filterField: 'LocationFilter',
                 filterable: true, searchable: showLocationTotals,
                 headerClass: 'inventory-dashboard-col-location text-center',
@@ -49,7 +49,14 @@
                 template: '#dashboard-add-grid-location-template'
             },
             {
-                field: 'Days', title: 'Days', width: 94,
+                field: 'PriceHistory', title: '$', width: 44,
+                sortable: false, filterable: false, searchable: false,
+                headerClass: 'inventory-dashboard-col-price-history',
+                cellClass: 'text-center pg-action-cell',
+                template: '#dashboard-add-grid-price-history-template'
+            },
+            {
+                field: 'Days', title: 'Days', width: 72,
                 filterField: 'DaysFilter',
                 filterable: false,
                 headerClass: 'inventory-dashboard-col-days text-end',
@@ -57,7 +64,7 @@
                 template: '#dashboard-add-grid-days-template'
             },
             {
-                field: 'DetailsKey', title: 'Details', width: 90,
+                field: 'DetailsKey', title: 'Details', width: 62,
                 sortable: false, filterable: false, searchable: false,
                 resizable: false, reorderable: false,
                 headerClass: 'inventory-dashboard-col-details text-center',

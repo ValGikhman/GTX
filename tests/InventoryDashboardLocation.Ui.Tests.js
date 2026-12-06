@@ -25,6 +25,7 @@ function initializeGrid(showLocationTotals) {
 for (const showLocationTotals of [true, false, undefined]) {
     const options = initializeGrid(showLocationTotals);
     const location = options.columns.find(column => column.field === 'Location');
+    const priceHistory = options.columns.find(column => column.field === 'PriceHistory');
     const attributes = options.rowAttributes({ LocationFilter: 'TEST-LOCATION', Stock: '123' });
     assert.ok(location, 'The location column remains available without the totals grant');
     assert.equal(location.title, 'GTX');
@@ -33,6 +34,12 @@ for (const showLocationTotals of [true, false, undefined]) {
     assert.equal(location.filterField, 'LocationFilter');
     assert.equal(location.filterable, true);
     assert.equal(location.searchable, showLocationTotals === true);
+    assert.equal(priceHistory.title, '$');
+    assert.equal(priceHistory.template, '#dashboard-add-grid-price-history-template');
+    assert.ok(priceHistory.cellClass.split(' ').includes('pg-action-cell'));
+    assert.equal(priceHistory.sortable, false);
+    assert.equal(priceHistory.filterable, false);
+    assert.equal(priceHistory.searchable, false);
     assert.equal(options.showRecordCount({}), true);
     assert.equal(options.showRecordCount({ Status: ['Active'] }), true);
     assert.equal(options.showRecordCount({ Location: ['TEST-LOCATION'] }), showLocationTotals === true);
@@ -73,6 +80,8 @@ for (const showLocationTotals of [true, false]) {
         getDashboardDaysToneClass: () => '',
         getDashboardDaysIconClass: () => '',
         asNumber: () => 0,
+        updatedStatusCode: 3,
+        dashboardStatusDotInfo: () => ({ label: 'Updated' }),
         escapeDashboardHtml: value => String(value ?? ''),
         renderDashboardStatusDots: () => '',
         renderDashboardHistoryPanel: () => ''
@@ -85,6 +94,11 @@ for (const showLocationTotals of [true, false]) {
     assert.equal(row.LocationFilter, 'TEST-LOCATION');
     assert.equal(row.LocationSort, 'test-location');
     assert.match(row.LocationHtml, />TEST-LOCATION<\/span>$/);
+    assert.equal(row.PriceHistoryHtml, '');
+    const updated = context.buildDashboardGridRow({ ...vehicle, HistoryStatuses: [3] }, 0);
+    assert.match(updated.PriceHistoryHtml, /aria-controls="majordomePriceHistoryModal"/);
+    assert.match(updated.PriceHistoryHtml, /aria-label="View price history for stock 123"/);
+    assert.match(updated.PriceHistoryHtml, /<i class="bi bi-graph-up" aria-hidden="true"><\/i>\s*<\/button>$/);
     const text = context.getDashboardVehicleSearchText(vehicle);
     const tokens = context.getDashboardVehicleTokenSearchText(vehicle);
     assert.ok(window.gtxInventorySearch.matches(text, 'Honda', tokens));
