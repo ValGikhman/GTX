@@ -42,19 +42,11 @@
                             </dl>
                         </div>
                         <p class="small text-body-secondary my-2">The estimated asking price averages matching local listings. Suggested retail is the MarketCheck prediction.</p>
-                        <div class="table-responsive-md">
-                            <table class="table table-sm align-middle mb-0" aria-label="Saved appraisals, newest first">
-                                <thead>
-                                    <tr>
-                                        <th scope="col">Date</th>
-                                        <th scope="col" class="text-end">Odometer</th>
-                                        <th scope="col" class="text-end">Estimated asking price</th>
-                                        <th scope="col" class="text-end">Suggested retail</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="majordomePriceHistoryAppraisalRows"></tbody>
-                            </table>
-                        </div>
+                        @Html.Partial("_AppraisalGrid", "majordomePriceHistoryAppraisalGrid", new ViewDataDictionary
+                        {
+                            { "GridClass", "appraisal-history-grid" },
+                            { "GridLabel", "Saved appraisals" }
+                        })
                     </section>
                     <div data-price-history-appraisal>
                         @Html.Partial("~/Views/Majordome/_AppraisalQuota.cshtml", "mt-3")

@@ -647,9 +647,10 @@ html[data-background-theme="dark"] #price-research .pr-pdf-drop {
 #price-research #pr-batch-grid { min-width: 0; width: 100%; }
 #price-research #pr-batch-grid .pg-grid-table { width: 100%; min-width: 0; table-layout: fixed; }
 #price-research #pr-batch-grid .pg-grid-table :is(th, td) { overflow-wrap: anywhere; }
+#price-research #pr-batch-grid .pg-grid-table td { font-size: .7rem; }
 #price-research #pr-batch-grid .pg-th-label { white-space: normal; }
 @media (max-width: 767.98px) {
-    #price-research #pr-batch-grid .pg-grid-table :is(th, td) { padding-inline: .2rem; font-size: .7rem; }
+    #price-research #pr-batch-grid .pg-grid-table :is(th, td) { padding-inline: .2rem; }
     #pr-batch-grid .pr-batch-odometer { white-space: normal; }
     #pr-batch-grid .pr-batch-retry { padding: .15rem; }
 }

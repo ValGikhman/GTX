@@ -1227,7 +1227,7 @@ html[data-background-theme] body :is(
     .header .btn.light-gradient-action,
     #mobileMenuOffcanvas .btn.light-gradient-action,
     .majordome-tabs > .btn[role="tab"].active,
-    .majordome-inventory-actions-toggle,
+    .gtx-action-button,
     #majordomeInventoryDecodeVin,
     .pg-action-cell .btn
 ) {
@@ -1237,6 +1237,11 @@ html[data-background-theme] body :is(
     border-color: rgba(15, 23, 42, .18) !important;
     box-shadow: var(--bs-box-shadow-sm) !important;
     text-shadow: none !important;
+}
+
+html[data-background-theme] body :is(.gtx-action-button, .majordome-tabs > .btn[role="tab"].active) {
+    border-radius: var(--bs-border-radius-lg) !important;
+    text-decoration: none !important;
 }
 
 html[data-background-theme="dark"] .btn[data-button-tone="new"] {
@@ -1278,7 +1283,7 @@ html[data-background-theme] body :is(
     .header .btn.light-gradient-action,
     #mobileMenuOffcanvas .btn.light-gradient-action,
     .majordome-tabs > .btn[role="tab"].active,
-    .majordome-inventory-actions-toggle,
+    .gtx-action-button,
     #majordomeInventoryDecodeVin,
     .pg-action-cell .btn
 ):focus-visible {
@@ -1286,7 +1291,7 @@ html[data-background-theme] body :is(
     outline-offset: -3px;
 }
 
-.majordome-inventory-actions-toggle::after {
+.gtx-action-button.dropdown-toggle::after {
     filter: none;
 }
 

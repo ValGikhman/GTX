@@ -314,26 +314,18 @@
   border-right: none;
 }
 
-/* Three-column inner layout: [filter] [label] [sort] */
+/* The sort icon adds a column only while it is visible. */
 .pg-th-inner {
   align-items: center;
   display: grid;
   gap: 0.2rem;
-  grid-template-columns: var(--pg-th-icon-size) 1fr var(--pg-th-icon-size);
+  grid-auto-flow: column;
+  grid-auto-columns: var(--pg-th-icon-size);
+  grid-template-columns: 1fr;
   padding-right: calc(var(--pg-resize-handle-width) + 0.45rem);
 }
 
-/* No filter + no sort: label takes full width */
-.pg-th-inner.pg-th-plain {
-  grid-template-columns: 1fr;
-}
-
-/* Keep the label in the flexible track when only one header control is shown. */
-.pg-th-inner.pg-th-sort-only {
-  grid-template-columns: 1fr var(--pg-th-icon-size);
-}
-
-.pg-th-inner.pg-th-filter-only {
+.pg-th-filterable .pg-th-inner {
   grid-template-columns: var(--pg-th-icon-size) 1fr;
 }
 
@@ -364,6 +356,10 @@
   font-size: 0.875rem;
   justify-content: flex-end;
   line-height: 1;
+}
+
+.pg-sort-icon[hidden] {
+  display: none;
 }
 
 .pg-sort-icon:hover i {

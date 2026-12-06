@@ -140,16 +140,19 @@ html[data-background-theme="light"] .appraisal-research-form .vin-decoder-input-
 .majordome-inventory-appraisal .inventory-appraisal-status { margin: 0; color: var(--bs-secondary-color, #526075); }
 .majordome-inventory-appraisal .inventory-appraisal-status:not(:empty) { margin-top: 1rem; font-size: .88rem; }
 
-.appraisal-comparables-grid {
+.appraisal-grid {
     --appraisal-grid-accent: var(--pr-accent, var(--inventory-appraisal-accent, var(--gtx-accent-solid, #1e73be)));
 }
 
-.appraisal-comparables-grid .pg-grid-wrapper { background: var(--inventory-surface); }
+.appraisal-grid .pg-grid-wrapper { background: var(--inventory-surface); }
+:is(#pr-batch-grid, .appraisal-grid) .pg-grid-table thead th { font-size: .625rem; }
+.appraisal-grid .pg-grid-scroll:focus-visible { outline: 2px solid var(--appraisal-grid-accent); outline-offset: -2px; }
+.appraisal-grid .pg-grid-table td { font-size: .7rem; white-space: normal; overflow-wrap: anywhere; }
+.appraisal-grid .pg-grid-table :is(th, td).text-end { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.appraisal-grid .pg-grid-table th.text-end .pg-th-label { text-align: end; }
+.appraisal-history-grid .pg-th-inner { padding-inline-end: 0; }
+.appraisal-history-grid .pg-th-label { white-space: normal; }
 .appraisal-comparables-grid .pg-grid-table { min-width: 44rem; }
-.appraisal-comparables-grid .pg-grid-scroll:focus-visible { outline: 2px solid var(--appraisal-grid-accent); outline-offset: -2px; }
-.appraisal-comparables-grid .pg-grid-table td { white-space: normal; overflow-wrap: anywhere; }
-.appraisal-comparables-grid .pg-grid-table :is(th, td).text-end { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.appraisal-comparables-grid .pg-grid-table th.text-end .pg-th-label { text-align: end; }
 :is(#pr-comparables-grid, .appraisal-comparables-grid) .pg-grid-table tbody tr.appraisal-subject-row > td {
     color: color-mix(in srgb, var(--bs-secondary-color) 85%, var(--inventory-surface, var(--bs-body-bg)));
 }
@@ -163,7 +166,7 @@ html[data-background-theme="light"] .appraisal-research-form .vin-decoder-input-
     border-radius: .55rem;
     background: color-mix(in srgb, var(--appraisal-grid-accent) 9%, var(--inventory-surface, var(--bs-body-bg)));
     color: var(--bs-body-color);
-    font-size: .72rem;
+    font-size: inherit;
     font-weight: 650;
     line-height: 1.35;
     box-shadow: 0 2px 5px #0000000a;
@@ -185,7 +188,7 @@ html[data-background-theme="light"] .appraisal-research-form .vin-decoder-input-
     min-block-size: 1.7rem;
     margin-inline-end: 0;
     padding: .1rem .25rem;
-    font-size: .8rem;
+    font-size: inherit;
     font-weight: 700;
 }
 
@@ -1516,7 +1519,7 @@ html[data-background-theme="dark"] .majordome-tabs.nav.nav-tabs.no-wrap-group {
         pointer-events: auto;
     }
 
-    :is(#inventoryGridShell, .inventory-export-picker) .majordome-inventory-actions-toggle {
+    :is(#inventoryGridShell, .inventory-export-picker) .gtx-action-button {
         min-height: 2.15rem;
         padding: .3rem var(--bs-btn-padding-x);
         font-size: var(--bs-btn-font-size);

@@ -334,7 +334,7 @@
     <div class="dropdown majordome-batch-actions-dropdown">
         <button type="button"
                 id="majordomeBatchActionsDropdown"
-                class="btn btn-sm btn-gradient dropdown-toggle d-flex align-items-center gap-2 text-nowrap shadow majordome-inventory-actions-toggle"
+                class="btn btn-sm btn-gradient dropdown-toggle d-flex align-items-center gap-2 text-nowrap shadow gtx-action-button"
                 data-bs-toggle="dropdown"
                 aria-expanded="false">
             <i class="bi bi-collection-fill" aria-hidden="true"></i>
@@ -3682,7 +3682,7 @@
     function renderMajordomeActionToggle(stock) {
         return `
             <div class="dropdown d-inline-block majordome-actions">
-                <button type="button" class="btn btn-sm btn-gradient dropdown-toggle d-flex align-items-center gap-2 text-nowrap shadow majordome-inventory-actions-toggle majordome-row-actions-toggle"
+                <button type="button" class="btn btn-sm btn-gradient dropdown-toggle d-flex align-items-center gap-2 text-nowrap shadow gtx-action-button majordome-row-actions-toggle"
                         data-bs-toggle="dropdown" aria-expanded="false" aria-label="Tasks for Stock# ${escapeHtml(stock)}"
                         data-bs-config='{"popperConfig":{"strategy":"fixed","modifiers":[{"name":"preventOverflow","options":{"altAxis":true,"padding":8}},{"name":"flip","options":{"padding":8}}]}}'>
                     <i class="bi bi-list-task" aria-hidden="true"></i>
@@ -3783,6 +3783,7 @@
         const numericDays = Number(daysValue);
         const imageRenderer = window.majordomeVehicleCells && window.majordomeVehicleCells.renderImageContent;
         const detailsRenderer = window.majordomeVehicleCells && window.majordomeVehicleCells.renderDetailsContent;
+        const historyButtonClasses = "btn btn-sm btn-gradient d-inline-flex align-items-center gap-2 text-nowrap shadow gtx-action-button";
 
         return {
             Original: row,
@@ -3818,7 +3819,7 @@
             GtxHtml: `<span class="majordome-status-pill majordome-status-location ${escapeHtml(gtxBadge.toneClass)} shadow">${escapeHtml(gtxBadge.label)}</span>`,
             StatusHtml: renderMajordomeStatusDots(row.HistoryStatuses),
             PriceHistoryHtml: statusLabels.includes("Updated")
-                ? `<button type="button" class="btn btn-sm btn-gradient-grey light-gradient-action d-inline-flex align-items-center gap-2 px-3 py-2 lh-sm fw-semibold rounded-3 shadow-sm text-nowrap js-majordome-price-history" aria-haspopup="dialog" aria-controls="majordomePriceHistoryModal" aria-label="View price history for stock ${escapeHtml(stock)}">
+                ? `<button type="button" class="${historyButtonClasses} js-majordome-price-history" aria-haspopup="dialog" aria-controls="majordomePriceHistoryModal" aria-label="View price history for stock ${escapeHtml(stock)}">
                        <i class="bi bi-graph-up" aria-hidden="true"></i>View
                    </button>`
                 : "",
@@ -3828,7 +3829,7 @@
                     <span>${escapeHtml(daysText)}</span>
                 </span>`,
             CounterHtml: `<span class="shadow majordome-status-pill majordome-status-counter" title="${detailsCounter} Details page views"><i class="bi bi-eye-fill me-1" aria-hidden="true"></i>${detailsCounter}</span>`,
-            AppraisalHtml: `<button type="button" class="btn btn-sm btn-gradient-grey${hasSavedAppraisal ? " light-gradient-action" : ""} d-inline-flex align-items-center gap-2 px-3 py-2 lh-sm fw-semibold rounded-3 shadow-sm text-nowrap js-amm-appraise" ${hasSavedAppraisal ? "data-saved-appraisal " : ""}data-stock="${escapeHtml(stock)}" aria-haspopup="dialog" aria-controls="majordomeInventoryAppraisalModal" aria-label="${hasSavedAppraisal ? "View saved appraisal for" : "Appraise"} stock ${escapeHtml(stock)}">
+            AppraisalHtml: `<button type="button" class="${historyButtonClasses} js-amm-appraise" ${hasSavedAppraisal ? "data-saved-appraisal " : ""}data-stock="${escapeHtml(stock)}" aria-haspopup="dialog" aria-controls="majordomeInventoryAppraisalModal" aria-label="${hasSavedAppraisal ? "View saved appraisal for" : "Appraise"} stock ${escapeHtml(stock)}">
                                <i class="bi bi-graph-up-arrow" aria-hidden="true"></i>${hasSavedAppraisal ? "View" : "Appraise"}
                            </button>`,
             StoryHtml: `<span class="shadow majordome-status-pill majordome-status-story ${story ? "is-on" : ""}">${story ? "Y" : "N"}</span>`,

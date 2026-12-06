@@ -23,11 +23,6 @@ html[data-theme-finish="solid"] .hero {
     --hero-background: var(--hero-theme-gradient);
 }
 
-/* Keep the Majordome gear legible across color and background themes. */
-html[data-background-theme] body #MajordomeLink > a.gradient {
-    color: var(--gtx-gradient-ink, #212529) !important;
-}
-
 .dropdown-menu {
     border-radius: 14px;
     border: 1px solid rgba(255,255,255,.12);
@@ -1034,6 +1029,7 @@ html[data-background-theme] :is(#inventoryCardLayoutDropdown, #inventorySortDrop
 }
 
 html[data-background-theme] .btn-gradient:not(:disabled, .disabled, [aria-disabled="true"]):hover,
+html[data-background-theme] .majordome-tabs > .btn.active[role="tab"]:not(:disabled, .disabled, [aria-disabled="true"]):hover,
 html[data-background-theme] .btn-gradient:focus-visible {
     outline: 1px solid currentColor;
     outline-offset: -3px;
@@ -2750,7 +2746,7 @@ a, u {
                         display: none;
                     }
 
-        .header__menu ul li a {
+        .header__menu ul li a:where(:not(.gtx-action-button)) {
             font-size: 15px;
             color: white;
             font-weight: 700;
@@ -2760,7 +2756,7 @@ a, u {
             position: relative;
         }
 
-            .header__menu ul li a:after {
+            .header__menu ul li a:where(:not(.gtx-action-button)):after {
                 position: absolute;
                 left: 0;
                 bottom: 0;
