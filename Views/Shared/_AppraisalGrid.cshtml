@@ -1,0 +1,7 @@
+@model string
+@{
+    var gridClass = ViewData["GridClass"] as string;
+    var gridLabel = ViewData["GridLabel"] as string;
+}
+
+<div id="@Model" class="majordome-inventory-grid-style appraisal-grid @gridClass" data-appraisal-grid aria-label="@gridLabel"></div>

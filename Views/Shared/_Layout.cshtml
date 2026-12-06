@@ -459,8 +459,8 @@
                     <ul class="main-menu">
                         <li id="GTX-image" class="d-none d-md-inline-block mx-1"><a href="~/Home/Index"><img src="@SiteImageUrl.Build("brand-light.png")" width="60" /></a></li>
                         <li id="MajordomeLink" class="@(isSiteRoleSignedIn ? string.Empty : "d-none") mx-1">
-                            <a href="#" class="btn gradient shadow border-dark rounded-4 d-inline-flex align-items-center text-black light-gradient-action" aria-label="Staff menu">
-                                <i class="bi bi-gear px-2" aria-hidden="true"></i>
+                            <a href="#" class="btn btn-gradient gtx-action-button d-inline-flex align-items-center gap-1" aria-label="Staff menu">
+                                <i class="bi bi-gear" aria-hidden="true"></i>
                             </a>
                             <ul class="dropdown rounded majordome-batch-actions-menu p-1 shadow">
                                 @foreach (var item in GTX.Common.MajordomeMenu.Items.Where(item => menuPermissions.Contains(item.Item.ToString())))
@@ -532,26 +532,26 @@
                 <nav class="header__top d-none d-lg-flex">
                     <ul class="main-menu start-100 list-unstyled no-wrap-group">
                         <li class="mx-sm-1">
-                            <a class="btn btn-gradient-grey border border-dark rounded-4 light-gradient-action" id="btnOpenHoursDesktop" data-bs-toggle="offcanvas" data-bs-target="#openHours" aria-controls="openHours">
+                            <a class="btn btn-gradient gtx-action-button d-inline-flex align-items-center gap-1" id="btnOpenHoursDesktop" data-bs-toggle="offcanvas" data-bs-target="#openHours" aria-controls="openHours">
                                 <i class="bi bi-stopwatch"></i>
-                                <span id="schedule" class="schedule d-none d-xxl-inline m-sm-1"></span>
+                                <span id="schedule" class="schedule d-none d-xxl-inline"></span>
                             </a>
                         </li>
                         <li class="mx-sm-1">
-                            <a class="btn btn-gradient-grey border border-dark rounded-4 light-gradient-action" href="@siteProfile.PhoneUri">
+                            <a class="btn btn-gradient gtx-action-button d-inline-flex align-items-center gap-1" href="@siteProfile.PhoneUri">
                                 <i class="bi bi-telephone"></i>
-                                <span id="telephone" class="d-none d-xxl-inline m-sm-1">@siteProfile.Phone</span>
+                                <span id="telephone" class="d-none d-xxl-inline">@siteProfile.Phone</span>
                             </a>
                         </li>
                         <li class="mx-sm-1">
-                            <a class="btn gradient shadow border-dark rounded-4 light-gradient-action" href="https://www.facebook.com/GTXAutoGroup" target="_blank" title="@siteProfile.CompanyName Facebook page">
-                                <i class="fa fa-facebook px-2"></i>
+                            <a class="btn btn-gradient gtx-action-button d-inline-flex align-items-center gap-1" href="https://www.facebook.com/GTXAutoGroup" target="_blank" title="@siteProfile.CompanyName Facebook page">
+                                <i class="bi bi-facebook" aria-hidden="true"></i>
                             </a>
                         </li>
                         <li class="mx-sm-1">
-                            <a class="btn gradient shadow border-dark rounded-4 light-gradient-action" href="#" title="Log in" data-bs-toggle="modal" data-login-modal="true">
-                                <i class="bi bi-person-circle px-1 role-icon"></i>
-                                <span class="role-text text-shadow-small fw-bold"></span>
+                            <a class="btn btn-gradient gtx-action-button d-inline-flex align-items-center gap-1" href="#" title="Log in" data-bs-toggle="modal" data-login-modal="true">
+                                <i class="bi bi-person-circle role-icon"></i>
+                                <span class="role-text"></span>
                             </a>
                         </li>
                     </ul>
