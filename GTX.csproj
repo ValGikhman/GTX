@@ -646,6 +646,7 @@
     <Content Include="Scripts\blog-video-autoplay.js" />
     <Content Include="Scripts\inventory-search.js" />
     <Content Include="Scripts\inventory-history.js" />
+    <Content Include="Scripts\inventory-price-history.js" />
     <Content Include="Scripts\inventory-management-grid.js" />
     <Content Include="Scripts\inventory-export.js" />
     <Content Include="Scripts\inventory.js" />
@@ -781,6 +782,7 @@
     <Content Include="Views\Majordome\_AppraisalMarketDemand.cshtml" />
     <Content Include="Views\Majordome\_AppraisalQuota.cshtml" />
     <Content Include="Views\Majordome\_InventoryAppraisalModal.cshtml" />
+    <Content Include="Views\Shared\_InventoryPriceHistoryModal.cshtml" />
     <Content Include="Views\Majordome\_Majordome-Details.cshtml" />
     <Content Include="Views\Majordome\_Majordome-Gallery.cshtml" />
     <Content Include="Views\Majordome\_Majordome-Inventory.cshtml" />
