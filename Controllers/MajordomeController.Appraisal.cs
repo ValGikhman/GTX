@@ -42,10 +42,14 @@ namespace GTX.Controllers
         }
 
         [HttpPost, AsyncTimeout(230000)]
-        public async Task<ActionResult> AppraisalResearch(string vin, int? miles, string zip, int? radius, string stock = null, bool savedOnly = false)
+        public async Task<ActionResult> AppraisalResearch(string vin, int? miles, string zip, int? radius,
+            string stock = null, bool savedOnly = false, long? appraisalId = null)
         {
             var error = ValidateAppraisalRequest();
             if (error != null) return error;
+            if (appraisalId.HasValue && (!savedOnly || appraisalId.Value <= 0))
+                return AppraisalJson(400, new { message = "Select a valid saved appraisal." });
+
             var stockKey = (stock ?? "").Trim().ToUpperInvariant();
             var normalizedVin = (vin ?? "").Trim().ToUpperInvariant();
             if (savedOnly || stockKey.Length > 0)
@@ -61,7 +65,7 @@ namespace GTX.Controllers
             {
                 if (!Regex.IsMatch(normalizedVin, @"\A[A-HJ-NPR-Z0-9]{17}\z"))
                     return AppraisalJson(400, new { message = "This vehicle needs a valid VIN for an appraisal." });
-                return await LoadSavedAppraisalResearchAsync(stockKey, normalizedVin);
+                return await LoadSavedAppraisalResearchAsync(stockKey, normalizedVin, appraisalId);
             }
 
             var actualZip = string.IsNullOrWhiteSpace(zip) ? AppraisalDefaultZip : zip.Trim();
@@ -92,12 +96,15 @@ namespace GTX.Controllers
             }
         }
 
-        private async Task<ActionResult> LoadSavedAppraisalResearchAsync(string stock, string vin)
+        private async Task<ActionResult> LoadSavedAppraisalResearchAsync(string stock, string vin, long? appraisalId)
         {
             try
             {
-                var saved = await new InventoryAppraisalStore().ReadLatestAsync(stock, vin);
-                if (saved == null) return AppraisalJson(404, new { message = "No saved appraisal is available for this vehicle." });
+                var saved = await new InventoryAppraisalStore().ReadSavedAsync(stock, vin, appraisalId);
+                if (saved == null)
+                    return AppraisalJson(404, new { message = appraisalId.HasValue
+                        ? "The selected saved appraisal is unavailable for this vehicle."
+                        : "No saved appraisal is available for this vehicle." });
 
                 var report = string.IsNullOrWhiteSpace(saved.ReportJson) ? new JObject() : JObject.Parse(saved.ReportJson);
                 if (!(report["data"] is JObject))

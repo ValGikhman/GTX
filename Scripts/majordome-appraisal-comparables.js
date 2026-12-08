@@ -49,10 +49,10 @@
         });
     }
 
-    function columns() {
+    function columns(saved) {
         return [
-            { field: 'Vin', title: 'VIN', width: '17%', searchable: false, filterable: false },
-            { field: 'Dealer', title: 'Dealer', width: '19%', searchable: false, filterable: false },
+            { field: 'Vin', title: 'VIN', width: saved ? '22%' : '17%', searchable: false, filterable: false },
+            { field: 'Dealer', title: 'Dealer', width: saved ? '14%' : '19%', searchable: false, filterable: false },
             { field: 'Price', title: 'Ask', width: '9.75%', filterable: false, headerClass: 'text-end', cellClass: 'text-end', template: row => row.PriceDisplay, searchable: false },
             { field: 'Mileage', title: 'Mileage', width: '10%', filterable: false, headerClass: 'text-end', cellClass: 'text-end', template: row => row.MileageDisplay, searchable: false },
             { field: 'Distance', title: 'Distance', width: '10%', filterable: false, headerClass: 'text-end', cellClass: 'text-end', template: row => row.DistanceDisplay, searchable: false },
@@ -62,7 +62,7 @@
         ];
     }
 
-    function create(section, height) {
+    function create(section, height = '510px', { saved = false } = {}) {
         const grid = section.querySelector('[data-appraisal-grid]');
         const $grid = $(grid);
         const caption = section.querySelector('[data-appraisal-caption]');
@@ -70,6 +70,7 @@
         const note = section.querySelector('[data-appraisal-note]');
         const current = section.querySelector('[data-appraisal-period][value="current"]');
         const recent = section.querySelector('[data-appraisal-period][value="recent"]');
+        const gridColumns = columns(saved);
         let rows = null;
 
         function destroyGrid() {
@@ -83,10 +84,22 @@
             // Reset sorting and scroll when switching between periods.
             destroyGrid();
             $grid.addGrid({
-                data: listings, columns: columns(), tableClass: 'table align-middle m-0',
+                data: listings, columns: gridColumns, tableClass: 'table align-middle m-0',
                 rowClass: row => row.IsSubject ? 'appraisal-subject-row' : '',
-                pageable: false, height: height || '510px', showSearch: false, resizable: false,
+                pageable: false, height, showSearch: false, resizable: false,
                 autozoomable: false, exportToExcel: false, exportToPdf: false,
+                ...(saved ? {
+                    emptyText: 'No saved comparable vehicles', emptyHint: 'There are no saved listings to display for this period.',
+                    onRender: function () {
+                        const $table = $grid.find('.pg-grid-table').attr('role', 'table');
+                        $table.find('thead, tbody').attr('role', 'rowgroup');
+                        $table.find('tr').attr('role', 'row');
+                        $table.find('th').attr('role', 'columnheader');
+                        $table.find('td').attr('role', 'cell').not('.pg-state-msg').each(function () {
+                            this.dataset.comparableLabel = gridColumns[this.cellIndex].title;
+                        });
+                    }
+                } : {}),
                 defaultSort: [{ field: 'Price', dir: 'asc' }]
             });
             $grid.find('.pg-grid-scroll').attr({ tabindex: '0', role: 'region', 'aria-labelledby': section.getAttribute('aria-labelledby') });
@@ -94,7 +107,8 @@
             caption.textContent = 'MarketCheck · ' + label + ' · ' + competitors.length + ' within original scope · ' + listings.length + ' rows shown';
             description.textContent = recent.checked
                 ? 'MarketCheck listing history. Earlier advertisements do not confirm a sale.'
-                : 'MarketCheck vehicles advertised for sale now. Asking prices are not confirmed sale prices.';
+                : saved ? 'MarketCheck listings saved at the time of this appraisal. Asking prices are not confirmed sale prices.'
+                    : 'MarketCheck vehicles advertised for sale now. Asking prices are not confirmed sale prices.';
             note.textContent = (recent.checked ? rows.recentNote : rows.currentNote) + ' Listings outside scope are buyer references.';
         }
 

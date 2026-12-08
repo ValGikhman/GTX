@@ -209,6 +209,7 @@
 @section scripts {
     @if (canAppraise)
     {
+        <script src="~/Scripts/majordome-appraisal-comparables.js?v=@(System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/majordome-appraisal-comparables.js")).Ticks)"></script>
         <script src="~/Scripts/majordome-appraisal-quota.js?v=@(System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/majordome-appraisal-quota.js")).Ticks)"></script>
     }
     <script src="~/Scripts/inventory-price-history.js?v=@(System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/inventory-price-history.js")).Ticks)"></script>
