@@ -16,10 +16,16 @@
         const $plot = $modal.find("#majordomePriceHistoryPlot");
         const canvas = $modal.find("#majordomePriceHistoryCanvas")[0];
         const $appraisalControls = $modal.find("[data-price-history-appraisal]");
+        const $appraisalToken = $modal.find("[data-price-history-token] input[name='__RequestVerificationToken']");
         const $switch = $modal.find("#majordomePriceHistoryAppraisal");
         const $appraisalStatus = $modal.find("#majordomePriceHistoryAppraisalStatus");
         const $appraisals = $modal.find("#majordomePriceHistoryAppraisals");
         const $appraisalGrid = $appraisals.find("[data-appraisal-grid]");
+        const $comparablesPanel = $modal.find("#majordomePriceHistoryComparables");
+        const $comparablesStatus = $comparablesPanel.find("[data-price-history-comparables-status]");
+        const comparisonSection = $comparablesPanel.find("[data-appraisal-comparables]")[0];
+        const comparables = comparisonSection && window.majordomeAppraisalComparables?.create(
+            comparisonSection, null, { saved: true });
         const $dialog = $modal.find("#majordomePriceHistoryAppraisalConfirm");
         const dialog = $dialog[0];
         const $confirm = $dialog.find("#majordomePriceHistoryAppraisalConfirmSubmit");
@@ -43,6 +49,10 @@
 
         function resetAppraisal(session) {
             session?.appraisalRequest?.abort();
+            session?.comparablesRequest?.abort();
+            comparables?.clear();
+            $comparablesPanel.prop("hidden", true);
+            $comparablesStatus.text("");
             if (dialog?.open) dialog.close("cancel");
             $switch.prop({ checked: false, disabled: true });
             $appraisalStatus.text("");
@@ -71,7 +81,78 @@
             }
         }
 
-        function showAppraisals(appraisals) {
+        function requestComparables(session, entry) {
+            if (!comparables || active !== session) return;
+
+            const pending = session.comparablesRequest;
+            if (session.selectedAppraisalId === entry.id && (pending || session.comparablesLoaded)) return;
+            session.comparablesRequest = null;
+            pending?.abort();
+            session.selectedAppraisalId = entry.id;
+            session.comparablesLoaded = false;
+            $appraisalGrid.find("[data-history-appraisal-id]").attr("aria-pressed", "false").removeClass("fw-semibold")
+                .filter(`[data-history-appraisal-id="${entry.id}"]`).attr("aria-pressed", "true").addClass("fw-semibold");
+
+            comparables.clear();
+            $comparablesPanel.prop("hidden", false);
+            const vin = String(getVin(session.stockKey) || "").trim().toUpperCase();
+            const token = $appraisalToken.val();
+            if (!token || !/^[A-HJ-NPR-Z0-9]{17}$/.test(vin)) {
+                $comparablesStatus.text("Reopen Price History to load saved comparable vehicles.");
+                return;
+            }
+
+            const recordedAt = date.format(new Date(entry.appraisedAtUtc));
+            $comparablesStatus.text("Loading saved comparable vehicles...");
+            const request = $.ajax({
+                url: $comparablesPanel.attr("data-report-url"), method: "POST", dataType: "json", timeout: 30000,
+                data: { stock: session.stockKey, vin, appraisalId: entry.id, savedOnly: true, __RequestVerificationToken: token }
+            });
+            session.comparablesRequest = request;
+            const isCurrent = () => active === session && session.comparablesRequest === request;
+            request.done(function (report) {
+                if (!isCurrent()) return;
+                const data = report?.data;
+                const scope = report?.request;
+                const hasSavedListings = [data?.comparables?.listings, data?.recent_comparables?.listings,
+                    data?.marketCheckReferences?.current?.listings, data?.marketCheckReferences?.recent?.listings]
+                    .some(listings => Array.isArray(listings) && listings.length > 0);
+                if (!hasSavedListings) {
+                    session.comparablesLoaded = true;
+                    $comparablesStatus.text(`No comparable vehicles were saved for the appraisal on ${recordedAt}.`);
+                    return;
+                }
+                if (!Number.isInteger(scope?.miles) || !Number.isInteger(scope?.radius)) {
+                    $comparablesStatus.text("The saved comparable vehicles could not be displayed.");
+                    return;
+                }
+                comparables.show(data, { Vin: vin, Miles: scope.miles, Radius: scope.radius });
+                session.comparablesLoaded = true;
+                $comparablesStatus.text(`Listings saved with the appraisal on ${recordedAt}.`);
+            }).fail(function (xhr, status) {
+                if (isCurrent() && status !== "abort") {
+                    $comparablesStatus.text(xhr.responseJSON?.message || "Unable to load saved comparable vehicles. Select the appraisal to try again.");
+                }
+            }).always(function () {
+                if (isCurrent()) session.comparablesRequest = null;
+            });
+        }
+
+        function renderAppraisalDate(row, session) {
+            const label = date.format(new Date(row.appraisedAtUtc));
+            const timestamp = $("<time>").attr("datetime", row.appraisedAtUtc).text(label);
+            if (!comparables) return timestamp[0].outerHTML;
+
+            const selected = row.id === session.selectedAppraisalId;
+            return $("<button>", {
+                type: "button", class: "btn btn-link fs-7 p-0 border-0 text-reset",
+                "data-history-appraisal-id": row.id, "aria-controls": "majordomePriceHistoryComparables",
+                "aria-label": `View comparable vehicles for the appraisal on ${label}`, "aria-pressed": String(selected)
+            }).toggleClass("fw-semibold", selected).append(timestamp)[0].outerHTML;
+        }
+
+        function showAppraisals(session) {
+            const appraisals = session.appraisals;
             const latest = appraisals[0];
             $appraisals.find("#majordomePriceHistoryAppraisalDate").attr("datetime", latest.appraisedAtUtc)
                 .text(date.format(new Date(latest.appraisedAtUtc)));
@@ -91,8 +172,7 @@
                     {
                         field: "appraisedAtUtc", title: "Date", cellClass: "text-nowrap",
                         sortValue: row => Date.parse(row.appraisedAtUtc),
-                        template: row => $("<time>").attr("datetime", row.appraisedAtUtc)
-                            .text(date.format(new Date(row.appraisedAtUtc)))[0].outerHTML
+                        template: row => renderAppraisalDate(row, session)
                     },
                     {
                         field: "miles", title: "Odometer", headerClass: "text-end", cellClass: "text-end",
@@ -109,6 +189,7 @@
                 ],
                 tableClass: "table align-middle m-0",
                 rowClass: row => row.isLatest ? "table-active" : "",
+                onRowClick: ({ dataItem }) => requestComparables(session, dataItem),
                 defaultSort: [{ field: "appraisedAtUtc", dir: "desc" }],
                 height: null, pageable: false, showSearch: false, filterable: false,
                 selectable: false, resizable: false, exportToExcel: false, exportToPdf: false
@@ -119,7 +200,7 @@
 
         function requestAppraisals(session, confirmedVin = null) {
             if (!session.canAppraise || session.appraisalRequest) return;
-            const token = $modal.find("[data-price-history-token] input[name='__RequestVerificationToken']").val();
+            const token = $appraisalToken.val();
             if (!token) {
                 $switch.prop("checked", false);
                 $appraisalStatus.text("Refresh the page before loading an appraisal.");
@@ -161,7 +242,8 @@
                     }
                 }
                 session.appraisals = result.appraisals;
-                showAppraisals(session.appraisals);
+                showAppraisals(session);
+                requestComparables(session, session.appraisals[0]);
                 renderChart(session);
                 if (requested) $appraisalStatus.text("Appraisal updated.");
             }).fail(function (xhr, status) {
