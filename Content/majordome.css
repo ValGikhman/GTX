@@ -197,6 +197,50 @@ html[data-background-theme="light"] .appraisal-research-form .vin-decoder-input-
     outline-offset: 2px;
 }
 
+@media (min-width: 576px) {
+    #majordomePriceHistoryModal > .modal-dialog {
+        --bs-modal-width: min(969px, calc(100vw - 3.5rem));
+    }
+}
+
+#majordomePriceHistoryComparables .appraisal-comparables-grid {
+    container: price-history-comparables / inline-size;
+    --pg-th-icon-size: 1rem;
+}
+
+#majordomePriceHistoryComparables .pg-grid-table { min-width: 0; }
+#majordomePriceHistoryComparables .pg-grid-table :is(th, td) { padding-inline: .35rem; }
+#majordomePriceHistoryComparables .pg-grid-table td.text-end { white-space: normal; }
+#majordomePriceHistoryComparables .pg-th-inner { padding-inline-end: 0; }
+#majordomePriceHistoryComparables .pg-th-label { white-space: normal; overflow-wrap: anywhere; }
+#majordomePriceHistoryComparables .appraisal-scope-badge { max-width: 100%; padding-inline: .25rem; }
+
+@container price-history-comparables (max-width: 39rem) {
+    #majordomePriceHistoryComparables .pg-grid-table,
+    #majordomePriceHistoryComparables .pg-grid-table :is(thead, tbody) { display: block; }
+    #majordomePriceHistoryComparables .pg-grid-table colgroup { display: none; }
+    #majordomePriceHistoryComparables .pg-grid-table tr {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    #majordomePriceHistoryComparables .pg-grid-table th {
+        position: static;
+        width: auto !important;
+        min-width: 0 !important;
+    }
+    #majordomePriceHistoryComparables .pg-grid-table tbody tr {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    #majordomePriceHistoryComparables .pg-grid-table tbody td { text-align: start !important; }
+    #majordomePriceHistoryComparables td[data-comparable-label]::before {
+        content: attr(data-comparable-label);
+        display: block;
+        color: var(--bs-secondary-color);
+        font-weight: 600;
+    }
+    #majordomePriceHistoryComparables .pg-empty { grid-column: 1 / -1; }
+}
+
 .majordome-inventory-appraisal :is(.pr-market-overview, .pr-demand, .pr-grid-section) {
     min-width: 0;
     margin-top: 1.3rem;

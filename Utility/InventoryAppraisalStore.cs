@@ -30,16 +30,18 @@ namespace GTX {
             }
         }
 
-        internal async Task<InventoryAppraisal> ReadLatestAsync(string stock, string vin) {
+        internal async Task<InventoryAppraisal> ReadSavedAsync(string stock, string vin, long? appraisalId) {
             NormalizeVehicleKey(ref stock, ref vin);
-            using (var connection = new SqlConnection(connectionString))
-            using (var command = new SqlCommand(@"
+            const string select = @"
 SELECT TOP (1) Id, AppraisedAtUtc, EstimatedPrice, SuggestedPrice, Miles, Zip, Radius, ReportJson
 FROM dbo.InventoryAppraisals
-WHERE Stock = @stock AND Vin = @vin
-ORDER BY AppraisedAtUtc DESC, Id DESC;", connection)) {
+WHERE Stock = @stock AND Vin = @vin";
+            var sql = select + (appraisalId.HasValue ? " AND Id = @id;" : " ORDER BY AppraisedAtUtc DESC, Id DESC;");
+            using (var connection = new SqlConnection(connectionString))
+            using (var command = new SqlCommand(sql, connection)) {
                 await connection.OpenAsync();
                 AddVehicleParameters(command, stock, vin);
+                if (appraisalId.HasValue) command.Parameters.Add("@id", SqlDbType.BigInt).Value = appraisalId.Value;
                 return await ReadSingleReportAsync(command);
             }
         }

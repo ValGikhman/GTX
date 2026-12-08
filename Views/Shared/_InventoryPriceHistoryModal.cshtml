@@ -48,6 +48,11 @@
                             { "GridLabel", "Saved appraisals" }
                         })
                     </section>
+                    <div id="majordomePriceHistoryComparables" class="majordome-inventory-appraisal mt-3"
+                         data-report-url="@Url.Action("AppraisalResearch", "Majordome")" hidden>
+                        <p class="small text-body-secondary mb-2" data-price-history-comparables-status role="status"></p>
+                        @Html.Partial("~/Views/Majordome/_AppraisalComparables.cshtml", "price-history-appraisal")
+                    </div>
                     <div data-price-history-appraisal>
                         @Html.Partial("~/Views/Majordome/_AppraisalQuota.cshtml", "mt-3")
                     </div>
