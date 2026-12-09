@@ -2074,7 +2074,17 @@ html[data-background-theme="dark"] .majordome-tabs.nav.nav-tabs.no-wrap-group {
         }
 
     #inventoryExportTrack {
-        --bs-progress-bar-bg: var(--gtx-accent-solid, var(--bs-primary));
+        --bs-progress-height: .5rem;
+        --bs-progress-bg: var(--bs-alert-border-color);
+        --bs-progress-bar-bg: var(--bs-alert-color);
+    }
+
+    #inventoryExportBar {
+        background-color: var(--bs-progress-bar-bg) !important;
+    }
+
+    #inventoryExportBar:not(.progress-bar-striped) {
+        background-image: none !important;
     }
 
     .majordome-background-preview-grid {
