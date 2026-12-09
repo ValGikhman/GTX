@@ -60,12 +60,14 @@
         syncPicker($providerOptions, $option, "#inventoryExportProviderLabel");
         syncPicker($destinationOptions, selectedOption($destinationOptions, $destination.val()), "#inventoryExportDestinationLabel");
 
+        const download = $destination.val() === "Download";
         $fileName.text($option.attr("data-file-name"));
+        $("#inventoryExportStartLabel").text(download ? "Export" : "Send to " + $option.find("strong").text());
         $("#inventoryExportSetupHint").toggleClass("d-none", canDeliver);
         const downloadHint = canSaveAs()
             ? "After exporting, use Save As to choose where the file goes on this PC."
             : "Your browser will save the file to its configured download location.";
-        $("#inventoryExportDestinationHint").text($destination.val() === "Download" ? downloadHint : "");
+        $("#inventoryExportDestinationHint").text(download ? downloadHint : "");
         preparedFile = null;
         $start.removeClass("d-none");
         $saveAs.addClass("d-none");
@@ -228,7 +230,7 @@
 
         try {
             setProgress(null);
-            setStatus(download ? "Preparing inventory file..." : "Preparing and sending inventory to " + providerName + "...");
+            setStatus(download ? "Preparing inventory file..." : "Preparing, sending, and verifying inventory for " + providerName + "...");
             const request = await requestExport(data, download, expectedMimeType);
             const result = await readExportResponse(request, download, expectedMimeType);
             if (!download) {
