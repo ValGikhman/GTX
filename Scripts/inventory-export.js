@@ -78,7 +78,7 @@
         $delivery.prop("disabled", isBusy || !deliveryAvailable());
     }
 
-    function setProgress(value, tone) {
+    function setProgress(value) {
         const indeterminate = value === null;
         if (indeterminate) {
             $track.removeAttr("aria-valuenow");
@@ -86,16 +86,15 @@
             $track.attr("aria-valuenow", value);
         }
         $bar.css("width", (indeterminate ? 100 : value) + "%")
-            .toggleClass("progress-bar-striped progress-bar-animated", indeterminate)
-            .toggleClass("bg-success", tone === "success")
-            .toggleClass("bg-danger", tone === "error");
+            .toggleClass("progress-bar-striped progress-bar-animated", indeterminate);
         $percent.text(indeterminate ? "" : value + "%");
     }
 
     function setStatus(message, tone) {
-        $status.text(message)
-            .toggleClass("text-success", tone === "success")
-            .toggleClass("text-danger", tone === "error");
+        $status.text(message);
+        $progress.toggleClass("alert-success", tone === "success")
+            .toggleClass("alert-danger", tone === "error")
+            .toggleClass("alert-secondary", tone !== "success" && tone !== "error");
     }
 
     function contentType(request) {
@@ -179,7 +178,7 @@
     function downloadFile(file) {
         startDownload(file.name, file.file);
         setStatus("Download started for " + file.name + ".", "success");
-        setProgress(100, "success");
+        setProgress(100);
     }
 
     bindPicker("inventoryExportProvider", $provider, $providerOptions);
@@ -203,7 +202,7 @@
             setProgress(null);
             await writeFile(handle, file.file);
             setStatus("Saved " + handle.name + ".", "success");
-            setProgress(100, "success");
+            setProgress(100);
         } catch (error) {
             if (error.name === "AbortError") {
                 setStatus("Save canceled. The export is ready to save.");
@@ -234,7 +233,7 @@
             const result = await readExportResponse(request, download, expectedMimeType);
             if (!download) {
                 setStatus(result.message, "success");
-                setProgress(100, "success");
+                setProgress(100);
                 return;
             }
             $fileName.text(result.name);
@@ -246,10 +245,10 @@
             $start.addClass("d-none");
             $saveAs.removeClass("d-none");
             setStatus("Ready to save " + result.name + ".", "success");
-            setProgress(100, "success");
+            setProgress(100);
         } catch (error) {
             setStatus(error.message || "The inventory export could not be completed.", "error");
-            setProgress(0, "error");
+            setProgress(0);
         } finally {
             setBusy(false);
             if (preparedFile) $saveAs.trigger("focus");

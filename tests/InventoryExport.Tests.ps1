@@ -98,15 +98,17 @@ $recorded.EntryDate = $entryDate.Date
 $recorded.Vehicle.ArrivalDate = '10/01/2026'
 $recorded.Vehicle.InternetPrice = 12345
 $recorded.Vehicle.RetailPrice = 15000
-$recorded.PhotoUrls = [string[]]@('https://photos.example.test/Stock/Photo.jpg', 'https://photos.example.test/stock/photo.jpg')
+$photoBase = 'https://photos.example.test/cdn-cgi/image/width=800,height=600'
+$recorded.PhotoUrls = [string[]]@("$photoBase/Stock/Photo.jpg", "$photoBase/stock/photo.jpg")
 
 $legacy = New-ExportRow 'Legacy' ('<p>' + ('Automatic transmission with ' * 12) + 'traction control.</p>')
 $legacy.Vehicle.ArrivalDate = '10/02/2026'
 $legacy.Vehicle.RetailPrice = 15000
 
-$missing = New-ExportRow 'Missing' '<p>Short description.</p>'
+$missing = New-ExportRow 'Missing' '<p>Includes &quot;Sport&quot; trim, plus 19&quot; wheels.</p>'
 $rows = [GTX.Common.InventoryExportVehicle[]]@($recorded, $legacy, $missing)
 $csv = [Text.Encoding]::ASCII.GetString($format.Create('GTX', $rows))
+if (!$csv.Contains('"Includes ""Sport"" trim, plus 19"" wheels."')) { throw 'Embedded quotes must be doubled in CSV.' }
 $parser = [Microsoft.VisualBasic.FileIO.TextFieldParser]::new([IO.StringReader]::new($csv))
 try {
     $parser.SetDelimiters(',')
@@ -114,6 +116,7 @@ try {
     $parsed = @()
     for ($index = 0; $index -lt $rows.Count; $index++) {
         $values = $parser.ReadFields()
+        if ($values.Length -ne $headers.Length) { throw 'An inventory row does not match the header column count.' }
         $mapped = @{}
         for ($column = 0; $column -lt $headers.Length; $column++) { $mapped[$headers[$column]] = $values[$column] }
         Assert-ExportField $mapped 'new_or_used' 'used'
@@ -124,7 +127,7 @@ try {
     }
     Assert-ExportField $parsed[0] 'entry_date' '11/09/2026'
     Assert-ExportField $parsed[0] 'list_price' '12345.00'
-    Assert-ExportField $parsed[0] 'photo_urls' 'https://photos.example.test/Stock/Photo.jpg https://photos.example.test/stock/photo.jpg'
+    Assert-ExportField $parsed[0] 'photo_urls' "$photoBase/Stock/Photo.jpg $photoBase/stock/photo.jpg"
     Assert-ExportField $parsed[0] 'description' 'Comfortable seats, smooth ride.'
     Assert-ExportField $parsed[1] 'entry_date' '10/02/2026'
     Assert-ExportField $parsed[1] 'list_price' '15000.00'
@@ -132,6 +135,6 @@ try {
     Assert-ExportField $parsed[2] 'entry_date' ''
     Assert-ExportField $parsed[2] 'list_price' ''
     Assert-ExportField $parsed[2] 'photo_urls' ''
-    Assert-ExportField $parsed[2] 'description' 'Short description.'
+    Assert-ExportField $parsed[2] 'description' 'Includes "Sport" trim, plus 19" wheels.'
 } finally { $parser.Dispose() }
 Write-Output 'PASS: AutoRaptor filename, status, dates, available prices and photos, and description formatting.'

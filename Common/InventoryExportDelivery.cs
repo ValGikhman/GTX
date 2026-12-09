@@ -64,6 +64,15 @@ namespace GTX.Common {
                 }
                 using (upload.GetResponse()) { }
 
+                var verify = CreateRequest(stagingUrl, WebRequestMethods.Ftp.DownloadFile);
+                using (var response = verify.GetResponse())
+                using (var stream = response.GetResponseStream()) {
+                    if (!MatchesContent(stream, content)) {
+                        Trace.TraceWarning("The staged inventory upload differed from the generated CSV.");
+                        throw new IOException("The staged inventory upload did not match the generated CSV.");
+                    }
+                }
+
                 var rename = CreateRequest(stagingUrl, WebRequestMethods.Ftp.Rename);
                 rename.RenameTo = Uri.UnescapeDataString(targetUrl.Segments.Last());
                 using (rename.GetResponse()) { }
@@ -78,6 +87,18 @@ namespace GTX.Common {
                 }
                 throw;
             }
+        }
+
+        private static bool MatchesContent(Stream stream, byte[] content) {
+            var buffer = new byte[8192];
+            var offset = 0;
+            while (offset < content.Length) {
+                var count = stream.Read(buffer, 0, Math.Min(buffer.Length, content.Length - offset));
+                if (count == 0 || !buffer.AsSpan(0, count).SequenceEqual(content.AsSpan(offset, count)))
+                    return false;
+                offset += count;
+            }
+            return stream.ReadByte() == -1;
         }
 
         private FtpWebRequest CreateRequest(Uri url, string method) {
