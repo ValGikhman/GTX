@@ -77,22 +77,34 @@ $(function () {
         };
     }
     function setPasswordRuleStatus($item, passed, active) {
-        $item.removeClass("text-muted text-success text-danger").addClass(!active ? "text-muted" : passed ? "text-success" : "text-danger");
+        $item.toggleClass("text-body-emphasis bg-body-tertiary", !active)
+            .toggleClass("text-success-emphasis bg-success-subtle", active && passed)
+            .toggleClass("text-danger-emphasis bg-danger-subtle", active && !passed);
         $item.find("i").attr("class", "bi me-1 " + (!active ? "bi-dash-circle" : passed ? "bi-check-circle-fill" : "bi-x-circle-fill"));
         $item.find(".password-rule-status").text(!active ? "Not checked: " : passed ? "Met: " : "Not met: ");
     }
     function validateRolePassword(form) {
         if (!form) return;
         var password = form.elements.Password, confirmation = form.elements.ConfirmPassword;
-        var active = form.elements.Id.value === "0" || password.value.length > 0 || confirmation.value.length > 0;
+        var hasPassword = password.value.length > 0, hasConfirmation = confirmation.value.length > 0;
+        var active = form.elements.Id.value === "0" || hasPassword || hasConfirmation;
         var rules = passwordPolicyResults(password.value), passed = true;
         $(form).find("[data-password-rule]").each(function () {
             var met = rules[$(this).data("password-rule")];
-            setPasswordRuleStatus($(this), met, active);
+            setPasswordRuleStatus($(this), met, hasPassword);
             passed = passed && met;
         });
-        var matches = password.value.length > 0 && password.value === confirmation.value;
-        setPasswordRuleStatus($(form).find("#rolePasswordMatch"), matches, active);
+        var matches = hasPassword && password.value === confirmation.value;
+        var $match = $(form).find("#rolePasswordMatch");
+        setPasswordRuleStatus($match, matches, hasConfirmation);
+        var $matchMessage = $match.find(".password-match-message");
+        var matchMessage = "Waiting for confirmation";
+        if (hasConfirmation) {
+            matchMessage = matches ? "Passwords match" : "Passwords do not match";
+        }
+        if ($matchMessage.text() !== matchMessage) {
+            $matchMessage.text(matchMessage);
+        }
         password.setCustomValidity(active && !passed ? "Password must meet every requirement below." : "");
         confirmation.setCustomValidity(active && !matches ? "Passwords do not match." : "");
     }

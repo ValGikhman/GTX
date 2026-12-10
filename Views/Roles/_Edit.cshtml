@@ -66,13 +66,13 @@
                                 <button type="button" class="btn btn-outline-secondary toggle-role-password" aria-label="Show password" aria-pressed="false" title="Show password"><i class="bi bi-eye" aria-hidden="true"></i></button>
                             </div>
                             @Html.ValidationMessageFor(m => m.Password, "", new { @class = "text-danger small" })
-                            <ul class="list-unstyled small mt-2 mb-0" id="rolePasswordPolicy" aria-label="Password requirements">
-                                <li class="text-muted" data-password-rule="length"><i class="bi bi-dash-circle me-1" aria-hidden="true"></i><span class="visually-hidden password-rule-status">Not checked: </span>8–32 characters</li>
-                                <li class="text-muted" data-password-rule="uppercase"><i class="bi bi-dash-circle me-1" aria-hidden="true"></i><span class="visually-hidden password-rule-status">Not checked: </span>Uppercase (A–Z)</li>
-                                <li class="text-muted" data-password-rule="lowercase"><i class="bi bi-dash-circle me-1" aria-hidden="true"></i><span class="visually-hidden password-rule-status">Not checked: </span>Lowercase (a–z)</li>
-                                <li class="text-muted" data-password-rule="number"><i class="bi bi-dash-circle me-1" aria-hidden="true"></i><span class="visually-hidden password-rule-status">Not checked: </span>Number (0–9)</li>
-                                <li class="text-muted" data-password-rule="symbol"><i class="bi bi-dash-circle me-1" aria-hidden="true"></i><span class="visually-hidden password-rule-status">Not checked: </span>Symbol (!, @@, #, $)</li>
-                                <li class="text-muted" data-password-rule="whitespace"><i class="bi bi-dash-circle me-1" aria-hidden="true"></i><span class="visually-hidden password-rule-status">Not checked: </span>No whitespace</li>
+                            <ul class="list-unstyled d-grid gap-1 fw-semibold mt-2 mb-0" id="rolePasswordPolicy" aria-label="Password requirements">
+                                <li class="rounded-2 px-2 py-1 text-body-emphasis bg-body-tertiary" data-password-rule="length"><i class="bi bi-dash-circle me-1" aria-hidden="true"></i><span class="visually-hidden password-rule-status">Not checked: </span>8-32 characters</li>
+                                <li class="rounded-2 px-2 py-1 text-body-emphasis bg-body-tertiary" data-password-rule="uppercase"><i class="bi bi-dash-circle me-1" aria-hidden="true"></i><span class="visually-hidden password-rule-status">Not checked: </span>Uppercase (A-Z)</li>
+                                <li class="rounded-2 px-2 py-1 text-body-emphasis bg-body-tertiary" data-password-rule="lowercase"><i class="bi bi-dash-circle me-1" aria-hidden="true"></i><span class="visually-hidden password-rule-status">Not checked: </span>Lowercase (a-z)</li>
+                                <li class="rounded-2 px-2 py-1 text-body-emphasis bg-body-tertiary" data-password-rule="number"><i class="bi bi-dash-circle me-1" aria-hidden="true"></i><span class="visually-hidden password-rule-status">Not checked: </span>Number (0-9)</li>
+                                <li class="rounded-2 px-2 py-1 text-body-emphasis bg-body-tertiary" data-password-rule="symbol"><i class="bi bi-dash-circle me-1" aria-hidden="true"></i><span class="visually-hidden password-rule-status">Not checked: </span>Symbol (!, @@, #, $)</li>
+                                <li class="rounded-2 px-2 py-1 text-body-emphasis bg-body-tertiary" data-password-rule="whitespace"><i class="bi bi-dash-circle me-1" aria-hidden="true"></i><span class="visually-hidden password-rule-status">Not checked: </span>No whitespace</li>
                             </ul>
                         </div>
                         <div class="col-12">
@@ -83,7 +83,7 @@
                                 <button type="button" class="btn btn-outline-secondary toggle-role-password" aria-label="Show password" aria-pressed="false" title="Show password"><i class="bi bi-eye" aria-hidden="true"></i></button>
                             </div>
                             @Html.ValidationMessageFor(m => m.ConfirmPassword, "", new { @class = "text-danger small" })
-                            <div class="small mt-2 text-muted" id="rolePasswordMatch" aria-live="polite" aria-atomic="true"><i class="bi bi-dash-circle me-1" aria-hidden="true"></i><span class="visually-hidden password-rule-status">Not checked: </span>Passwords match</div>
+                            <div class="fw-semibold mt-2 rounded-2 px-2 py-1 text-body-emphasis bg-body-tertiary" id="rolePasswordMatch" aria-live="polite" aria-atomic="true"><i class="bi bi-dash-circle me-1" aria-hidden="true"></i><span class="password-match-message">Waiting for confirmation</span></div>
                         </div>
                         @if (grantablePermissions.Contains(SiteAccess.CrewMessagesPermission)) {
                             <div class="col-12">
