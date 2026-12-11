@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Net.Cache;
 using System.Security.Authentication;
 using System.Text.RegularExpressions;
 
@@ -49,7 +50,7 @@ namespace GTX.Common {
             return true;
         }
 
-        internal void Send(byte[] content, string fileName) {
+        internal bool Send(byte[] content, string fileName) {
             var targetUrl = feedUrl.AbsolutePath.EndsWith("/", StringComparison.Ordinal)
                 ? new Uri(feedUrl, Uri.EscapeDataString(fileName))
                 : feedUrl;
@@ -64,13 +65,9 @@ namespace GTX.Common {
                 }
                 using (upload.GetResponse()) { }
 
-                var verify = CreateRequest(stagingUrl, WebRequestMethods.Ftp.DownloadFile);
-                using (var response = verify.GetResponse())
-                using (var stream = response.GetResponseStream()) {
-                    if (!MatchesContent(stream, content)) {
-                        Trace.TraceWarning("The staged inventory upload differed from the generated CSV.");
-                        throw new IOException("The staged inventory upload did not match the generated CSV.");
-                    }
+                if (!MatchesRemoteFile(stagingUrl, content)) {
+                    Trace.TraceWarning("The staged inventory upload differed from the generated CSV.");
+                    throw new IOException("The staged inventory upload did not match the generated CSV.");
                 }
 
                 var rename = CreateRequest(stagingUrl, WebRequestMethods.Ftp.Rename);
@@ -86,6 +83,25 @@ namespace GTX.Common {
                     Trace.TraceWarning("Inventory export staging file could not be cleaned up. Error type: {0}", cleanupError.GetType().Name);
                 }
                 throw;
+            }
+
+            try {
+                if (MatchesRemoteFile(targetUrl, content)) return true;
+                Trace.TraceWarning("The published inventory file differed from the generated CSV.");
+            }
+            catch (Exception ex) when (ex is WebException || ex is IOException || ex is AuthenticationException) {
+                (ex as WebException)?.Response?.Dispose();
+                Trace.TraceWarning("The published inventory file could not be read back. Error type: {0}.", ex.GetType().Name);
+            }
+            return false;
+        }
+
+        private bool MatchesRemoteFile(Uri url, byte[] content) {
+            var download = CreateRequest(url, WebRequestMethods.Ftp.DownloadFile);
+            download.CachePolicy = new RequestCachePolicy(RequestCacheLevel.BypassCache);
+            using (var response = download.GetResponse())
+            using (var stream = response.GetResponseStream()) {
+                return MatchesContent(stream, content);
             }
         }
 

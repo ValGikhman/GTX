@@ -17,8 +17,10 @@
     const $percent = $("#inventoryExportPercent");
     const $start = $("#inventoryExportStart");
     const $saveAs = $("#inventoryExportSaveAs");
+    const $close = $modal.find('.modal-footer [data-bs-dismiss="modal"]');
     let busy = false;
     let preparedFile = null;
+    let deliveryComplete = false;
 
     function canSaveAs() {
         return typeof window.showSaveFilePicker === "function";
@@ -60,13 +62,16 @@
         syncPicker($providerOptions, $option, "#inventoryExportProviderLabel");
         syncPicker($destinationOptions, selectedOption($destinationOptions, $destination.val()), "#inventoryExportDestinationLabel");
 
+        const download = $destination.val() === "Download";
         $fileName.text($option.attr("data-file-name"));
+        $("#inventoryExportStartLabel").text(download ? "Export" : "Send to " + $option.find("strong").text());
         $("#inventoryExportSetupHint").toggleClass("d-none", canDeliver);
         const downloadHint = canSaveAs()
             ? "After exporting, use Save As to choose where the file goes on this PC."
             : "Your browser will save the file to its configured download location.";
-        $("#inventoryExportDestinationHint").text($destination.val() === "Download" ? downloadHint : "");
+        $("#inventoryExportDestinationHint").text(download ? downloadHint : "");
         preparedFile = null;
+        deliveryComplete = false;
         $start.removeClass("d-none");
         $saveAs.addClass("d-none");
         $progress.addClass("d-none");
@@ -105,6 +110,11 @@
         return (value || "").split(";")[0].trim().toLowerCase();
     }
 
+    function unconfirmedDeliveryError(status) {
+        const detail = status ? " (HTTP " + status + ")" : "";
+        return new Error("Inventory delivery could not be confirmed" + detail + ". Check the provider feed before sending again.");
+    }
+
     function requestExport(data, download, expectedMimeType) {
         return new Promise(function (resolve, reject) {
             const request = new XMLHttpRequest();
@@ -121,7 +131,9 @@
                 }
             });
             request.addEventListener("load", function () { resolve(request); });
-            request.addEventListener("error", function () { reject(new Error("Could not reach the inventory export service.")); });
+            request.addEventListener("error", function () {
+                reject(download ? new Error("Could not reach the inventory export service.") : unconfirmedDeliveryError(request.status));
+            });
             request.send(data);
         });
     }
@@ -148,6 +160,8 @@
         if (request.status === 401 || request.status === 403 || (succeeded && mimeType === "text/html")) {
             throw new Error("Your session may have expired. Sign in again and retry the export.");
         }
+
+        if (!download) throw unconfirmedDeliveryError(request.status);
 
         throw new Error("The server did not return an inventory file. Try again.");
     }
@@ -216,7 +230,7 @@
     });
     $form.on("submit", async function (event) {
         event.preventDefault();
-        if (busy || preparedFile) return;
+        if (busy || preparedFile || deliveryComplete) return;
 
         const data = $form.serialize();
         const download = $destination.val() === "Download";
@@ -228,10 +242,12 @@
 
         try {
             setProgress(null);
-            setStatus(download ? "Preparing inventory file..." : "Preparing and sending inventory to " + providerName + "...");
+            setStatus(download ? "Preparing inventory file..." : "Preparing, sending, and verifying inventory for " + providerName + "...");
             const request = await requestExport(data, download, expectedMimeType);
             const result = await readExportResponse(request, download, expectedMimeType);
             if (!download) {
+                deliveryComplete = true;
+                $start.addClass("d-none");
                 setStatus(result.message, "success");
                 setProgress(100);
                 return;
@@ -252,6 +268,7 @@
         } finally {
             setBusy(false);
             if (preparedFile) $saveAs.trigger("focus");
+            else if (deliveryComplete) $close.trigger("focus");
         }
     });
 

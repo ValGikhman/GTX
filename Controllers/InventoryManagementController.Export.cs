@@ -3,6 +3,7 @@ using GTX.Helpers;
 using GTX.Models;
 using System;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -80,8 +81,12 @@ namespace GTX.Controllers {
             }
 
             try {
-                delivery.Send(content, fileName);
-                return Json(new { success = true, message = "Inventory sent to " + format.DisplayName + "." });
+                if (!delivery.Send(content, fileName)) {
+                    return ExportError(502, format.DisplayName + " accepted " + fileName + ". GTX could not verify the published file.");
+                }
+                var message = string.Format(CultureInfo.InvariantCulture, "{0} sent to {1} and verified ({2:N0} bytes).",
+                    fileName, format.DisplayName, content.LongLength);
+                return Json(new { success = true, message });
             }
             catch (Exception ex) when (ex is WebException || ex is IOException || ex is AuthenticationException) {
                 var webError = ex as WebException;

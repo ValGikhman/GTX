@@ -3480,7 +3480,8 @@ html[data-background-theme="dark"] .majordome-tabs.nav.nav-tabs.no-wrap-group {
 }
 #roleModalBody .role-editor-card > .card-body { padding: 1rem !important; }
 #roleModalBody .role-editor-permissions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: .3rem; }
-#roleModalBody #rolePasswordPolicy { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .25rem .75rem; font-size: .78rem; }
+#roleModalBody #rolePasswordPolicy { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#roleModalBody :is(#rolePasswordPolicy, #rolePasswordMatch) { font-size: max(.875rem, 12px); }
 #roleModalBody .role-editor-permission {
     display: flex;
     align-items: center;
