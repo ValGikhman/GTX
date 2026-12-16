@@ -306,6 +306,13 @@ internal static class ServiceConfigurationTests {
             "Exporting inventory must require the Inventory Management permission");
         Check(export.IsDefined(typeof(HttpPostAttribute), true) && export.IsDefined(typeof(ValidateAntiForgeryTokenAttribute), true),
             "Inventory exports must require POST and an anti-forgery token");
+        var deliveryStatus = exportController.GetMethod("InventoryDeliveryStatus");
+        Check(deliveryStatus != null && !deliveryStatus.IsDefined(typeof(AllowAnonymousAttribute), true)
+            && MajordomeMenu.ForRequest("InventoryManagement", deliveryStatus.Name) == MajordomeItem.InventoryManagement,
+            "Reading delivery status must require the same Inventory Management permission as exporting inventory");
+        Check(deliveryStatus.IsDefined(typeof(HttpPostAttribute), true)
+            && deliveryStatus.IsDefined(typeof(ValidateAntiForgeryTokenAttribute), true),
+            "Reading delivery status must require POST and an anti-forgery token");
     }
 
     private static void CheckControllerPost(string path, string raw) {

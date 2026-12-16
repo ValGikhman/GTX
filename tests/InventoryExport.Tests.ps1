@@ -138,3 +138,150 @@ try {
     Assert-ExportField $parsed[2] 'description' 'Includes "Sport" trim, plus 19" wheels.'
 } finally { $parser.Dispose() }
 Write-Output 'PASS: AutoRaptor filename, status, dates, available prices and photos, and description formatting.'
+
+$jobs = $gtx.GetType('GTX.Common.InventoryDeliveryJobs', $true)
+$jobStart = $jobs.GetMethod('Start', [Reflection.BindingFlags]'NonPublic,Static')
+$jobRead = $jobs.GetMethod('Read', [Reflection.BindingFlags]'NonPublic,Static')
+$jobReadForStart = $jobs.GetMethod('ReadForStart', [Reflection.BindingFlags]'NonPublic,Static')
+$receiptType = $gtx.GetType('GTX.Common.InventoryDeliveryReceipt', $true)
+$receiptFlags = [Reflection.BindingFlags]'NonPublic,Instance'
+$receiptConstructor = $receiptType.GetConstructors($receiptFlags)[0]
+$receiptSuccess = $receiptType.GetProperty('Success', $receiptFlags)
+$receiptMessage = $receiptType.GetProperty('Message', $receiptFlags)
+$senderType = $jobStart.GetParameters()[4].ParameterType
+$provider = [GTX.Common.InventoryExportProvider]::AutoRaptor
+$otherProvider = [Enum]::ToObject([GTX.Common.InventoryExportProvider], 999)
+$expectedReceipt = $receiptConstructor.Invoke([object[]]@($true, 'Fixture delivery verified.'))
+$sendState = [pscustomobject]@{ Calls = 0; FirstStep = $null; AfterCacheClear = $null }
+$successfulSend = [Management.Automation.LanguagePrimitives]::ConvertTo({
+    param([Action[string]]$reportProgress)
+    $sendState.Calls++
+    if ($sendState.Calls -eq 1) {
+        $reportProgress.Invoke('Checking the fixture feed.')
+        $sendState.FirstStep = Read-DeliveryJob $deliveryId $owner
+        [AppCache]::ClearAll()
+        $reportProgress.Invoke('Sending the fixture file.')
+        $sendState.AfterCacheClear = Read-DeliveryJob $deliveryId $owner
+    }
+    $expectedReceipt
+}, $senderType)
+$failedSend = [Management.Automation.LanguagePrimitives]::ConvertTo({
+    throw [InvalidOperationException]::new('Fixture delivery failure.')
+}, $senderType)
+$queuedJobs = [Collections.Generic.List[Action[Threading.CancellationToken]]]::new()
+$enqueue = [Action[Action[Threading.CancellationToken]]] { param($callback) $queuedJobs.Add($callback) }
+$rejectQueue = [Action[Action[Threading.CancellationToken]]] {
+    throw [InvalidOperationException]::new('Fixture queue rejection.')
+}
+
+function Start-DeliveryJob([guid]$id, [string]$owner, $queue, $send, [GTX.Common.InventoryExportProvider]$jobProvider = $provider) {
+    $jobStart.Invoke($null, [object[]]@($id, $owner, $jobProvider, $queue, $send))
+}
+
+function Read-DeliveryJob([guid]$id, [string]$owner) {
+    $jobRead.Invoke($null, [object[]]@($id, $owner))
+}
+
+function Read-DeliveryJobForStart([guid]$id, [string]$owner, [GTX.Common.InventoryExportProvider]$jobProvider) {
+    $jobReadForStart.Invoke($null, [object[]]@($id, $owner, $jobProvider))
+}
+
+function Assert-FailedReceipt($receipt, [string]$expectedMessage) {
+    if ($null -eq $receipt -or $receiptSuccess.GetValue($receipt) -or
+        $receiptMessage.GetValue($receipt) -notlike "*$expectedMessage*") {
+        throw "Expected a failed delivery receipt explaining '$expectedMessage'."
+    }
+}
+
+function Assert-DeliveryReplayRejected($status) {
+    if (!$status.Item1 -or $null -ne $status.Item3) {
+        throw 'An existing delivery ID must reject a mismatched replay without exposing progress.'
+    }
+    Assert-FailedReceipt $status.Item2 'Start a new inventory delivery'
+}
+
+$deliveryId = [guid]::NewGuid()
+$concurrentId = [guid]::NewGuid()
+$owner = 'inventory-session'
+$otherOwner = 'another-session'
+$firstStart = Start-DeliveryJob $deliveryId $owner $enqueue $successfulSend
+$repeatStart = Start-DeliveryJob $deliveryId $owner $enqueue $successfulSend
+if ($null -ne $firstStart -or $null -ne $repeatStart -or $queuedJobs.Count -ne 1) {
+    throw 'A pending delivery ID must queue exactly one job.'
+}
+$pending = Read-DeliveryJob $deliveryId $owner
+if (!$pending.Item1 -or $null -ne $pending.Item2 -or $null -ne $pending.Item3) {
+    throw 'A queued delivery must be visible to its owner before work or progress starts.'
+}
+$pendingReplay = Read-DeliveryJobForStart $deliveryId $owner $provider
+if (!$pendingReplay.Item1 -or $null -ne $pendingReplay.Item2 -or $null -ne $pendingReplay.Item3) {
+    throw 'A matching replay must see an existing pending delivery before export generation.'
+}
+$unknownReplay = Read-DeliveryJobForStart $concurrentId $owner $provider
+if ($unknownReplay.Item1 -or $null -ne $unknownReplay.Item2 -or $null -ne $unknownReplay.Item3) {
+    throw 'A new delivery ID must be available for export generation.'
+}
+Assert-DeliveryReplayRejected (Read-DeliveryJobForStart $deliveryId $owner $otherProvider)
+Assert-DeliveryReplayRejected (Read-DeliveryJobForStart $deliveryId $otherOwner $provider)
+Assert-FailedReceipt (Start-DeliveryJob $deliveryId $owner $enqueue $successfulSend $otherProvider) 'Start a new inventory delivery'
+Assert-FailedReceipt (Start-DeliveryJob $deliveryId $otherOwner $enqueue $successfulSend) 'Start a new inventory delivery'
+Assert-FailedReceipt (Start-DeliveryJob $concurrentId $owner $enqueue $successfulSend) 'already in progress'
+if ($queuedJobs.Count -ne 1) { throw 'A rejected delivery must not queue work.' }
+
+$queuedJobs[0].Invoke([Threading.CancellationToken]::None)
+$firstStep = $sendState.FirstStep
+$afterCacheClear = $sendState.AfterCacheClear
+if (!$firstStep.Item1 -or $null -ne $firstStep.Item2 -or $firstStep.Item3 -cne 'Checking the fixture feed.' -or
+    !$afterCacheClear.Item1 -or $null -ne $afterCacheClear.Item2 -or $afterCacheClear.Item3 -cne 'Sending the fixture file.') {
+    throw 'The delivery step must advance while pending, even after the application cache is cleared.'
+}
+[AppCache]::ClearAll()
+$completed = Read-DeliveryJob $deliveryId $owner
+$completedReplay = Read-DeliveryJobForStart $deliveryId $owner $provider
+$completedStart = Start-DeliveryJob $deliveryId $owner $enqueue $successfulSend
+$privateStatus = Read-DeliveryJob $deliveryId $otherOwner
+if (!$completed.Item1 -or ![object]::ReferenceEquals($completed.Item2, $expectedReceipt) -or
+    !$completedReplay.Item1 -or ![object]::ReferenceEquals($completedReplay.Item2, $expectedReceipt) -or
+    ![object]::ReferenceEquals($completedStart, $expectedReceipt) -or $sendState.Calls -ne 1 -or $queuedJobs.Count -ne 1) {
+    throw 'The completed receipt must be recoverable without queueing or sending again.'
+}
+if ($privateStatus.Item1 -or $null -ne $privateStatus.Item2 -or $null -ne $privateStatus.Item3) {
+    throw 'A different owner must not read the completed receipt or its progress.'
+}
+Assert-DeliveryReplayRejected (Read-DeliveryJobForStart $deliveryId $owner $otherProvider)
+Assert-DeliveryReplayRejected (Read-DeliveryJobForStart $deliveryId $otherOwner $provider)
+Assert-FailedReceipt (Start-DeliveryJob $deliveryId $owner $enqueue $successfulSend $otherProvider) 'Start a new inventory delivery'
+if ($queuedJobs.Count -ne 1) { throw 'A mismatched completed delivery must not queue work.' }
+
+$failedStart = Start-DeliveryJob $concurrentId $owner $enqueue $failedSend
+if ($null -ne $failedStart -or $queuedJobs.Count -ne 2) { throw 'A completed delivery must release its provider slot.' }
+$queuedJobs[1].Invoke([Threading.CancellationToken]::None)
+$failedStatus = Read-DeliveryJob $concurrentId $owner
+if (!$failedStatus.Item1) { throw 'A delivery that throws must keep its receipt.' }
+Assert-FailedReceipt $failedStatus.Item2 'could not be confirmed'
+
+$canceledId = [guid]::NewGuid()
+$canceledStart = Start-DeliveryJob $canceledId $owner $enqueue $successfulSend
+if ($null -ne $canceledStart -or $queuedJobs.Count -ne 3) { throw 'A failed delivery must release its provider slot.' }
+$queuedJobs[2].Invoke([Threading.CancellationToken]::new($true))
+$canceledStatus = Read-DeliveryJob $canceledId $owner
+if (!$canceledStatus.Item1 -or $sendState.Calls -ne 1) { throw 'Canceled work must keep a receipt without calling the sender.' }
+Assert-FailedReceipt $canceledStatus.Item2 'stopped before it started'
+
+$rejectedId = [guid]::NewGuid()
+$rejected = Start-DeliveryJob $rejectedId $owner $rejectQueue $successfulSend
+Assert-FailedReceipt $rejected 'could not start'
+$rejectedStatus = Read-DeliveryJob $rejectedId $owner
+if (!$rejectedStatus.Item1 -or ![object]::ReferenceEquals($rejectedStatus.Item2, $rejected)) {
+    throw 'A queue rejection must release the provider slot and keep its receipt.'
+}
+
+$nextId = [guid]::NewGuid()
+$nextStart = Start-DeliveryJob $nextId $owner $enqueue $successfulSend
+if ($null -ne $nextStart -or $queuedJobs.Count -ne 4) { throw 'A delivery should be allowed after a queue rejection.' }
+$queuedJobs[3].Invoke([Threading.CancellationToken]::None)
+$nextStatus = Read-DeliveryJob $nextId $owner
+if (!$nextStatus.Item1 -or ![object]::ReferenceEquals($nextStatus.Item2, $expectedReceipt) -or $sendState.Calls -ne 2) {
+    throw 'A new delivery should complete normally after a previous queue rejection.'
+}
+Write-Output 'PASS: delivery receipts and progress survive application cache clearing, deduplicate jobs by owner and provider, and release the provider slot.'

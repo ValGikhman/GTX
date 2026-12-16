@@ -304,6 +304,7 @@
     <Compile Include="Common\InventorySearchResults.cs" />
     <Compile Include="Common\InventoryExports.cs" />
     <Compile Include="Common\InventoryExportDelivery.cs" />
+    <Compile Include="Common\InventoryDeliveryJobs.cs" />
     <Compile Include="Common\Attributes.cs" />
     <Compile Include="Common\ChatBotSettings.cs" />
     <Compile Include="Common\AppraisalCsvParser.cs" />
