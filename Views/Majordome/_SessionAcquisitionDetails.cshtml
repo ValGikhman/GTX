@@ -1,0 +1,84 @@
+@using System.Globalization
+@using System.Linq
+@model GTX.Models.SessionAcquisitionDetailsModel
+
+<div data-session-details-response="@Model.ExampleEventId">
+    @if (Model.Visits.Count == 0)
+    {
+        <p class="mb-2">No sessions are available on this page.</p>
+    }
+    else
+    {
+        <h3 class="small fw-semibold mb-2">Individual sessions</h3>
+        <div class="table-responsive border rounded-3 mb-2">
+            <table class="table table-sm table-hover align-middle mb-0 session-acquisition-visit-table">
+                <caption class="visually-hidden">Individual sessions in this group</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Started (UTC)</th>
+                        <th scope="col">Referring site</th>
+                        <th scope="col">Browser</th>
+                        <th scope="col">Device</th>
+                        <th scope="col">Approximate location</th>
+                        <th scope="col">IP address</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var visit in Model.Visits)
+                    {
+                        var browser = string.Join(" ", new[] { visit.Browser, visit.BrowserMajorVersion }.Where(value => !string.IsNullOrWhiteSpace(value)));
+                        var location = string.Join(", ", new[] { visit.City, visit.Region, visit.CountryCode }.Where(value => !string.IsNullOrWhiteSpace(value)));
+                        <tr>
+                            <td>@visit.StartedUtc.ToString("HH:mm:ss", CultureInfo.InvariantCulture)</td>
+                            <td class="text-wrap text-break">
+                                @(visit.ReferrerHost ?? "-")
+                                @if (!string.IsNullOrWhiteSpace(visit.Content))
+                                {
+                                    <small class="d-block text-body-secondary">Ad content @visit.Content</small>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(visit.Term))
+                                {
+                                    <small class="d-block text-body-secondary">Term @visit.Term</small>
+                                }
+                            </td>
+                            <td class="text-wrap">
+                                @(string.IsNullOrEmpty(browser) ? "-" : browser)
+                                @if (!string.IsNullOrWhiteSpace(visit.OperatingSystem))
+                                {
+                                    <small class="d-block text-body-secondary">@visit.OperatingSystem</small>
+                                }
+                            </td>
+                            <td class="text-wrap">
+                                @(visit.DeviceType ?? "-")
+                                @if (!string.IsNullOrWhiteSpace(visit.Language))
+                                {
+                                    <small class="d-block text-body-secondary">Language @visit.Language</small>
+                                }
+                            </td>
+                            <td class="text-wrap">@(string.IsNullOrEmpty(location) ? "-" : location)</td>
+                            <td class="font-monospace text-wrap text-break">@(visit.ClientIp ?? "-")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        if (Model.Visits.Any(visit => !string.IsNullOrEmpty(visit.City) || !string.IsNullOrEmpty(visit.Region) || !string.IsNullOrEmpty(visit.CountryCode)))
+        {
+            <p class="small mb-2"><a class="link-secondary" href="https://db-ip.com/" rel="noreferrer">IP Geolocation by DB-IP</a></p>
+        }
+    }
+    @if (Model.Page > 1 || Model.HasNext)
+    {
+        <nav class="d-flex align-items-center gap-2" aria-label="Session detail pages">
+            @if (Model.Page > 1)
+            {
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-session-details-page="@(Model.Page - 1)">Previous</button>
+            }
+            <span class="small">Page @Model.Page</span>
+            @if (Model.HasNext)
+            {
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-session-details-page="@(Model.Page + 1)">Next</button>
+            }
+        </nav>
+    }
+</div>

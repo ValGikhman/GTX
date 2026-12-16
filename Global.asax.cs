@@ -9,6 +9,7 @@ using System.Web.Optimization;
 using System.Web.Routing;
 using System.Web.Http;
 using System.Collections.Generic;
+using GTX.Common;
 
 namespace GTX
 {
@@ -144,6 +145,7 @@ namespace GTX
             Application.Lock();
             Application["TotalSessions"] = ((int)Application["TotalSessions"]) + 1;
             Application.UnLock();
+            Session[SessionAcquisitionFilter.StartedUtcKey] = DateTime.UtcNow;
         }
 
         protected void Session_End()

@@ -72,6 +72,10 @@
     <Reference Include="MailKit, Version=4.16.0.0, Culture=neutral, PublicKeyToken=4e064fe7c44a8f1b, processorArchitecture=MSIL">
       <HintPath>packages\MailKit.4.16.0\lib\net48\MailKit.dll</HintPath>
     </Reference>
+    <Reference Include="MaxMind.Db">
+      <HintPath>packages\MaxMind.Db.5.2.0\lib\netstandard2.0\MaxMind.Db.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
     <Reference Include="Microsoft.Bcl.AsyncInterfaces, Version=9.0.0.8, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL">
       <HintPath>packages\Microsoft.Bcl.AsyncInterfaces.9.0.8\lib\net462\Microsoft.Bcl.AsyncInterfaces.dll</HintPath>
     </Reference>
@@ -300,6 +304,7 @@
     <Compile Include="Common\InventorySearchResults.cs" />
     <Compile Include="Common\InventoryExports.cs" />
     <Compile Include="Common\InventoryExportDelivery.cs" />
+    <Compile Include="Common\InventoryDeliveryJobs.cs" />
     <Compile Include="Common\Attributes.cs" />
     <Compile Include="Common\ChatBotSettings.cs" />
     <Compile Include="Common\AppraisalCsvParser.cs" />
@@ -337,6 +342,11 @@
     <Compile Include="Common\OpenAiRateLimitHealth.cs" />
     <Compile Include="Common\PublicInventoryDataOneCache.cs" />
     <Compile Include="Common\SecuritySanitizer.cs" />
+    <Compile Include="Common\SessionAcquisitionAttribution.cs" />
+    <Compile Include="Common\SessionAcquisitionFilter.cs" />
+    <Compile Include="Common\SessionAcquisitionLocation.cs" />
+    <Compile Include="Common\SessionAcquisitionReportStore.cs" />
+    <Compile Include="Common\SessionAcquisitionStore.cs" />
     <Compile Include="Common\SessionRequestToken.cs" />
     <Compile Include="Common\Properties\AssemblyInfo.cs" />
     <Compile Include="Common\Utility.cs" />
@@ -360,6 +370,7 @@
     <Compile Include="Common\ServiceConfiguration.cs" />
     <Compile Include="Common\OpenAiModelCatalog.cs" />
     <Compile Include="Models\ServiceSettingsModels.cs" />
+    <Compile Include="Models\SessionAcquisitionReportModel.cs" />
     <Compile Include="Models\InventoryExportOption.cs" />
     <Compile Include="Controllers\ServicesController.cs" />
     <Compile Include="Models\SiteRoleModel.cs" />
@@ -377,6 +388,7 @@
     <Compile Include="Controllers\LocalizationController.cs" />
     <Compile Include="Controllers\MajordomeController.cs" />
     <Compile Include="Controllers\MajordomeController.Appraisal.cs" />
+    <Compile Include="Controllers\MajordomeController.SessionAcquisition.cs" />
     <Compile Include="Controllers\ApiController.cs" />
     <Compile Include="Controllers\MobileManagementController.cs" />
     <Compile Include="Utility\MobileSessionStore.cs" />
@@ -654,6 +666,7 @@
     <Content Include="Scripts\inventory-export.js" />
     <Content Include="Scripts\inventory.js" />
     <Content Include="Scripts\inventory-dashboard-grid.js" />
+    <Content Include="Scripts\session-acquisition.js" />
     <Content Include="Scripts\majordome-inventory-grid.js" />
     <Content Include="Scripts\majordome-inventory-appraisal.js" />
     <Content Include="Scripts\addTools\addEdit.js" />
@@ -799,6 +812,8 @@
     <Content Include="Views\InventoryManagement\_DashboardVehicleDetailsModal.cshtml" />
     <Content Include="Views\InventoryManagement\_DashboardVehicleDetails.cshtml" />
     <Content Include="Views\Majordome\Logs.cshtml" />
+    <Content Include="Views\Majordome\SessionAcquisition.cshtml" />
+    <Content Include="Views\Majordome\_SessionAcquisitionDetails.cshtml" />
     <Content Include="Views\Shared\_SearchByTerm.cshtml" />
     <Content Include="Views\Shared\_MakesFilter.cshtml" />
     <Content Include="Views\Shared\_FilterByTerm.cshtml" />
@@ -853,6 +868,8 @@
     <Content Include="Content\specials.css" />
     <Content Include="Content\article-details.css" />
     <None Include="Scripts\Sql\CreateSpecials.sql" />
+    <None Include="Scripts\Sql\CreateSessionAcquisition.sql" />
+    <None Include="Scripts\Sql\ReportSessionAcquisition.sql" />
     <Content Include="Views\Shared\_AdCard.cshtml" />
     <Content Include="Views\Sitemap\Index.cshtml" />
     <Content Include="Views\Shared\_Employee.cshtml" />
