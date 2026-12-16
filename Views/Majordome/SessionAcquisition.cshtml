@@ -47,12 +47,19 @@
                 </div>
                 <div class="col-auto d-flex gap-2">
                     <button type="submit" class="btn btn-sm btn-gradient shadow d-inline-flex align-items-center gap-1 text-nowrap">
-                        <i class="bi bi-calendar-check" aria-hidden="true"></i>
+                        <svg class="flex-shrink-0" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+                             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                            <rect x="3" y="5" width="18" height="16" rx="2" />
+                            <path d="M8 3v4m8-4v4M3 10h18m-12 5 2 2 4-4" />
+                        </svg>
                         <span>Apply dates</span>
                     </button>
                     <a class="btn btn-sm btn-gradient-grey border-dark-subtle d-inline-flex align-items-center gap-1 text-nowrap"
                        href="@Url.Action("SessionAcquisition", "Majordome")" title="Refresh the default date range">
-                        <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                        <svg class="flex-shrink-0" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+                             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                            <path d="M20 4v5h-5m5 0a8 8 0 1 0-.5 7" />
+                        </svg>
                         <span>Refresh</span>
                     </a>
                 </div>
