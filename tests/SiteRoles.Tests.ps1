@@ -6,7 +6,7 @@ Add-Type -Path (Join-Path $repoPath 'bin/Services.dll')
 [void][Reflection.Assembly]::LoadFrom((Join-Path $repoPath 'bin/System.Web.Mvc.dll'))
 $assembly = [Reflection.Assembly]::LoadFrom((Join-Path $repoPath 'bin/GTX.dll'))
 $items = [GTX.Common.MajordomeMenu]::Items
-if ($items.Count -ne 15) { throw 'Catalog must cover every Majordome item including Roles, Profile and Services.' }
+if ($items.Count -ne 16) { throw 'Catalog must cover every Majordome item including Session Acquisition.' }
 if (@($items | Group-Object Item | Where-Object Count -ne 1).Count) { throw 'Duplicate menu keys.' }
 $locationPermission = [GTX.Common.DashboardPermission]::LocationCode
 $locationKey = [GTX.Common.MajordomeMenu]::DashboardSectionKey($locationPermission)
@@ -14,7 +14,8 @@ $profilePermission = [GTX.Common.MajordomeItem]::Profile
 $profileKey = [GTX.Common.MajordomeMenu]::PermissionKey($profilePermission)
 $crewKey = [GTX.Common.SiteAccess]::CrewMessagesPermission
 if ($locationKey -cne 'InventoryDashboard.LocationCode') { throw 'The stored Dashboard Location Code key changed.' }
-$regularItems = @($items | Where-Object { $_.Item.ToString() -notin @('Roles', 'Profile', 'Services') })
+$nonDefaultItems = @('Roles', 'Profile', 'Services', 'SessionAcquisition')
+$regularItems = @($items | Where-Object { $_.Item.ToString() -notin $nonDefaultItems })
 $regularDefaults = (@($regularItems | ForEach-Object { $_.Item.ToString() }) + $locationKey) -join ','
 foreach ($name in @('Owner', 'Tech', 'Manager', 'Sales', 'Support', 'Blogger', 'Detail Team')) {
     $role = New-Object GTX.Models.SiteRoleModel
@@ -26,7 +27,7 @@ foreach ($name in @('Owner', 'Tech', 'Manager', 'Sales', 'Support', 'Blogger', '
         [GTX.Common.SiteAccess]::CanSendCrewMessages($role)) { throw "Crew messages were enabled by default for $name." }
     if (![GTX.Common.SiteAccess]::CanViewDashboardSection($role, $locationPermission)) { throw "Default Location Code access missing for $name." }
     foreach ($item in $items) {
-        $expected = $item.Item.ToString() -notin @('Roles', 'Profile', 'Services')
+        $expected = $item.Item.ToString() -notin $nonDefaultItems
         if ([GTX.Common.SiteAccess]::Can($role, $item.Item) -ne $expected) { throw "Incorrect permission for $name / $($item.Item)." }
     }
     # Existing names, including Owner, must respect permission edits.
@@ -38,7 +39,7 @@ foreach ($name in @('Owner', 'Tech', 'Manager', 'Sales', 'Support', 'Blogger', '
 $custom = New-Object GTX.Models.SiteRoleModel
 $custom.Id = 124
 $custom.Name = 'Detail Team'
-$custom.Permissions = @('VinDecoder','Appraisal','Roles','Profile','Services')
+$custom.Permissions = @('VinDecoder','Appraisal','Roles','Profile','Services','SessionAcquisition')
 if (![GTX.Common.SiteAccess]::Can($custom, [GTX.Common.MajordomeItem]::VinDecoder)) { throw 'Custom role grant failed.' }
 if (![GTX.Common.SiteAccess]::Can($custom, [GTX.Common.MajordomeItem]::Appraisal)) { throw 'Custom appraisal grant failed.' }
 if (![GTX.Common.SiteAccess]::Can($custom, [GTX.Common.MajordomeItem]::Roles) -or [GTX.Common.SiteAccess]::IsMajordome($custom)) {
@@ -53,6 +54,9 @@ if (![GTX.Common.SiteAccess]::Can($custom, $profilePermission)) {
 }
 if ([GTX.Common.SiteAccess]::Can($custom, [GTX.Common.MajordomeItem]::Services)) {
     throw 'A stored grant bypassed the Services restriction.'
+}
+if ([GTX.Common.SiteAccess]::Can($custom, [GTX.Common.MajordomeItem]::SessionAcquisition)) {
+    throw 'A stored grant bypassed the Session Acquisition restriction.'
 }
 $custom.Permissions = $null
 if ([GTX.Common.SiteAccess]::Can($custom, [GTX.Common.MajordomeItem]::Appraisal)) { throw 'Null permission list must deny access.' }
@@ -280,6 +284,7 @@ foreach ($item in $items) {
 }
 if ([GTX.Common.MajordomeMenu]::ForRequest('Majordome','AppraisalResearch') -ne [GTX.Common.MajordomeItem]::Appraisal) { throw 'Research bypasses appraisal permission.' }
 if ([GTX.Common.MajordomeMenu]::ForRequest('Majordome','GetUpdatedItems') -ne [GTX.Common.MajordomeItem]::Inventory) { throw 'Inventory refresh bypasses permission.' }
+if ([GTX.Common.MajordomeMenu]::ForRequest('Majordome','SessionAcquisitionDetails') -ne [GTX.Common.MajordomeItem]::SessionAcquisition) { throw 'Session details must use the Session Acquisition permission.' }
 if ([GTX.Common.MajordomeMenu]::ForRequest('InventoryManagement','GetInventoryDashboardVehicleDetails') -ne [GTX.Common.MajordomeItem]::InventoryDashboard) { throw 'Dashboard AJAX permission mismatch.' }
 if ([GTX.Common.MajordomeMenu]::ForRequest('Profile','Index') -ne [GTX.Common.MajordomeItem]::Profile) { throw 'Profile GET/POST Index permission mismatch.' }
 if ([GTX.Common.MajordomeMenu]::ForRequest('Profile','Save') -ne [GTX.Common.MajordomeItem]::Profile) { throw 'Profile write permission mismatch.' }

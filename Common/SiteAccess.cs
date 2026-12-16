@@ -55,7 +55,7 @@ namespace GTX.Common {
             if (role == null || !MajordomeMenu.Items.Any(i => i.Item == item)) return false;
             if (IsMajordome(role)) return true;
             if (role.Id < 0 || MajordomeAccount.IsReservedName(role.Name)) return false;
-            return item != MajordomeItem.Services
+            return !MajordomeMenu.RequiresMajordome(item)
                 && (role.Permissions ?? new string[0]).Contains(MajordomeMenu.PermissionKey(item));
         }
         public static string[] GrantableRolePermissions(SiteRoleModel actor) {

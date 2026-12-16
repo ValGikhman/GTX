@@ -4,7 +4,7 @@ using System.Collections.ObjectModel;
 using System.Linq;
 
 namespace GTX.Common {
-    public enum MajordomeItem { InventoryDashboard, InventoryManagement, Inventory, VinDecoder, Appraisal, Announcements, Blogs, Specials, Employees, Health, Sitemap, ChatBotCommands, Roles, Profile, Services }
+    public enum MajordomeItem { InventoryDashboard, InventoryManagement, Inventory, VinDecoder, Appraisal, Announcements, Blogs, Specials, Employees, Health, Sitemap, ChatBotCommands, Roles, Profile, Services, SessionAcquisition }
     public enum DashboardPermission { LocationCode }
     public sealed class MajordomeMenuEntry {
         public MajordomeItem Item { get; set; }
@@ -27,8 +27,13 @@ namespace GTX.Common {
             return item == MajordomeItem.Profile ? "CompanyProfile" : item.ToString();
         }
 
+        internal static bool RequiresMajordome(MajordomeItem item) {
+            return item == MajordomeItem.Services || item == MajordomeItem.SessionAcquisition;
+        }
+
         public static readonly IReadOnlyList<MajordomeMenuEntry> Items = Array.AsReadOnly(new[] {
             Entry(MajordomeItem.InventoryDashboard, "Dashboard", Enums.Controllers.InventoryManagement, "Dashboard", icon: "bi-speedometer2", description: "Track inventory activity and trends"),
+            Entry(MajordomeItem.SessionAcquisition, "Session Acquisition", Enums.Controllers.Majordome, "SessionAcquisition", icon: "bi-bar-chart-line", description: "Review website traffic sources and campaigns"),
             Entry(MajordomeItem.InventoryManagement, "Inventory Management", Enums.Controllers.InventoryManagement, icon: "bi-database-gear", description: "Import inventory, review records, and export provider files"),
             Entry(MajordomeItem.Inventory, "Majordome", Enums.Controllers.Majordome, "Inventory", icon: "bi-car-front", description: "Browse and manage your vehicles"),
             Entry(MajordomeItem.VinDecoder, "Vindecoder", Enums.Controllers.VinDecoder, icon: "bi-upc-scan", description: "Decode vehicle details from a VIN"),
@@ -45,12 +50,15 @@ namespace GTX.Common {
         }
         public static string[] Defaults(string role) {
             return Items.Where(x => role == MajordomeAccount.Name
-                || (x.Item != MajordomeItem.Roles && x.Item != MajordomeItem.Profile && x.Item != MajordomeItem.Services))
+                || (x.Item != MajordomeItem.Roles && x.Item != MajordomeItem.Profile && !RequiresMajordome(x.Item)))
                 .Select(x => PermissionKey(x.Item)).Concat(DashboardSections.Keys.Select(DashboardSectionKey)).ToArray();
         }
         public static MajordomeItem ForRequest(string controller, string action) {
-            if (controller.Equals(Enums.Controllers.Majordome.ToString(), StringComparison.OrdinalIgnoreCase))
+            if (controller.Equals(Enums.Controllers.Majordome.ToString(), StringComparison.OrdinalIgnoreCase)) {
+                if (action.Equals(nameof(MajordomeItem.SessionAcquisition), StringComparison.OrdinalIgnoreCase)
+                    || action.Equals("SessionAcquisitionDetails", StringComparison.OrdinalIgnoreCase)) return MajordomeItem.SessionAcquisition;
                 return action.StartsWith("Appraisal", StringComparison.OrdinalIgnoreCase) || action.Equals("Apprisal", StringComparison.OrdinalIgnoreCase) ? MajordomeItem.Appraisal : MajordomeItem.Inventory;
+            }
             if (controller.Equals(Enums.Controllers.InventoryManagement.ToString(), StringComparison.OrdinalIgnoreCase))
                 return action.IndexOf("Dashboard", StringComparison.OrdinalIgnoreCase) >= 0 ? MajordomeItem.InventoryDashboard : MajordomeItem.InventoryManagement;
             return Items.First(x => x.Controller.Equals(controller, StringComparison.OrdinalIgnoreCase)).Item;

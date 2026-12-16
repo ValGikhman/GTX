@@ -15,7 +15,7 @@ vm.runInContext(source.slice(start, end), context);
 
 const menuSource = fs.readFileSync(path.join(__dirname, '../Common/MajordomeMenu.cs'), 'utf8');
 const menuKeys = menuSource.match(/enum MajordomeItem\s*\{([^}]+)\}/)[1].split(',').map(key => key.trim());
-const regularKeys = menuKeys.filter(key => !['Roles', 'Profile', 'Services'].includes(key));
+const regularKeys = menuKeys.filter(key => !['Roles', 'Profile', 'Services', 'SessionAcquisition'].includes(key));
 
 assert.equal(context.hasNavigationAccess(null), true, 'Public destinations do not require a login');
 for (const role of ['user', 'Owner', 'Manager', 'Detail Team', 'Majordome']) {

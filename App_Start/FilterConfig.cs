@@ -1,5 +1,6 @@
 using System.Text;
 using System.Web.Mvc;
+using GTX.Common;
 
 namespace GTX {
     public sealed class Utf8ResponseEncodingFilter : ActionFilterAttribute {
@@ -29,6 +30,7 @@ namespace GTX {
         public static void RegisterGlobalFilters(GlobalFilterCollection filters) {
             filters.Add(new HandleErrorAttribute());
             filters.Add(new Utf8ResponseEncodingFilter());
+            filters.Add(new SessionAcquisitionFilter());
         }
     }
 }
