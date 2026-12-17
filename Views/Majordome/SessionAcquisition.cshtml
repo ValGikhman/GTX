@@ -7,6 +7,7 @@
     ViewData["SuppressPageTitle"] = true;
     var startDate = Model.StartDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
     var endDate = Model.EndDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    var totalSessions = Model.TotalSessions.ToString("N0");
     var chartJson = JsonConvert.SerializeObject(Model.Trend.Select(point => new
     {
         date = point.DateUtc.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
@@ -82,7 +83,7 @@
                 <header class="inventory-dashboard-card-header flex-wrap">
                     <div>
                         <h2 id="session-acquisition-chart-title" class="inventory-dashboard-title">Sessions by attribution signal</h2>
-                        <p class="small mb-0 mt-1">Total sessions <strong>@Model.TotalSessions.ToString("N0")</strong></p>
+                        <p id="session-acquisition-chart-total" class="small mb-0 mt-1">Total sessions <strong>@totalSessions</strong></p>
                     </div>
                     <div class="dropdown majordome-batch-actions-dropdown inventory-dashboard-picker" id="session-acquisition-chart-picker">
                         <button id="session-acquisition-chart-type" type="button"
@@ -111,6 +112,10 @@
                 <div id="session-acquisition-chart-panel" class="session-acquisition-source-chart d-flex flex-column align-items-center gap-3">
                     <div id="session-acquisition-plot" class="session-acquisition-plot session-acquisition-round-plot">
                         <canvas id="session-acquisition-chart" role="img" aria-label="Sessions by attribution signal" aria-describedby="session-acquisition-legend"></canvas>
+                        <div id="session-acquisition-donut-total" class="inventory-dashboard-donut-center position-absolute top-0 bottom-0 start-0 end-0 text-center d-none">
+                            <strong class="inventory-dashboard-number">@totalSessions</strong>
+                            <span class="inventory-dashboard-center-label">Total sessions</span>
+                        </div>
                     </div>
                     <ul id="session-acquisition-legend" class="inventory-dashboard-legend list-unstyled m-0" aria-label="Session totals by attribution signal"></ul>
                 </div>
@@ -119,13 +124,20 @@
             <article class="inventory-dashboard-card inventory-dashboard-grid-card inventory-dashboard-grid-shell" aria-labelledby="session-acquisition-grid-title">
                 <header class="inventory-dashboard-grid-header flex-wrap">
                     <h2 id="session-acquisition-grid-title" class="inventory-dashboard-title">Session breakdown</h2>
-                    @if (Model.HasMore)
-                    {
-                        <p class="small text-body-secondary mb-0">Showing the first @Model.Rows.Count.ToString("N0") groups. Choose a shorter date range to see more detail.</p>
-                    }
+                    <button id="session-acquisition-clear-filter" type="button"
+                            class="btn btn-sm btn-outline-secondary rounded-pill d-inline-flex align-items-center gap-1 d-none">
+                        <span class="visually-hidden">Clear attribution filter</span>
+                        <span data-session-filter-label></span>
+                        <i class="bi bi-x" aria-hidden="true"></i>
+                    </button>
+                    <p id="session-acquisition-grid-limit" class="small text-body-secondary mb-0 @(Model.HasMore ? null : "d-none")">
+                        Showing the first <span data-session-group-limit>@Model.Rows.Count.ToString("N0")</span> groups. Choose a shorter date range to see more detail.
+                    </p>
+                    <p id="session-acquisition-grid-status" class="small text-body-secondary mb-0 visually-hidden" role="status"></p>
                 </header>
                 <div class="inventory-dashboard-grid-wrap table-responsive" role="region" aria-label="Daily session breakdown" tabindex="0">
                     <div id="session-acquisition-grid" class="inventory-dashboard-add-grid d-none"
+                         data-filter-url="@Url.Action("SessionAcquisition", "Majordome")"
                          data-details-url="@Url.Action("SessionAcquisitionDetails", "Majordome")"></div>
                     <table class="table table-hover align-middle mb-0">
                         <caption class="visually-hidden">Daily session counts by source, medium, campaign, and landing page</caption>
@@ -137,25 +149,11 @@
                                 <th scope="col">Campaign</th>
                                 <th scope="col">Campaign ID</th>
                                 <th scope="col">Landing page</th>
-                                    <th scope="col">How source was detected</th>
+                                <th scope="col">How source was detected</th>
                                 <th scope="col" class="text-end">Sessions</th>
                             </tr>
                         </thead>
-                        <tbody id="session-acquisition-grid-data">
-                            @foreach (var row in Model.Rows)
-                            {
-                                <tr data-event-id="@row.ExampleEventId" data-sessions="@row.Sessions.ToString(CultureInfo.InvariantCulture)">
-                                    <td class="text-nowrap">@row.DateUtc.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</td>
-                                    <td class="text-break">@(row.Source == "(direct)" ? "Direct / unknown" : row.Source)</td>
-                                    <td class="text-break">@(row.Medium == "paid_social" ? "Paid social" : row.Medium)</td>
-                                    <td class="text-break">@(string.IsNullOrEmpty(row.Campaign) ? "-" : row.Campaign)</td>
-                                    <td class="text-break">@(string.IsNullOrEmpty(row.CampaignId) ? "-" : row.CampaignId)</td>
-                                    <td class="text-break">@row.LandingPath</td>
-                                    <td class="text-break">@row.Evidence</td>
-                                    <td class="text-end text-nowrap">@row.Sessions.ToString("N0")</td>
-                                </tr>
-                            }
-                        </tbody>
+                        @Html.Partial("_SessionAcquisitionRows", Model)
                     </table>
                 </div>
             </article>

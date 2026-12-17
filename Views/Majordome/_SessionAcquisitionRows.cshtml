@@ -1,0 +1,17 @@
+@using System.Globalization
+@model GTX.Models.SessionAcquisitionReportModel
+<tbody id="session-acquisition-grid-data" data-has-more="@(Model.HasMore ? "true" : "false")">
+    @foreach (var row in Model.Rows)
+    {
+        <tr data-event-id="@row.ExampleEventId" data-sessions="@row.Sessions.ToString(CultureInfo.InvariantCulture)">
+            <td class="text-nowrap">@row.DateUtc.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</td>
+            <td class="text-break">@(row.Source == "(direct)" ? "Direct / unknown" : row.Source)</td>
+            <td class="text-break">@(row.Medium == "paid_social" ? "Paid social" : row.Medium)</td>
+            <td class="text-break">@(string.IsNullOrEmpty(row.Campaign) ? "-" : row.Campaign)</td>
+            <td class="text-break">@(string.IsNullOrEmpty(row.CampaignId) ? "-" : row.CampaignId)</td>
+            <td class="text-break">@row.LandingPath</td>
+            <td class="text-break">@row.Evidence</td>
+            <td class="text-end text-nowrap">@row.Sessions.ToString("N0")</td>
+        </tr>
+    }
+</tbody>

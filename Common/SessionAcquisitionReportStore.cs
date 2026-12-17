@@ -13,7 +13,7 @@ namespace GTX.Common
         private const int RowLimit = 500;
         private const int DetailPageSize = 20;
 
-        internal async Task<SessionAcquisitionReportModel> GetAsync(DateTime startDate, DateTime endDate)
+        internal async Task<SessionAcquisitionReportModel> GetAsync(DateTime startDate, DateTime endDate, string evidence = null)
         {
             var report = new SessionAcquisitionReportModel
             {
@@ -31,7 +31,8 @@ SELECT CONVERT(date, StartedUtc) AS DateUtc, [Source], Medium, Campaign, Campaig
     COUNT_BIG(*) AS Sessions, MIN(EventId) AS ExampleEventId
 INTO #GroupedSessionAcquisition
 FROM dbo.SessionAcquisition
-WHERE StartedUtc >= @startDate AND StartedUtc < @endDateExclusive
+WHERE StartedUtc >= @startDate AND StartedUtc < @endDateExclusive"
+                    + (evidence == null ? "" : " AND Evidence = @evidence") + @"
 GROUP BY CONVERT(date, StartedUtc), [Source], Medium, Campaign, CampaignId, LandingPath, Evidence;
 
 SELECT TOP (@rowLimit) DateUtc, [Source], Medium, Campaign, CampaignId, LandingPath, Evidence, Sessions,
@@ -39,22 +40,26 @@ SELECT TOP (@rowLimit) DateUtc, [Source], Medium, Campaign, CampaignId, LandingP
 FROM #GroupedSessionAcquisition
 ORDER BY DateUtc DESC, Sessions DESC, [Source], Medium, Campaign, CampaignId, LandingPath, Evidence;
 
-SELECT DateUtc, Evidence, SUM(Sessions) AS Sessions
-FROM #GroupedSessionAcquisition
-GROUP BY DateUtc, Evidence
-ORDER BY DateUtc, Evidence;
+IF @evidence IS NULL
+BEGIN
+    SELECT DateUtc, Evidence, SUM(Sessions) AS Sessions
+    FROM #GroupedSessionAcquisition
+    GROUP BY DateUtc, Evidence
+    ORDER BY DateUtc, Evidence;
+END;
 
 DROP TABLE #GroupedSessionAcquisition;";
                 command.Parameters.Add("@startDate", SqlDbType.Date).Value = report.StartDate;
                 command.Parameters.Add("@endDateExclusive", SqlDbType.Date).Value = report.EndDate.AddDays(1);
+                command.Parameters.Add("@evidence", SqlDbType.NVarChar, 32).Value = (object)evidence ?? DBNull.Value;
                 command.Parameters.Add("@rowLimit", SqlDbType.Int).Value = RowLimit;
 
                 await connection.OpenAsync().ConfigureAwait(false);
                 using (var reader = await command.ExecuteReaderAsync().ConfigureAwait(false))
                 {
                     await ReadRowsAsync(reader, report).ConfigureAwait(false);
-                    await reader.NextResultAsync().ConfigureAwait(false);
-                    await ReadTrendAsync(reader, report).ConfigureAwait(false);
+                    if (evidence == null && await reader.NextResultAsync().ConfigureAwait(false))
+                        await ReadTrendAsync(reader, report).ConfigureAwait(false);
                 }
             }
 
