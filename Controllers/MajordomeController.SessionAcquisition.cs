@@ -12,7 +12,7 @@ namespace GTX.Controllers
     public partial class MajordomeController
     {
         [HttpGet]
-        public async Task<ActionResult> SessionAcquisition(string startDate, string endDate, string evidence = null)
+        public async Task<ActionResult> SessionAcquisition(string startDate, string endDate, string trafficChannel = null)
         {
             ViewBag.Title = "Session Acquisition";
             Response.Cache.SetNoStore();
@@ -28,27 +28,27 @@ namespace GTX.Controllers
 
             if (!hasStart || !hasEnd || start > end || end == DateTime.MaxValue.Date)
             {
-                if (evidence != null) return new HttpStatusCodeResult(400);
+                if (trafficChannel != null) return new HttpStatusCodeResult(400);
                 model.Error = "Enter a valid UTC date range. The start date must be on or before the end date.";
                 return SessionAcquisitionError(model, 400);
             }
-            if (evidence != null && (string.IsNullOrWhiteSpace(evidence) || evidence.Length > 32))
+            if (trafficChannel != null && trafficChannel != "google_ads" && trafficChannel != "meta" && trafficChannel != "other")
                 return new HttpStatusCodeResult(400);
 
             try
             {
-                var report = await new SessionAcquisitionReportStore().GetAsync(start, end, evidence);
-                if (evidence != null) return PartialView("_SessionAcquisitionRows", report);
+                var report = await new SessionAcquisitionReportStore().GetAsync(start, end, trafficChannel);
+                if (trafficChannel != null) return PartialView("_SessionAcquisitionRows", report);
                 return View(report);
             }
             catch (Exception ex) when (ex is SqlException || ex is InvalidOperationException)
             {
                 var errorNumber = (ex as SqlException)?.Number;
                 Trace.TraceWarning("Unable to load session acquisition ({0}, SQL error {1}).", ex.GetType().Name, errorNumber);
-                if (evidence != null) return new HttpStatusCodeResult(503);
-                model.Error = errorNumber == 208
-                    ? "Session logging needs to be set up in this database."
-                    : "The session report is temporarily unavailable. Try again shortly.";
+                if (trafficChannel != null) return new HttpStatusCodeResult(503);
+                if (errorNumber == 208) model.Error = "Session logging needs to be set up in this database.";
+                else if (errorNumber == 207) model.Error = "Session logging needs a database update.";
+                else model.Error = "The session report is temporarily unavailable. Try again shortly.";
                 return SessionAcquisitionError(model, 503);
             }
         }

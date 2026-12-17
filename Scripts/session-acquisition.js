@@ -2,7 +2,11 @@
     'use strict';
 
     const dayMilliseconds = 24 * 60 * 60 * 1000;
-    const chartColors = ['#0d6efd', '#198754', '#fd7e14', '#6f42c1', '#dc3545', '#0d91aa', '#64748b', '#a6552b', '#d63384'];
+    const trafficChannels = new Map([
+        ['google_ads', { label: 'Google Ads', order: 0, color: '#0d6efd' }],
+        ['meta', { label: 'Meta', order: 1, color: '#198754' }],
+        ['other', { label: 'Other', order: 2, color: '#64748b' }]
+    ]);
     const sourceSignals = new Map([
         ['gclid', 'Google Ads click ID (GCLID)'], ['gbraid', 'Google Ads click ID (GBRAID)'], ['wbraid', 'Google Ads click ID (WBRAID)'],
         ['ttclid', 'TikTok Ads click ID'], ['msclkid', 'Microsoft Ads click ID'], ['utm', 'Campaign tags'],
@@ -44,28 +48,28 @@
         return { labels, keyFor: date => yearLabel(Number(date.slice(0, 4))) };
     }
 
-    function summarizeSignals(points, buckets) {
+    function summarizeChannels(points, buckets) {
         const indexes = new Map(buckets.labels.map((label, index) => [label, index]));
         const groups = new Map();
         points.forEach(point => {
             const index = indexes.get(buckets.keyFor(point.date));
             if (index === undefined) return;
-            const key = point.evidence || 'none';
-            if (!groups.has(key)) groups.set(key, { key, label: signalLabel(key), count: 0, counts: buckets.labels.map(() => 0) });
+            const key = trafficChannels.has(point.trafficChannel) ? point.trafficChannel : 'other';
+            if (!groups.has(key)) groups.set(key, { key, ...trafficChannels.get(key), count: 0, counts: buckets.labels.map(() => 0) });
             const group = groups.get(key);
             group.count += point.sessions;
             group.counts[index] += point.sessions;
         });
-        return Array.from(groups.values()).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+        return Array.from(groups.values()).sort((a, b) => a.order - b.order);
     }
 
-    function renderLegend(legend, groups, colors, formatNumber, onSelect) {
-        return groups.map((group, index) => {
+    function renderLegend(legend, groups, formatNumber, onSelect) {
+        return groups.map(group => {
             const item = document.createElement('li');
             item.className = 'mw-100';
             const control = onSelect ? document.createElement('button') : item;
             control.classList.add('inventory-dashboard-legend-item', 'mw-100');
-            control.style.setProperty('--dashboard-location-color', colors[index]);
+            control.style.setProperty('--dashboard-location-color', group.color);
             if (onSelect) {
                 control.type = 'button';
                 control.setAttribute('aria-pressed', 'false');
@@ -88,15 +92,14 @@
         });
     }
 
-    function renderSignalChart(data, grid) {
+    function renderChannelChart(data, grid) {
         const canvas = document.getElementById('session-acquisition-chart');
         if (!canvas) return;
 
         const buckets = dateBuckets(data.dataset.start, data.dataset.end);
-        const groups = summarizeSignals(JSON.parse(data.textContent), buckets);
+        const groups = summarizeChannels(JSON.parse(data.textContent), buckets);
         if (!groups.length) return;
 
-        const colors = groups.map((_, index) => chartColors[index % chartColors.length]);
         const formatNumber = new Intl.NumberFormat();
         const plot = document.getElementById('session-acquisition-plot');
         const picker = document.getElementById('session-acquisition-chart-picker');
@@ -108,13 +111,13 @@
         let chartType = 'doughnut';
         let selectedKey = null;
         let requestedKey = null;
-        const legend = renderLegend(document.getElementById('session-acquisition-legend'), groups, colors, formatNumber, grid ? selectSignal : null);
+        const legend = renderLegend(document.getElementById('session-acquisition-legend'), groups, formatNumber, grid ? selectChannel : null);
 
         function sliceOffsets() {
             return groups.map(group => group.key === selectedKey ? 8 : 0);
         }
 
-        function selectSignal(group) {
+        function selectChannel(group) {
             const next = group && group.key !== requestedKey ? group : null;
             requestedKey = next ? next.key : null;
             grid.filter(next, applied => {
@@ -139,7 +142,7 @@
             grid.clearButton.addEventListener('click', () => {
                 const active = groups.findIndex(group => group.key === selectedKey);
                 if (active >= 0) legend[active].focus();
-                selectSignal(null);
+                selectChannel(null);
             });
         }
         if (typeof window.Chart !== 'function') return;
@@ -173,7 +176,7 @@
                         }
                     }
                 };
-                const dataset = { data: groups.map(group => group.count), backgroundColor: colors, borderWidth: 0 };
+                const dataset = { data: groups.map(group => group.count), backgroundColor: groups.map(group => group.color), borderWidth: 0 };
                 if (donut) {
                     options.cutout = '68%';
                     if (grid) {
@@ -181,7 +184,7 @@
                         dataset.hoverOffset = 4;
                         options.onHover = (_, elements) => { canvas.style.cursor = elements.length ? 'pointer' : ''; };
                         options.onClick = (_, elements) => {
-                            if (elements.length) selectSignal(groups[elements[0].index]);
+                            if (elements.length) selectChannel(groups[elements[0].index]);
                         };
                     }
                 }
@@ -252,11 +255,11 @@
                 type: scatter ? 'scatter' : line ? 'line' : 'bar',
                 data: {
                     labels: buckets.labels,
-                    datasets: groups.map((group, index) => ({
+                    datasets: groups.map(group => ({
                         label: group.label,
                         data: scatter ? group.counts.map((count, bucket) => ({ x: buckets.labels[bucket], y: count })) : group.counts,
-                        backgroundColor: type === 'area' ? colors[index] + '38' : colors[index],
-                        borderColor: colors[index],
+                        backgroundColor: type === 'area' ? group.color + '38' : group.color,
+                        borderColor: group.color,
                         fill: type === 'area',
                         stepped: type === 'stepped',
                         pointRadius: !scatter && buckets.labels.length > 31 ? 0 : 3
@@ -319,6 +322,9 @@
                     panel.status.textContent = 'Session details are unavailable. Refresh the page and try again.';
                     return;
                 }
+                $partial.find('[data-session-signal]').each(function () {
+                    this.textContent = signalLabel(this.dataset.sessionSignal);
+                });
                 panel.status.textContent = '';
                 $(panel.results).empty().append($partial);
                 if (moveFocus) panel.results.focus();
@@ -341,11 +347,6 @@
             const row = document.getElementById(this.getAttribute('aria-controls'));
             if (!item || !row) return;
 
-            row.querySelectorAll('[data-session-detail-field]').forEach(field => {
-                const key = field.dataset.sessionDetailField;
-                const value = item[key];
-                field.textContent = (key === 'evidence' ? signalLabel(value) : value) || '-';
-            });
             expanded = {
                 button: this,
                 row,
@@ -364,14 +365,20 @@
     }
 
     function readGridRows(data) {
-        const fields = ['date', 'source', 'medium', 'campaign', 'campaignId', 'landingPage', 'evidence', 'sessions'];
+        const fields = ['trafficCategory', 'date', 'source', 'landingPage', 'sessions'];
         return Array.from(data.rows, row => {
+            const key = trafficChannels.has(row.dataset.trafficChannel) ? row.dataset.trafficChannel : 'other';
             const item = {
                 detailId: 'session-acquisition-detail-' + row.dataset.eventId,
                 eventId: row.dataset.eventId,
-                sessionCount: Number(row.dataset.sessions)
+                sessionCount: Number(row.dataset.sessions),
+                trafficChannel: key,
+                trafficOrder: trafficChannels.get(key).order
             };
             fields.forEach((field, cellIndex) => { item[field] = row.cells[cellIndex].textContent; });
+            item.landingPage = row.querySelector('[data-session-landing-path]').textContent;
+            const stock = row.dataset.landingStock;
+            item.landingPageLabel = stock ? 'Stock ' + stock + ' | ' + item.landingPage : item.landingPage;
             return item;
         });
     }
@@ -383,10 +390,10 @@
         const columns = [
             { field: 'detailId', title: '', width: 42, sortable: false, resizable: false, reorderable: false,
                 cellClass: 'inventory-dashboard-expand-cell', template: '#session-acquisition-expand-template' },
+            { field: 'trafficCategory', sortField: 'trafficOrder', title: 'Category', width: 106 },
             { field: 'date', title: 'Date (UTC)', width: 110 },
             { field: 'source', title: 'Source', width: 110 },
-            { field: 'medium', title: 'Medium', width: 94 },
-            { field: 'landingPage', title: 'Landing page', width: 170 },
+            { field: 'landingPageLabel', sortField: 'landingPage', title: 'Landing page', width: 165 },
             { field: 'sessions', title: 'Sessions', width: 96, sortField: 'sessionCount', cellClass: 'text-end' }
         ];
         columns.forEach(column => {
@@ -406,7 +413,7 @@
             tableClass: 'table align-middle mb-0',
             pageSize: 25,
             height: null,
-            defaultSort: [{ field: 'date', dir: 'desc' }, { field: 'sessions', dir: 'desc' }],
+            defaultSort: [{ field: 'trafficCategory', dir: 'asc' }, { field: 'date', dir: 'desc' }],
             searchable: false,
             showSearch: false,
             filterable: false,
@@ -427,7 +434,7 @@
         const groupLimit = limit.querySelector('[data-session-group-limit]');
         const status = document.getElementById('session-acquisition-grid-status');
         const formatNumber = new Intl.NumberFormat();
-        const loadedSignals = new Map();
+        const loadedChannels = new Map();
         let pending;
 
         function announce(message, visible) {
@@ -449,7 +456,7 @@
                 filterLabel.textContent = group ? group.label : '';
                 limit.classList.toggle('d-none', !truncated);
                 groupLimit.textContent = formatNumber.format(filteredRows.length);
-                announce(group ? 'Showing session groups for ' + group.label + '.' : 'Showing all attribution signals.', false);
+                announce(group ? 'Showing session groups for ' + group.label + '.' : 'Showing all traffic categories.', false);
                 completed(true);
             }
 
@@ -458,20 +465,20 @@
                 return;
             }
 
-            const loaded = loadedSignals.get(group.key);
+            const loaded = loadedChannels.get(group.key);
             if (loaded) {
                 apply(loaded.rows, loaded.hasMore);
                 return;
             }
 
-            const matches = rows.filter(row => row.evidence === group.key);
+            const matches = rows.filter(row => row.trafficChannel === group.key);
             if (!hasMore || matches.reduce((sum, row) => sum + row.sessionCount, 0) === group.count) {
                 apply(matches, false);
                 return;
             }
 
             function failed() {
-                announce('Could not filter sessions. Select the attribution signal again to retry.', true);
+                announce('Could not filter sessions. Select the category again to retry.', true);
                 completed(false);
             }
 
@@ -479,7 +486,7 @@
             announce('Loading session groups for ' + group.label + '...', true);
             const request = $.ajax({
                 url: $grid.attr('data-filter-url'),
-                data: { startDate: dates.start, endDate: dates.end, evidence: group.key },
+                data: { startDate: dates.start, endDate: dates.end, trafficChannel: group.key },
                 dataType: 'html',
                 cache: false
             });
@@ -493,7 +500,7 @@
                     return;
                 }
                 const filtered = { rows: readGridRows(body), hasMore: body.dataset.hasMore === 'true' };
-                loadedSignals.set(group.key, filtered);
+                loadedChannels.set(group.key, filtered);
                 apply(filtered.rows, filtered.hasMore);
             }).fail((_, reason) => {
                 if (pending === request && reason !== 'abort') failed();
@@ -509,6 +516,6 @@
 
     $(() => {
         const data = document.getElementById('session-acquisition-chart-data');
-        if (data) renderSignalChart(data, renderGrid(data.dataset));
+        if (data) renderChannelChart(data, renderGrid(data.dataset));
     });
 }(jQuery, window));

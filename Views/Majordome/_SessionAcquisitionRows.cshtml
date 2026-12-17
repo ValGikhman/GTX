@@ -3,14 +3,19 @@
 <tbody id="session-acquisition-grid-data" data-has-more="@(Model.HasMore ? "true" : "false")">
     @foreach (var row in Model.Rows)
     {
-        <tr data-event-id="@row.ExampleEventId" data-sessions="@row.Sessions.ToString(CultureInfo.InvariantCulture)">
+        var category = row.TrafficChannel == "google_ads" ? "Google Ads" : row.TrafficChannel == "meta" ? "Meta" : "Other";
+        <tr data-event-id="@row.ExampleEventId" data-sessions="@row.Sessions.ToString(CultureInfo.InvariantCulture)"
+            data-traffic-channel="@row.TrafficChannel" data-landing-stock="@row.LandingStock">
+            <td class="text-nowrap">@category</td>
             <td class="text-nowrap">@row.DateUtc.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</td>
             <td class="text-break">@(row.Source == "(direct)" ? "Direct / unknown" : row.Source)</td>
-            <td class="text-break">@(row.Medium == "paid_social" ? "Paid social" : row.Medium)</td>
-            <td class="text-break">@(string.IsNullOrEmpty(row.Campaign) ? "-" : row.Campaign)</td>
-            <td class="text-break">@(string.IsNullOrEmpty(row.CampaignId) ? "-" : row.CampaignId)</td>
-            <td class="text-break">@row.LandingPath</td>
-            <td class="text-break">@row.Evidence</td>
+            <td class="text-break">
+                <span data-session-landing-path>@row.LandingPath</span>
+                @if (!string.IsNullOrEmpty(row.LandingStock))
+                {
+                    <small class="d-block text-body-secondary">Stock @row.LandingStock</small>
+                }
+            </td>
             <td class="text-end text-nowrap">@row.Sessions.ToString("N0")</td>
         </tr>
     }

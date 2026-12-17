@@ -11,7 +11,7 @@
     var chartJson = JsonConvert.SerializeObject(Model.Trend.Select(point => new
     {
         date = point.DateUtc.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-        evidence = point.Evidence,
+        trafficChannel = point.TrafficChannel,
         sessions = point.Sessions
     }), new JsonSerializerSettings { StringEscapeHandling = StringEscapeHandling.EscapeHtml });
     var chartTypes = new[]
@@ -82,7 +82,7 @@
             <article class="inventory-dashboard-card inventory-dashboard-graph-card session-acquisition-source-card" aria-labelledby="session-acquisition-chart-title">
                 <header class="inventory-dashboard-card-header flex-wrap">
                     <div>
-                        <h2 id="session-acquisition-chart-title" class="inventory-dashboard-title">Sessions by attribution signal</h2>
+                        <h2 id="session-acquisition-chart-title" class="inventory-dashboard-title">Sessions by traffic category</h2>
                         <p id="session-acquisition-chart-total" class="small mb-0 mt-1">Total sessions <strong>@totalSessions</strong></p>
                     </div>
                     <div class="dropdown majordome-batch-actions-dropdown inventory-dashboard-picker" id="session-acquisition-chart-picker">
@@ -111,13 +111,13 @@
                 </header>
                 <div id="session-acquisition-chart-panel" class="session-acquisition-source-chart d-flex flex-column align-items-center gap-3">
                     <div id="session-acquisition-plot" class="session-acquisition-plot session-acquisition-round-plot">
-                        <canvas id="session-acquisition-chart" role="img" aria-label="Sessions by attribution signal" aria-describedby="session-acquisition-legend"></canvas>
+                        <canvas id="session-acquisition-chart" role="img" aria-label="Sessions by traffic category" aria-describedby="session-acquisition-legend"></canvas>
                         <div id="session-acquisition-donut-total" class="inventory-dashboard-donut-center position-absolute top-0 bottom-0 start-0 end-0 text-center d-none">
                             <strong class="inventory-dashboard-number">@totalSessions</strong>
                             <span class="inventory-dashboard-center-label">Total sessions</span>
                         </div>
                     </div>
-                    <ul id="session-acquisition-legend" class="inventory-dashboard-legend list-unstyled m-0" aria-label="Session totals by attribution signal"></ul>
+                    <ul id="session-acquisition-legend" class="inventory-dashboard-legend list-unstyled m-0" aria-label="Session totals by traffic category"></ul>
                 </div>
             </article>
 
@@ -126,7 +126,7 @@
                     <h2 id="session-acquisition-grid-title" class="inventory-dashboard-title">Session breakdown</h2>
                     <button id="session-acquisition-clear-filter" type="button"
                             class="btn btn-sm btn-outline-secondary rounded-pill d-inline-flex align-items-center gap-1 d-none">
-                        <span class="visually-hidden">Clear attribution filter</span>
+                        <span class="visually-hidden">Clear category filter</span>
                         <span data-session-filter-label></span>
                         <i class="bi bi-x" aria-hidden="true"></i>
                     </button>
@@ -140,16 +140,13 @@
                          data-filter-url="@Url.Action("SessionAcquisition", "Majordome")"
                          data-details-url="@Url.Action("SessionAcquisitionDetails", "Majordome")"></div>
                     <table class="table table-hover align-middle mb-0">
-                        <caption class="visually-hidden">Daily session counts by source, medium, campaign, and landing page</caption>
+                        <caption class="visually-hidden">Daily session counts by traffic category, source, landing page, and stock</caption>
                         <thead class="table-light">
                             <tr>
+                                <th scope="col">Category</th>
                                 <th scope="col">Date (UTC)</th>
                                 <th scope="col">Source</th>
-                                <th scope="col">Medium</th>
-                                <th scope="col">Campaign</th>
-                                <th scope="col">Campaign ID</th>
                                 <th scope="col">Landing page</th>
-                                <th scope="col">How source was detected</th>
                                 <th scope="col" class="text-end">Sessions</th>
                             </tr>
                         </thead>
@@ -168,24 +165,6 @@
         </script>
         <script type="text/x-addgrid-template" id="session-acquisition-details-template">
             <div class="p-2 p-sm-3 bg-body-tertiary">
-                <dl class="row g-0 mb-3 border rounded-3 bg-body">
-                    <div class="col-6 col-xxl-3 p-2">
-                        <dt class="small fw-semibold text-body-secondary text-wrap">Campaign</dt>
-                        <dd class="fw-semibold text-wrap text-break mb-0" data-session-detail-field="campaign"></dd>
-                    </div>
-                    <div class="col-6 col-xxl-3 p-2">
-                        <dt class="small fw-semibold text-body-secondary text-wrap">Campaign ID</dt>
-                        <dd class="fw-semibold text-wrap text-break mb-0" data-session-detail-field="campaignId"></dd>
-                    </div>
-                    <div class="col-6 col-xxl-3 p-2">
-                        <dt class="small fw-semibold text-body-secondary text-wrap">Landing page</dt>
-                        <dd class="fw-semibold text-wrap text-break mb-0" data-session-detail-field="landingPage"></dd>
-                    </div>
-                    <div class="col-6 col-xxl-3 p-2">
-                        <dt class="small fw-semibold text-body-secondary text-wrap">How source was detected</dt>
-                        <dd class="fw-semibold text-wrap text-break mb-0" data-session-detail-field="evidence"></dd>
-                    </div>
-                </dl>
                 <p class="small text-body-secondary mb-0" role="status" data-session-details-status></p>
                 <div tabindex="-1" data-session-details-results></div>
             </div>

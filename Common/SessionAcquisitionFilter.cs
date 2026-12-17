@@ -1,3 +1,4 @@
+using GTX.Models;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -47,9 +48,9 @@ namespace GTX.Common
         {
             if (context.Canceled || context.Exception != null || context.IsChildAction) return;
 
-            var isPage = context.Result is ViewResult;
+            var page = context.Result as ViewResult;
             var isRedirect = context.Result is RedirectResult || context.Result is RedirectToRouteResult;
-            if (!isPage && !isRedirect) return;
+            if (page == null && !isRedirect) return;
 
             try
             {
@@ -72,11 +73,17 @@ namespace GTX.Common
                     return;
                 }
 
-                if (!isPage || response.StatusCode < 200 || response.StatusCode >= 300) return;
+                if (page == null || response.StatusCode < 200 || response.StatusCode >= 300) return;
                 var pending = session[PendingKey] as PendingAcquisition;
                 if (pending == null)
                 {
                     var entry = CaptureLanding(request, session);
+                    if (string.Equals(controller, "Inventory", StringComparison.OrdinalIgnoreCase)
+                        && string.Equals(action, "Details", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var stock = (page.Model as BaseModel)?.CurrentVehicle?.VehicleDetails?.Stock;
+                        if (!string.IsNullOrWhiteSpace(stock)) entry.LandingStock = stock.Trim();
+                    }
                     pending = new PendingAcquisition(entry);
                     session[PendingKey] = pending;
                     session.Remove(RedirectKey);

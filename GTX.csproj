@@ -345,7 +345,7 @@
     <Compile Include="Common\SessionAcquisitionAttribution.cs" />
     <Compile Include="Common\SessionAcquisitionClientIp.cs" />
     <Compile Include="Common\SessionAcquisitionFilter.cs" />
-    <Compile Include="Common\SessionAcquisitionLocation.cs" />
+    <Compile Include="Common\SessionAcquisitionIpInfo.cs" />
     <Compile Include="Common\SessionAcquisitionReportStore.cs" />
     <Compile Include="Common\SessionAcquisitionStore.cs" />
     <Compile Include="Common\SessionRequestToken.cs" />
