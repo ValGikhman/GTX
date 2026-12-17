@@ -343,6 +343,7 @@
     <Compile Include="Common\PublicInventoryDataOneCache.cs" />
     <Compile Include="Common\SecuritySanitizer.cs" />
     <Compile Include="Common\SessionAcquisitionAttribution.cs" />
+    <Compile Include="Common\SessionAcquisitionClientIp.cs" />
     <Compile Include="Common\SessionAcquisitionFilter.cs" />
     <Compile Include="Common\SessionAcquisitionLocation.cs" />
     <Compile Include="Common\SessionAcquisitionReportStore.cs" />

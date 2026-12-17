@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Specialized;
-using System.Net;
 using System.Text.RegularExpressions;
 using System.Web;
 
@@ -79,7 +78,7 @@ namespace GTX.Common
                 CampaignId = Bounded(OneValue(query, "utm_id"), 128),
                 Content = Bounded(OneValue(query, "utm_content"), 128),
                 Term = Bounded(OneValue(query, "utm_term"), 128),
-                ClientIp = NormalizeIp(request.UserHostAddress),
+                ClientIp = SessionAcquisitionClientIp.Read(request),
                 Language = ReadLanguage(request.UserLanguages)
             };
 
@@ -232,14 +231,6 @@ namespace GTX.Common
         {
             if (uri == null || !uri.IsAbsoluteUri) return null;
             return Bounded(uri.IdnHost.TrimEnd('.').ToLowerInvariant(), 253);
-        }
-
-        private static string NormalizeIp(string value)
-        {
-            IPAddress address;
-            if (!IPAddress.TryParse(value, out address)) return null;
-            if (address.IsIPv4MappedToIPv6) address = address.MapToIPv4();
-            return new IPAddress(address.GetAddressBytes()).ToString();
         }
 
         private static string ReadLanguage(string[] languages)

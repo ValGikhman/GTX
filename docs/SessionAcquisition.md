@@ -2,7 +2,7 @@
 
 GTX records the first public page visit for each ASP.NET session. Each row records the start time, landing path, referring domain, campaign attribution, and available browser, device, language, IP, and location data.
 
-The recorded IP is the address IIS sees. With a reverse proxy in front of IIS, that address may belong to the proxy. The report uses the original landing attribution even when a visitor opens another campaign during the same session.
+Session Acquisition uses the visitor address sent by Cloudflare when the IIS connection comes from a [published Cloudflare proxy range](https://www.cloudflare.com/ips/). If Cloudflare sends no usable visitor address, the IP field is blank. Direct visits use the address IIS sees. The report uses the original landing attribution even when a visitor opens another campaign during the same session.
 
 ## Setup
 
