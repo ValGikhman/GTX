@@ -449,14 +449,15 @@
 
         /**
          * Replace the grid's data with a new array (static / push mode).
-         * Resets page, sort, and filter state.
+         * Resets page, sort, and filter state unless preserveState is set.
          * @param {Array} arr  New data array
+         * @param {Object} [updateOptions]  Set resetPage to return to page 1 while preserving sort and filters.
          */
         setData: function (arr, updateOptions) {
             const preserveState = updateOptions && updateOptions.preserveState === true;
             this._raw         = Array.isArray(arr) ? arr : [];
+            if (!preserveState || updateOptions.resetPage === true) this._page = 1;
             if (!preserveState) {
-                this._page        = 1;
                 this._filterState = {};
                 this._sortState   = (this._opts.defaultSort || []).slice();
                 this._updateSortIcons();

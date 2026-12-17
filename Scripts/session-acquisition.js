@@ -51,7 +51,7 @@
             const index = indexes.get(buckets.keyFor(point.date));
             if (index === undefined) return;
             const key = point.evidence || 'none';
-            if (!groups.has(key)) groups.set(key, { label: signalLabel(key), count: 0, counts: buckets.labels.map(() => 0) });
+            if (!groups.has(key)) groups.set(key, { key, label: signalLabel(key), count: 0, counts: buckets.labels.map(() => 0) });
             const group = groups.get(key);
             group.count += point.sessions;
             group.counts[index] += point.sessions;
@@ -59,13 +59,22 @@
         return Array.from(groups.values()).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
     }
 
-    function renderLegend(legend, groups, colors, formatNumber) {
-        groups.forEach((group, index) => {
+    function renderLegend(legend, groups, colors, formatNumber, onSelect) {
+        return groups.map((group, index) => {
             const item = document.createElement('li');
-            item.className = 'inventory-dashboard-legend-item mw-100';
+            item.className = 'mw-100';
+            const control = onSelect ? document.createElement('button') : item;
+            control.classList.add('inventory-dashboard-legend-item', 'mw-100');
+            control.style.setProperty('--dashboard-location-color', colors[index]);
+            if (onSelect) {
+                control.type = 'button';
+                control.setAttribute('aria-pressed', 'false');
+                control.setAttribute('aria-controls', 'session-acquisition-grid');
+                control.addEventListener('click', () => onSelect(group));
+                item.appendChild(control);
+            }
             const swatch = document.createElement('span');
             swatch.className = 'inventory-dashboard-swatch';
-            swatch.style.setProperty('--dashboard-location-color', colors[index]);
             swatch.setAttribute('aria-hidden', 'true');
             const label = document.createElement('span');
             label.className = 'text-break';
@@ -73,15 +82,15 @@
             const count = document.createElement('strong');
             count.className = 'text-nowrap';
             count.textContent = formatNumber.format(group.count);
-            item.append(swatch, label, count);
+            control.append(swatch, label, count);
             legend.appendChild(item);
+            return control;
         });
     }
 
-    function renderSignalChart() {
-        const data = document.getElementById('session-acquisition-chart-data');
+    function renderSignalChart(data, grid) {
         const canvas = document.getElementById('session-acquisition-chart');
-        if (!data || !canvas) return;
+        if (!canvas) return;
 
         const buckets = dateBuckets(data.dataset.start, data.dataset.end);
         const groups = summarizeSignals(JSON.parse(data.textContent), buckets);
@@ -89,20 +98,60 @@
 
         const colors = groups.map((_, index) => chartColors[index % chartColors.length]);
         const formatNumber = new Intl.NumberFormat();
-        renderLegend(document.getElementById('session-acquisition-legend'), groups, colors, formatNumber);
-        if (typeof window.Chart !== 'function') return;
-
         const plot = document.getElementById('session-acquisition-plot');
         const picker = document.getElementById('session-acquisition-chart-picker');
+        const chartTotal = document.getElementById('session-acquisition-chart-total');
+        const donutTotal = document.getElementById('session-acquisition-donut-total');
         const total = groups.reduce((sum, group) => sum + group.count, 0);
         const formatShare = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 });
         let chart;
         let chartType = 'doughnut';
+        let selectedKey = null;
+        let requestedKey = null;
+        const legend = renderLegend(document.getElementById('session-acquisition-legend'), groups, colors, formatNumber, grid ? selectSignal : null);
+
+        function sliceOffsets() {
+            return groups.map(group => group.key === selectedKey ? 8 : 0);
+        }
+
+        function selectSignal(group) {
+            const next = group && group.key !== requestedKey ? group : null;
+            requestedKey = next ? next.key : null;
+            grid.filter(next, applied => {
+                if (!applied) {
+                    requestedKey = selectedKey;
+                    return;
+                }
+                selectedKey = requestedKey;
+                legend.forEach((button, index) => {
+                    const active = groups[index].key === selectedKey;
+                    button.classList.toggle('is-active', active);
+                    button.setAttribute('aria-pressed', String(active));
+                });
+                if (chart && chartType === 'doughnut') {
+                    chart.data.datasets[0].offset = sliceOffsets();
+                    chart.update('none');
+                }
+            });
+        }
+
+        if (grid) {
+            grid.clearButton.addEventListener('click', () => {
+                const active = groups.findIndex(group => group.key === selectedKey);
+                if (active >= 0) legend[active].focus();
+                selectSignal(null);
+            });
+        }
+        if (typeof window.Chart !== 'function') return;
 
         function drawChart(type) {
             if (chart) chart.destroy();
-            const radial = type === 'doughnut' || type === 'pie' || type === 'polarArea';
+            const donut = type === 'doughnut';
+            const radial = donut || type === 'pie' || type === 'polarArea';
             plot.classList.toggle('session-acquisition-round-plot', radial);
+            chartTotal.classList.toggle('d-none', donut);
+            donutTotal.classList.toggle('d-none', !donut);
+            canvas.style.cursor = '';
             const chartStyle = window.getComputedStyle(plot);
             const ink = chartStyle.getPropertyValue('--dashboard-ink').trim() || chartStyle.color;
             const inkChannels = chartStyle.getPropertyValue('--bs-body-color-rgb').trim() || '148, 163, 184';
@@ -124,7 +173,18 @@
                         }
                     }
                 };
-                if (type === 'doughnut') options.cutout = '68%';
+                const dataset = { data: groups.map(group => group.count), backgroundColor: colors, borderWidth: 0 };
+                if (donut) {
+                    options.cutout = '68%';
+                    if (grid) {
+                        dataset.offset = sliceOffsets();
+                        dataset.hoverOffset = 4;
+                        options.onHover = (_, elements) => { canvas.style.cursor = elements.length ? 'pointer' : ''; };
+                        options.onClick = (_, elements) => {
+                            if (elements.length) selectSignal(groups[elements[0].index]);
+                        };
+                    }
+                }
                 if (type === 'polarArea') {
                     options.scales = {
                         r: {
@@ -139,7 +199,7 @@
                     type,
                     data: {
                         labels: groups.map(group => group.label),
-                        datasets: [{ data: groups.map(group => group.count), backgroundColor: colors, borderWidth: 0 }]
+                        datasets: [dataset]
                     },
                     options
                 });
@@ -207,6 +267,8 @@
         }
 
         $(picker).on('click', '[data-session-chart-type]', function () {
+            const nextType = this.dataset.sessionChartType;
+            if (nextType === chartType) return;
             picker.querySelectorAll('[data-session-chart-type]').forEach(option => {
                 option.classList.toggle('active', option === this);
                 option.setAttribute('aria-pressed', option === this ? 'true' : 'false');
@@ -214,7 +276,7 @@
             const trigger = picker.querySelector('#session-acquisition-chart-type');
             trigger.querySelector('[data-session-chart-label]').textContent = this.dataset.sessionChartLabel;
             trigger.querySelector('[data-session-chart-icon]').className = 'bi ' + this.dataset.sessionChartIcon;
-            chartType = this.dataset.sessionChartType;
+            chartType = nextType;
             drawChart(chartType);
         });
         drawChart(chartType);
@@ -301,7 +363,20 @@
         });
     }
 
-    function renderGrid() {
+    function readGridRows(data) {
+        const fields = ['date', 'source', 'medium', 'campaign', 'campaignId', 'landingPage', 'evidence', 'sessions'];
+        return Array.from(data.rows, row => {
+            const item = {
+                detailId: 'session-acquisition-detail-' + row.dataset.eventId,
+                eventId: row.dataset.eventId,
+                sessionCount: Number(row.dataset.sessions)
+            };
+            fields.forEach((field, cellIndex) => { item[field] = row.cells[cellIndex].textContent; });
+            return item;
+        });
+    }
+
+    function renderGrid(dates) {
         const data = document.getElementById('session-acquisition-grid-data');
         if (!data || typeof $.fn.addGrid !== 'function') return;
 
@@ -318,17 +393,8 @@
             if (column.sortable === false) return;
             column.titleHtml = '<button type="button" class="session-acquisition-sort btn p-0 border-0 text-reset">' + column.title + '</button>';
         });
-        const fields = ['date', 'source', 'medium', 'campaign', 'campaignId', 'landingPage', 'evidence', 'sessions'];
-        const rows = Array.from(data.rows, (row, index) => {
-            const item = {
-                detailId: 'session-acquisition-detail-' + index,
-                eventId: row.dataset.eventId,
-                sessionCount: Number(row.dataset.sessions)
-            };
-            fields.forEach((field, cellIndex) => { item[field] = row.cells[cellIndex].textContent; });
-            return item;
-        });
-
+        const rows = readGridRows(data);
+        const hasMore = data.dataset.hasMore === 'true';
         const $grid = $('#session-acquisition-grid');
         $grid.removeClass('d-none').addGrid({
             data: rows,
@@ -354,8 +420,95 @@
         });
         bindDetails($grid);
         $(data).closest('table').remove();
+
+        const clearButton = document.getElementById('session-acquisition-clear-filter');
+        const filterLabel = clearButton.querySelector('[data-session-filter-label]');
+        const limit = document.getElementById('session-acquisition-grid-limit');
+        const groupLimit = limit.querySelector('[data-session-group-limit]');
+        const status = document.getElementById('session-acquisition-grid-status');
+        const formatNumber = new Intl.NumberFormat();
+        const loadedSignals = new Map();
+        let pending;
+
+        function announce(message, visible) {
+            status.classList.toggle('visually-hidden', !visible);
+            status.textContent = message;
+        }
+
+        function filter(group, completed) {
+            if (pending) {
+                const previous = pending;
+                pending = null;
+                previous.abort();
+            }
+            $grid.removeAttr('aria-busy');
+
+            function apply(filteredRows, truncated) {
+                $grid.addGrid('setData', filteredRows, { preserveState: true, resetPage: true });
+                clearButton.classList.toggle('d-none', !group);
+                filterLabel.textContent = group ? group.label : '';
+                limit.classList.toggle('d-none', !truncated);
+                groupLimit.textContent = formatNumber.format(filteredRows.length);
+                announce(group ? 'Showing session groups for ' + group.label + '.' : 'Showing all attribution signals.', false);
+                completed(true);
+            }
+
+            if (!group) {
+                apply(rows, hasMore);
+                return;
+            }
+
+            const loaded = loadedSignals.get(group.key);
+            if (loaded) {
+                apply(loaded.rows, loaded.hasMore);
+                return;
+            }
+
+            const matches = rows.filter(row => row.evidence === group.key);
+            if (!hasMore || matches.reduce((sum, row) => sum + row.sessionCount, 0) === group.count) {
+                apply(matches, false);
+                return;
+            }
+
+            function failed() {
+                announce('Could not filter sessions. Select the attribution signal again to retry.', true);
+                completed(false);
+            }
+
+            $grid.attr('aria-busy', 'true');
+            announce('Loading session groups for ' + group.label + '...', true);
+            const request = $.ajax({
+                url: $grid.attr('data-filter-url'),
+                data: { startDate: dates.start, endDate: dates.end, evidence: group.key },
+                dataType: 'html',
+                cache: false
+            });
+            pending = request;
+            request.done(markup => {
+                if (pending !== request) return;
+                const documentFragment = new window.DOMParser().parseFromString('<table>' + markup + '</table>', 'text/html');
+                const body = documentFragment.getElementById('session-acquisition-grid-data');
+                if (!body) {
+                    failed();
+                    return;
+                }
+                const filtered = { rows: readGridRows(body), hasMore: body.dataset.hasMore === 'true' };
+                loadedSignals.set(group.key, filtered);
+                apply(filtered.rows, filtered.hasMore);
+            }).fail((_, reason) => {
+                if (pending === request && reason !== 'abort') failed();
+            }).always(() => {
+                if (pending !== request) return;
+                pending = null;
+                $grid.removeAttr('aria-busy');
+            });
+        }
+
+        return { filter, clearButton };
     }
 
-    $(renderSignalChart);
-    $(renderGrid);
+    $(() => {
+        const data = document.getElementById('session-acquisition-chart-data');
+        if (data) renderSignalChart(data, renderGrid(data.dataset));
+    });
 }(jQuery, window));

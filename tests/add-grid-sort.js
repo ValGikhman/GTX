@@ -42,8 +42,13 @@ assertIndicator(miles, 'up');
 
 grid._toggleSort('Miles');
 assertIndicator(miles, 'down');
+grid._page = 3;
 grid.setData([], { preserveState: true });
 assertIndicator(miles, 'down');
+assert.equal(grid._page, 3);
+grid.setData([], { preserveState: true, resetPage: true });
+assertIndicator(miles, 'down');
+assert.equal(grid._page, 1);
 
 grid._toggleSort('Miles');
 assertIndicator(miles, null);
