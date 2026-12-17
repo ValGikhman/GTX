@@ -11,6 +11,7 @@ namespace GTX.Common
         internal Guid EventId { get; set; }
         internal DateTime StartedUtc { get; set; }
         internal string LandingPath { get; set; }
+        internal string LandingStock { get; set; }
         internal string ReferrerHost { get; set; }
         internal string Source { get; set; }
         internal string Medium { get; set; }
@@ -159,7 +160,7 @@ namespace GTX.Common
             var isSocial = source == "facebook" || source == "instagram" || source == "meta" || source == "tiktok"
                 || source == "twitter" || source == "linkedin" || source == "reddit" || source == "youtube"
                 || source == "snapchat" || source == "pinterest" || source == "messenger" || source == "audience-network"
-                || source == "threads";
+                || source == "threads" || source == "whatsapp";
             switch (medium)
             {
                 case "paid_social":
@@ -190,6 +191,7 @@ namespace GTX.Common
             if (IsHost(host, "pinterest.com") || IsHost(host, "pin.it")) return "pinterest";
             if (IsHost(host, "messenger.com")) return "messenger";
             if (IsHost(host, "threads.com") || IsHost(host, "threads.net")) return "threads";
+            if (IsHost(host, "whatsapp.com")) return "whatsapp";
             return null;
         }
 

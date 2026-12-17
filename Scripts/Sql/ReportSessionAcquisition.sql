@@ -13,15 +13,13 @@ IF @StartDateUtc >= @EndDateUtcExclusive
 
 SELECT
     CONVERT(DATE, StartedUtc) AS [DateUtc],
+    TrafficChannel,
     [Source],
-    [Medium],
-    Campaign,
-    CampaignId,
     LandingPath,
-    Evidence,
+    LandingStock,
     COUNT_BIG(*) AS [Sessions]
 FROM dbo.SessionAcquisition
 WHERE StartedUtc >= @StartDateUtc
     AND StartedUtc < @EndDateUtcExclusive
-GROUP BY CONVERT(DATE, StartedUtc), [Source], [Medium], Campaign, CampaignId, LandingPath, Evidence
-ORDER BY [DateUtc] DESC, [Sessions] DESC, [Source], [Medium], Campaign, CampaignId, LandingPath, Evidence;
+GROUP BY CONVERT(DATE, StartedUtc), TrafficChannel, [Source], LandingPath, LandingStock
+ORDER BY TrafficChannel, [DateUtc] DESC, [Source], LandingPath, LandingStock;

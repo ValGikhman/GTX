@@ -17,7 +17,7 @@ namespace GTX.Models
     public sealed class SessionAcquisitionTrendPoint
     {
         public DateTime DateUtc { get; set; }
-        public string Evidence { get; set; }
+        public string TrafficChannel { get; set; }
         public long Sessions { get; set; }
     }
 
@@ -25,12 +25,10 @@ namespace GTX.Models
     {
         public Guid ExampleEventId { get; set; }
         public DateTime DateUtc { get; set; }
+        public string TrafficChannel { get; set; }
         public string Source { get; set; }
-        public string Medium { get; set; }
-        public string Campaign { get; set; }
-        public string CampaignId { get; set; }
         public string LandingPath { get; set; }
-        public string Evidence { get; set; }
+        public string LandingStock { get; set; }
         public long Sessions { get; set; }
     }
 
@@ -46,12 +44,17 @@ namespace GTX.Models
     {
         public DateTime StartedUtc { get; set; }
         public string ReferrerHost { get; set; }
+        public string Medium { get; set; }
+        public string Campaign { get; set; }
+        public string CampaignId { get; set; }
+        public string Evidence { get; set; }
         public string Browser { get; set; }
         public string BrowserMajorVersion { get; set; }
         public string OperatingSystem { get; set; }
         public string DeviceType { get; set; }
         public string Language { get; set; }
         public string ClientIp { get; set; }
+        public string NetworkProvider { get; set; }
         public string CountryCode { get; set; }
         public string Region { get; set; }
         public string City { get; set; }

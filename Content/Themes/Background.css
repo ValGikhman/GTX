@@ -47,6 +47,7 @@ html[data-background-theme="dark"] .footer-strip.btn-gradient-grey .link-primary
 html[data-background-theme="dark"] {
     color-scheme: dark;
     --gtx-default-page-bg: #202124;
+    --gtx-footer-background: linear-gradient(180deg, #747c84, #555d65);
     --gtx-page-tint-amount: 14%;
     --gtx-addgrid-header-background: var(--gtx-steel-header-background);
     --gtx-addgrid-header-ink: var(--bs-black, #000);
@@ -136,6 +137,10 @@ html[data-background-theme="dark"] body {
     color: var(--bs-body-color);
 }
 
+html[data-background-theme="dark"] .body-content:has(> .session-acquisition) {
+    background: var(--gtx-footer-background);
+}
+
 html[data-background-theme="dark"] .btn:is(.gradient, .btn-gradient-grey:not(.active)):is(.light-gradient-action, [data-bs-toggle="dropdown"]),
 html[data-background-theme="dark"] #sortDirection[aria-pressed="false"] {
     --gtx-button-background: var(--gtx-light-control-background);
@@ -161,7 +166,7 @@ html[data-background-theme="dark"] :is(.pg-filter-btn, .pg-chips-clear-all):focu
 }
 
 html[class][data-background-theme="dark"] body .btn-gradient-grey:not(.btn) {
-    --gtx-gradient-background: linear-gradient(180deg, #747c84, #555d65);
+    --gtx-gradient-background: var(--gtx-footer-background);
     --gtx-gradient-ink: #fff;
     border-color: #4f565e !important;
     color: var(--gtx-gradient-ink) !important;

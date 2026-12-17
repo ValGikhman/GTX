@@ -11,21 +11,22 @@ namespace GTX.Common
     {
         internal async Task InsertAsync(SessionAcquisition entry, CancellationToken cancellationToken)
         {
-            var location = SessionAcquisitionLocation.Lookup(entry.ClientIp);
+            var ipInfo = SessionAcquisitionIpInfo.Lookup(entry.ClientIp);
             using (var connection = new SqlConnection(connectionString))
             using (var command = connection.CreateCommand())
             {
                 command.CommandTimeout = 5;
                 command.CommandText = @"INSERT dbo.SessionAcquisition
-    (EventId, StartedUtc, LandingPath, ReferrerHost, [Source], Medium, Campaign, CampaignId, Content, Term,
-     Evidence, Browser, BrowserMajorVersion, OperatingSystem, DeviceType, [Language], ClientIp, CountryCode, Region, City)
+    (EventId, StartedUtc, LandingPath, LandingStock, ReferrerHost, [Source], Medium, Campaign, CampaignId, Content, Term,
+     Evidence, Browser, BrowserMajorVersion, OperatingSystem, DeviceType, [Language], ClientIp, CountryCode, Region, City, NetworkProvider)
 VALUES
-    (@eventId, @startedUtc, @landingPath, @referrerHost, @source, @medium, @campaign, @campaignId, @content, @term,
-     @evidence, @browser, @browserMajorVersion, @operatingSystem, @deviceType, @language, @clientIp, @countryCode, @region, @city);";
+    (@eventId, @startedUtc, @landingPath, @landingStock, @referrerHost, @source, @medium, @campaign, @campaignId, @content, @term,
+     @evidence, @browser, @browserMajorVersion, @operatingSystem, @deviceType, @language, @clientIp, @countryCode, @region, @city, @networkProvider);";
 
                 command.Parameters.Add("@eventId", SqlDbType.UniqueIdentifier).Value = entry.EventId;
                 command.Parameters.Add("@startedUtc", SqlDbType.DateTime2).Value = entry.StartedUtc;
                 AddText(command, "@landingPath", 512, entry.LandingPath);
+                AddText(command, "@landingStock", 50, entry.LandingStock);
                 AddText(command, "@referrerHost", 253, entry.ReferrerHost);
                 AddText(command, "@source", 253, entry.Source);
                 AddText(command, "@medium", 64, entry.Medium);
@@ -40,9 +41,10 @@ VALUES
                 AddText(command, "@deviceType", 16, entry.DeviceType);
                 AddText(command, "@language", 32, entry.Language);
                 command.Parameters.Add("@clientIp", SqlDbType.VarChar, 45).Value = (object)entry.ClientIp ?? DBNull.Value;
-                command.Parameters.Add("@countryCode", SqlDbType.VarChar, 2).Value = (object)location?.CountryCode ?? DBNull.Value;
-                AddText(command, "@region", 100, location?.Region);
-                AddText(command, "@city", 120, location?.City);
+                command.Parameters.Add("@countryCode", SqlDbType.VarChar, 2).Value = (object)ipInfo?.CountryCode ?? DBNull.Value;
+                AddText(command, "@region", 100, ipInfo?.Region);
+                AddText(command, "@city", 120, ipInfo?.City);
+                AddText(command, "@networkProvider", 200, ipInfo?.NetworkProvider);
 
                 await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
                 try
