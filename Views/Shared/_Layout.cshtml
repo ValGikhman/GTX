@@ -43,6 +43,8 @@
     var chatBotEnabled = ChatBotSettings.Enabled;
     var isSiteRoleSignedIn = (ViewBag.IsMajordome as bool?) == true;
     var menuPermissions = ViewBag.MenuPermissions as string[] ?? new string[0];
+    var sessionAcquisitionItem = GTX.Common.MajordomeMenu.Items.FirstOrDefault(item =>
+        item.Item == GTX.Common.MajordomeItem.SessionAcquisition && menuPermissions.Contains(item.Item.ToString()));
     var needsAdminGrid = controllerName.Equals(GTX.Common.Enums.Controllers.Majordome.ToString(), StringComparison.OrdinalIgnoreCase)
         || controllerName.Equals(GTX.Common.Enums.Controllers.InventoryManagement.ToString(), StringComparison.OrdinalIgnoreCase)
         || (actionName.Equals("Index", StringComparison.OrdinalIgnoreCase)
@@ -126,6 +128,15 @@
     var themeFinish = string.Equals(Request.Cookies["gtx-theme-finish"]?.Value, "solid", StringComparison.OrdinalIgnoreCase)
         ? "solid" : "gradient";
     var themeClass = "theme-" + t;
+}
+@helper StaffMenuItem(GTX.Common.MajordomeMenuEntry item)
+{
+    <li id="menu@item.Item" data-menu-permission="@item.Item">
+        <a href="@Url.Action(item.Action, item.Controller)" class="dropdown-item majordome-batch-action rounded-3">
+            <span class="majordome-batch-action-icon" aria-hidden="true"><i class="bi @item.Icon"></i></span>
+            <span><strong>@item.Title</strong><small>@item.Description</small></span>
+        </a>
+    </li>
 }
 <html class="@themeClass" data-texture-theme="@textureTheme" data-texture-tinted="@(textureTheme != "none" && textureTheme != t ? "true" : "false")"
       data-theme-finish="@themeFinish" data-background-theme="@backgroundTheme" data-bs-theme="@(backgroundTheme == "dark" ? "dark" : "light")">
@@ -415,22 +426,21 @@
                             @I18n.R("Nav_CapitalOnePrequalified")
                         </a>
                     </li>
-                    @if (menuPermissions.Contains(GTX.Common.MajordomeItem.SessionAcquisition.ToString()))
-                    {
-                        var item = GTX.Common.MajordomeMenu.Items.First(entry => entry.Item == GTX.Common.MajordomeItem.SessionAcquisition);
-                        <li class="mb-2">
-                            <a class="btn btn-gradient-grey rounded-3 w-100 d-flex align-items-center justify-content-center gap-2 text-dark fw-bold shadow" href="@Url.Action(item.Action, item.Controller)">
-                                <i class="bi @item.Icon" aria-hidden="true"></i>
-                                <span>@item.Title</span>
-                            </a>
-                        </li>
-                    }
                     @if (isSiteRoleSignedIn)
                     {
                         <li class="mb-2">
                             <a class="btn btn-gradient-grey rounded-3 w-100 d-flex align-items-center justify-content-center gap-2 text-dark fw-bold shadow" href="@Url.Action("Documentation", "Home")">
                                 <i class="bi bi-book" aria-hidden="true"></i>
                                 <span>Documentation</span>
+                            </a>
+                        </li>
+                    }
+                    @if (sessionAcquisitionItem != null)
+                    {
+                        <li class="mb-2">
+                            <a class="btn btn-gradient-grey rounded-3 w-100 d-flex align-items-center justify-content-center gap-2 text-dark fw-bold shadow" href="@Url.Action(sessionAcquisitionItem.Action, sessionAcquisitionItem.Controller)">
+                                <i class="bi @sessionAcquisitionItem.Icon" aria-hidden="true"></i>
+                                <span>@sessionAcquisitionItem.Title</span>
                             </a>
                         </li>
                     }
@@ -473,14 +483,10 @@
                                 <i class="bi bi-gear" aria-hidden="true"></i>
                             </a>
                             <ul class="dropdown rounded majordome-batch-actions-menu p-1 shadow">
-                                @foreach (var item in GTX.Common.MajordomeMenu.Items.Where(item => menuPermissions.Contains(item.Item.ToString())))
+                                @foreach (var item in GTX.Common.MajordomeMenu.Items.Where(item =>
+                                    item.Item != GTX.Common.MajordomeItem.SessionAcquisition && menuPermissions.Contains(item.Item.ToString())))
                                 {
-                                    <li id="menu@item.Item" data-menu-permission="@item.Item">
-                                        <a href="@Url.Action(item.Action, item.Controller)" class="dropdown-item majordome-batch-action rounded-3">
-                                            <span class="majordome-batch-action-icon" aria-hidden="true"><i class="bi @item.Icon"></i></span>
-                                            <span><strong>@item.Title</strong><small>@item.Description</small></span>
-                                        </a>
-                                    </li>
+                                    @StaffMenuItem(item)
                                 }
                                 @if (isSiteRoleSignedIn)
                                 {
@@ -490,6 +496,10 @@
                                             <span><strong>Documentation</strong><small>Search GTX staff guides</small></span>
                                         </a>
                                     </li>
+                                }
+                                @if (sessionAcquisitionItem != null)
+                                {
+                                    @StaffMenuItem(sessionAcquisitionItem)
                                 }
                             </ul>
                         </li>
