@@ -15,10 +15,12 @@ namespace GTX.Common {
         PublishedNotVerified,
         UploadFailed,
         StagingVerificationFailed,
-        PublicationUnconfirmed
+        PublicationUnconfirmed,
+        PublishedFileMismatch
     }
 
     internal sealed class InventoryExportDelivery {
+        private const int TransferTimeoutMilliseconds = 20000;
         private const int ConfirmationTimeoutMilliseconds = 5000;
         private readonly Uri feedUrl;
         private readonly NetworkCredential credentials;
@@ -66,20 +68,21 @@ namespace GTX.Common {
                 ? new Uri(feedUrl, Uri.EscapeDataString(fileName))
                 : feedUrl;
             reportProgress?.Invoke("Checking the published inventory file...");
-            if (TryMatchPublishedFile(targetUrl, content, ConfirmationTimeoutMilliseconds)) {
+            if (TryMatchRemoteFile(targetUrl, content, "Published", ConfirmationTimeoutMilliseconds) == true) {
                 return InventoryDeliveryResult.AlreadyPublished;
             }
 
             // Keep partial transfers away from the filename the provider imports.
             var stagingUrl = new Uri(targetUrl, "inventory-" + Guid.NewGuid().ToString("N") + ".tmp");
-            var started = false;
+            var uploadAttempted = false;
             var failure = InventoryDeliveryResult.UploadFailed;
             try {
                 reportProgress?.Invoke("Uploading the temporary inventory file...");
                 var upload = CreateRequest(stagingUrl, WebRequestMethods.Ftp.UploadFile);
                 RunRequest(upload, () => {
+                    // The server can create the staging file before the data stream opens.
+                    uploadAttempted = true;
                     using (var stream = upload.GetRequestStream()) {
-                        started = true;
                         stream.Write(content, 0, content.Length);
                     }
                     using (upload.GetResponse()) { }
@@ -87,8 +90,8 @@ namespace GTX.Common {
 
                 failure = InventoryDeliveryResult.StagingVerificationFailed;
                 reportProgress?.Invoke("Verifying the temporary inventory file...");
-                if (!MatchesRemoteFile(stagingUrl, content)) {
-                    throw new IOException("The staged inventory upload did not match the generated CSV.");
+                if (MatchRemoteFileWithRetry(stagingUrl, content, "Staged") != true) {
+                    throw new IOException("The staged inventory upload could not be verified.");
                 }
 
                 var rename = CreateRequest(stagingUrl, WebRequestMethods.Ftp.Rename);
@@ -108,15 +111,21 @@ namespace GTX.Common {
                 var published = false;
                 if (failure == InventoryDeliveryResult.PublicationUnconfirmed) {
                     reportProgress?.Invoke("Checking whether " + fileName + " was published...");
-                    published = TryMatchPublishedFile(targetUrl, content, ConfirmationTimeoutMilliseconds);
+                    published = TryMatchRemoteFile(targetUrl, content, "Published", ConfirmationTimeoutMilliseconds) == true;
                 }
-                if (started) RemoveStagedFile(stagingUrl);
+                if (uploadAttempted) RemoveStagedFile(stagingUrl);
                 return published ? InventoryDeliveryResult.Published : failure;
             }
 
             reportProgress?.Invoke("Verifying the published inventory file...");
-            if (TryMatchPublishedFile(targetUrl, content)) return InventoryDeliveryResult.Published;
-            Trace.TraceWarning("The published inventory file could not be verified.");
+            var matches = MatchRemoteFileWithRetry(targetUrl, content, "Published");
+            if (matches == true) return InventoryDeliveryResult.Published;
+            if (matches == false) {
+                Trace.TraceWarning("The published inventory file differs from the staged upload.");
+                return InventoryDeliveryResult.PublishedFileMismatch;
+            }
+
+            Trace.TraceWarning("The provider confirmed publication. Inventory readback was unavailable.");
             return InventoryDeliveryResult.PublishedNotVerified;
         }
 
@@ -131,18 +140,27 @@ namespace GTX.Common {
             }
         }
 
-        private bool TryMatchPublishedFile(Uri url, byte[] content, int timeout = 20000) {
+        private bool? MatchRemoteFileWithRetry(Uri url, byte[] content, string fileStage) {
+            // Retry an unavailable readback once. A completed read establishes a match or mismatch.
+            return TryMatchRemoteFile(url, content, fileStage, TransferTimeoutMilliseconds) ??
+                TryMatchRemoteFile(url, content, fileStage, ConfirmationTimeoutMilliseconds);
+        }
+
+        private bool? TryMatchRemoteFile(Uri url, byte[] content, string fileStage, int timeout) {
             try {
                 return MatchesRemoteFile(url, content, timeout);
             }
             catch (Exception ex) when (ex is WebException || ex is IOException || ex is AuthenticationException) {
-                (ex as WebException)?.Response?.Dispose();
-                Trace.TraceInformation("Published inventory readback was unavailable. Error type: {0}.", ex.GetType().Name);
-                return false;
+                var webError = ex as WebException;
+                var ftpResponse = webError?.Response as FtpWebResponse;
+                Trace.TraceInformation("{0} inventory readback was unavailable. Error type: {1}. Network status: {2}. FTP status: {3}.",
+                    fileStage, ex.GetType().Name, webError?.Status, ftpResponse?.StatusCode);
+                webError?.Response?.Dispose();
+                return null;
             }
         }
 
-        private bool MatchesRemoteFile(Uri url, byte[] content, int timeout = 20000) {
+        private bool MatchesRemoteFile(Uri url, byte[] content, int timeout) {
             var download = CreateRequest(url, WebRequestMethods.Ftp.DownloadFile, timeout);
             download.CachePolicy = new RequestCachePolicy(RequestCacheLevel.BypassCache);
             var matches = false;
@@ -185,7 +203,7 @@ namespace GTX.Common {
             }
         }
 
-        private FtpWebRequest CreateRequest(Uri url, string method, int timeout = 20000) {
+        private FtpWebRequest CreateRequest(Uri url, string method, int timeout = TransferTimeoutMilliseconds) {
             var request = (FtpWebRequest)WebRequest.Create(url);
             request.Method = method;
             request.Credentials = credentials;

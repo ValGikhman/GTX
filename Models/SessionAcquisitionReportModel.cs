@@ -55,9 +55,6 @@ namespace GTX.Models
         public string Language { get; set; }
         public string ClientIp { get; set; }
         public string NetworkProvider { get; set; }
-        public string CountryCode { get; set; }
-        public string Region { get; set; }
-        public string City { get; set; }
         public string Content { get; set; }
         public string Term { get; set; }
     }

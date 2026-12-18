@@ -24,9 +24,6 @@ BEGIN
         DeviceType nvarchar(16) NULL,
         [Language] nvarchar(32) NULL,
         ClientIp varchar(45) NULL,
-        CountryCode varchar(2) NULL,
-        Region nvarchar(100) NULL,
-        City nvarchar(120) NULL,
         NetworkProvider nvarchar(200) NULL,
         CONSTRAINT PK_SessionAcquisition PRIMARY KEY NONCLUSTERED (EventId)
     );
