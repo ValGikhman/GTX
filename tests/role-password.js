@@ -11,23 +11,31 @@ assert.deepEqual(ruleNames, ['length', 'uppercase', 'lowercase', 'number', 'symb
 // Small jQuery adapter for the actual form validator; no browser dependencies needed.
 class Collection {
     constructor(items) { this.items = items; }
-    each(callback) { this.items.forEach(item => callback.call(item)); return this; }
+    each(callback) { this.items.forEach((item, index) => callback.call(item, index, item)); return this; }
     find(selector) {
         return new Collection(this.items.flatMap(item => {
             if (selector === '[data-password-rule]') return item.rules;
             if (selector === '#rolePasswordMatch') return [item.match];
             if (selector === 'i') return [item.icon];
-            if (selector === '.password-rule-status') return [item.status];
+            if (selector === '.password-rule-status') return item.status ? [item.status] : [];
+            if (selector === '.password-match-message') return item.message ? [item.message] : [];
             throw Error('Unexpected selector: ' + selector);
         }));
     }
-    removeClass(names) {
-        this.items.forEach(item => names.split(' ').forEach(name => item.classes.delete(name)));
+    toggleClass(names, enabled) {
+        const classes = names.split(/\s+/);
+        this.items.forEach(item => classes.forEach(name => {
+            if (enabled) item.classes.add(name);
+            else item.classes.delete(name);
+        }));
         return this;
     }
-    addClass(name) { this.items.forEach(item => item.classes.add(name)); return this; }
     attr(name, value) { this.items.forEach(item => { item[name] = value; }); return this; }
-    text(value) { this.items.forEach(item => { item.text = value; }); return this; }
+    text(value) {
+        if (value === undefined) return this.items.map(item => item.text).join('');
+        this.items.forEach(item => { item.text = value; });
+        return this;
+    }
     data(name) { assert.equal(name, 'password-rule'); return this.items[0].rule; }
 }
 const $ = item => item instanceof Collection ? item : new Collection([item]);
@@ -38,7 +46,10 @@ assert.ok(start >= 0 && end > start, 'Locate the actual password validator funct
 vm.runInContext(source.slice(start, end), context);
 
 function indicator(rule) {
-    return { rule, classes: new Set(['text-muted']), icon: {}, status: {} };
+    const item = { rule, classes: new Set(['text-body-emphasis', 'bg-body-tertiary']), icon: {} };
+    if (rule === 'match') item.message = { text: 'Waiting for confirmation' };
+    else item.status = { text: 'Not checked: ' };
+    return item;
 }
 function field(value) {
     return { value, validationMessage: '', setCustomValidity(message) { this.validationMessage = message; } };
@@ -51,13 +62,23 @@ function form(id = '123', password = '', confirmation = '') {
 }
 function expectStatus(item, state) {
     const expected = {
-        neutral: ['text-muted', 'bi-dash-circle', 'Not checked: '],
-        pass: ['text-success', 'bi-check-circle-fill', 'Met: '],
-        fail: ['text-danger', 'bi-x-circle-fill', 'Not met: ']
+        neutral: {
+            classes: ['text-body-emphasis', 'bg-body-tertiary'],
+            icon: 'bi-dash-circle', ruleText: 'Not checked: ', matchText: 'Waiting for confirmation'
+        },
+        pass: {
+            classes: ['text-success-emphasis', 'bg-success-subtle'],
+            icon: 'bi-check-circle-fill', ruleText: 'Met: ', matchText: 'Passwords match'
+        },
+        fail: {
+            classes: ['text-danger-emphasis', 'bg-danger-subtle'],
+            icon: 'bi-x-circle-fill', ruleText: 'Not met: ', matchText: 'Passwords do not match'
+        }
     }[state];
-    assert.deepEqual(Array.from(item.classes), [expected[0]]);
-    assert.equal(item.icon.class, 'bi me-1 ' + expected[1]);
-    assert.equal(item.status.text, expected[2]);
+    assert.deepEqual(item.classes, new Set(expected.classes));
+    assert.equal(item.icon.class, 'bi me-1 ' + expected.icon);
+    if (item.rule === 'match') assert.equal(item.message.text, expected.matchText);
+    else assert.equal(item.status.text, expected.ruleText);
 }
 function allRulesPass(value) {
     return Object.values(context.passwordPolicyResults(value)).every(Boolean);
@@ -95,9 +116,16 @@ assert.equal(editing.elements.ConfirmPassword.validationMessage, '');
 
 const creating = form('0');
 context.validateRolePassword(creating);
-[...creating.rules, creating.match].forEach(item => expectStatus(item, 'fail'));
-assert.notEqual(creating.elements.Password.validationMessage, '');
-assert.notEqual(creating.elements.ConfirmPassword.validationMessage, '');
+[...creating.rules, creating.match].forEach(item => expectStatus(item, 'neutral'));
+assert.equal(creating.elements.Password.validationMessage, 'Password must meet every requirement below.');
+assert.equal(creating.elements.ConfirmPassword.validationMessage, 'Passwords do not match.');
+
+creating.elements.Password.value = valid;
+context.validateRolePassword(creating);
+creating.rules.forEach(item => expectStatus(item, 'pass'));
+expectStatus(creating.match, 'neutral');
+assert.equal(creating.elements.Password.validationMessage, '');
+assert.equal(creating.elements.ConfirmPassword.validationMessage, 'Passwords do not match.');
 
 editing.elements.Password.value = valid;
 editing.elements.ConfirmPassword.value = valid;
@@ -109,13 +137,16 @@ assert.equal(editing.elements.ConfirmPassword.validationMessage, '');
 editing.elements.Password.value = 'OtherPassword42!';
 context.validateRolePassword(editing);
 expectStatus(editing.match, 'fail');
-assert.notEqual(editing.elements.ConfirmPassword.validationMessage, '');
+assert.equal(editing.elements.Password.validationMessage, '');
+assert.equal(editing.elements.ConfirmPassword.validationMessage, 'Passwords do not match.');
 editing.elements.ConfirmPassword.value = 'otherPassword42!';
 context.validateRolePassword(editing);
 expectStatus(editing.match, 'fail');
 
 editing.elements.Password.value = '';
 context.validateRolePassword(editing);
+editing.rules.forEach(item => expectStatus(item, 'neutral'));
+expectStatus(editing.match, 'fail');
 assert.notEqual(editing.elements.Password.validationMessage, '', 'Confirmation alone must not permit saving');
 editing.elements.ConfirmPassword.value = '';
 context.validateRolePassword(editing);

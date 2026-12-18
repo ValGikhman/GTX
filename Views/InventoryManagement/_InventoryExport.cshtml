@@ -19,7 +19,8 @@
             }
             else
             {
-                <form id="inventoryExportForm" method="post" action="@Url.Action("ExportInventory", "InventoryManagement")">
+                <form id="inventoryExportForm" method="post" action="@Url.Action("ExportInventory", "InventoryManagement")"
+                      data-delivery-status-url="@Url.Action("InventoryDeliveryStatus", "InventoryManagement")">
                     @Html.AntiForgeryToken()
                     <div class="modal-body">
                         <div class="inventory-export-options">

@@ -18,6 +18,7 @@
     const $start = $("#inventoryExportStart");
     const $saveAs = $("#inventoryExportSaveAs");
     const $close = $modal.find('.modal-footer [data-bs-dismiss="modal"]');
+    const deliveryStatusUrl = $form.attr("data-delivery-status-url");
     let busy = false;
     let preparedFile = null;
     let deliveryComplete = false;
@@ -112,14 +113,17 @@
 
     function unconfirmedDeliveryError(status) {
         const detail = status ? " (HTTP " + status + ")" : "";
-        return new Error("Inventory delivery could not be confirmed" + detail + ". Check the provider feed before sending again.");
+        const error = new Error("Inventory delivery could not be confirmed" + detail + ". Check the provider feed before sending again.");
+        error.checkDelivery = !status || status === 408 || status >= 500 || (status >= 200 && status < 300);
+        return error;
     }
 
-    function requestExport(data, download, expectedMimeType) {
+    function requestExport(data, download, expectedMimeType, deliveryId) {
         return new Promise(function (resolve, reject) {
             const request = new XMLHttpRequest();
             request.open("POST", $form.attr("action"));
             request.responseType = "blob";
+            if (deliveryId) request.timeout = 30000;
             request.setRequestHeader("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8");
             request.setRequestHeader("X-Requested-With", "XMLHttpRequest");
             request.addEventListener("progress", function (event) {
@@ -134,11 +138,12 @@
             request.addEventListener("error", function () {
                 reject(download ? new Error("Could not reach the inventory export service.") : unconfirmedDeliveryError(request.status));
             });
+            request.addEventListener("timeout", function () { reject(unconfirmedDeliveryError(request.status)); });
             request.send(data);
         });
     }
 
-    async function readExportResponse(request, download, expectedMimeType) {
+    async function readExportResponse(request, download, expectedMimeType, canCheckReceipt) {
         const mimeType = contentType(request);
         const succeeded = request.status >= 200 && request.status < 300;
         const name = request.getResponseHeader("X-Inventory-Export-FileName");
@@ -151,8 +156,10 @@
         if (mimeType === "application/json" && request.response) {
             const payload = await request.response.text().then(JSON.parse).catch(function () { return null; });
             const message = payload && typeof payload.message === "string" ? payload.message : "";
-            if (succeeded && !download && payload && payload.success === true) {
-                return { message: message || "Inventory sent to the provider." };
+            if (!download) {
+                if (succeeded && payload?.pending === true) return { pending: true };
+                if (succeeded && payload?.success === true) return { message: message || "Inventory sent to the provider." };
+                if (!payload || (canCheckReceipt && payload.success !== false)) throw unconfirmedDeliveryError(request.status);
             }
             throw new Error(message || "The inventory export could not be completed.");
         }
@@ -164,6 +171,55 @@
         if (!download) throw unconfirmedDeliveryError(request.status);
 
         throw new Error("The server did not return an inventory file. Try again.");
+    }
+
+    async function waitForDelivery(data, failure) {
+        const deadline = Date.now() + 150000;
+        let missingSince = null;
+        setStatus("Waiting for the inventory delivery receipt...");
+        while (Date.now() < deadline) {
+            let result;
+            try {
+                result = await $.ajax({ url: deliveryStatusUrl, method: "POST", data: data, dataType: "json", timeout: 7000 });
+            } catch (request) {
+                if (request.status === 401 || request.status === 403 ||
+                    (request.status === 200 && contentType(request) === "text/html")) {
+                    throw new Error("Sign in again to check the inventory delivery. Check the provider feed before sending again.");
+                }
+            }
+
+            if (result?.success === true) return { message: result.message || "Inventory sent to the provider." };
+            if (result?.success === false) throw new Error(result.message || failure.message);
+            if (result?.missing === true) {
+                if (missingSince === null) missingSince = Date.now();
+                if (Date.now() - missingSince >= 12000) break;
+            } else if (result?.pending === true) {
+                missingSince = null;
+                if (typeof result.message === "string" && result.message) setStatus(result.message);
+            }
+            await new Promise(function (resolve) { window.setTimeout(resolve, 2000); });
+        }
+        throw failure;
+    }
+
+    async function exportResult(data, download, expectedMimeType) {
+        const deliveryId = !download && deliveryStatusUrl && window.crypto?.getRandomValues
+            ? Array.from(window.crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, "0")).join("")
+            : null;
+        if (deliveryId) data += "&deliveryId=" + deliveryId;
+
+        let result;
+        try {
+            const request = await requestExport(data, download, expectedMimeType, deliveryId);
+            result = await readExportResponse(request, download, expectedMimeType, !!deliveryId);
+        } catch (error) {
+            if (!deliveryId || !error.checkDelivery) throw error;
+            return waitForDelivery(data, error);
+        }
+        if (!result.pending) return result;
+        const failure = unconfirmedDeliveryError(0);
+        if (!deliveryId) throw failure;
+        return waitForDelivery(data, failure);
     }
 
     async function writeFile(handle, data) {
@@ -243,8 +299,7 @@
         try {
             setProgress(null);
             setStatus(download ? "Preparing inventory file..." : "Preparing, sending, and verifying inventory for " + providerName + "...");
-            const request = await requestExport(data, download, expectedMimeType);
-            const result = await readExportResponse(request, download, expectedMimeType);
+            const result = await exportResult(data, download, expectedMimeType);
             if (!download) {
                 deliveryComplete = true;
                 $start.addClass("d-none");

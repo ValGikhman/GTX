@@ -1,0 +1,187 @@
+@using System.Globalization
+@using System.Linq
+@using Newtonsoft.Json
+@model GTX.Models.SessionAcquisitionReportModel
+@{
+    ViewBag.Title = "Session Acquisition";
+    ViewData["SuppressPageTitle"] = true;
+    var startDate = Model.StartDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    var endDate = Model.EndDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    var totalSessions = Model.TotalSessions.ToString("N0");
+    var chartJson = JsonConvert.SerializeObject(Model.Trend.Select(point => new
+    {
+        date = point.DateUtc.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+        trafficChannel = point.TrafficChannel,
+        sessions = point.Sessions
+    }), new JsonSerializerSettings { StringEscapeHandling = StringEscapeHandling.EscapeHtml });
+    var chartTypes = new[]
+    {
+        new { Key = "bar", Label = "Columns", Icon = "bi-bar-chart" },
+        new { Key = "line", Label = "Line", Icon = "bi-graph-up" },
+        new { Key = "area", Label = "Area", Icon = "bi-activity" },
+        new { Key = "stepped", Label = "Stepped line", Icon = "bi-bar-chart-steps" },
+        new { Key = "scatter", Label = "Scatter", Icon = "bi-grid-3x3-gap" },
+        new { Key = "horizontal", Label = "Horizontal bars", Icon = "bi-bar-chart-steps" },
+        new { Key = "stacked", Label = "Stacked columns", Icon = "bi-bar-chart-fill" },
+        new { Key = "pie", Label = "Pie", Icon = "bi-pie-chart" },
+        new { Key = "doughnut", Label = "Donut", Icon = "bi-circle-half" },
+        new { Key = "polarArea", Label = "Polar area", Icon = "bi-bullseye" }
+    };
+}
+
+@section Meta {
+    <meta name="robots" content="noindex,nofollow" />
+}
+
+@Html.Partial("_MarketingHero", null, new ViewDataDictionary
+{
+    { "Kicker", "Majordome" },
+    { "Title", "Session" },
+    { "Accent", "Acquisition" },
+    { "Word", "Acquisition" },
+    { "Icon", "bi-bar-chart-line" }
+})
+
+<section class="inventory-dashboard session-acquisition container-fluid d-flex flex-column gap-2 pt-2" aria-labelledby="marketingHeroTitle">
+    <header class="inventory-dashboard-period-control flex-column align-items-stretch flex-shrink-0 p-2 px-md-3">
+        <form class="row g-2 align-items-end justify-content-sm-end m-0" action="@Url.Action("SessionAcquisition", "Majordome")" method="get" aria-label="Session date range">
+            <div class="col-6 col-sm-auto">
+                <label for="session-acquisition-start" class="form-label small mb-1">Start date (UTC)</label>
+                <input id="session-acquisition-start" name="startDate" type="date" class="form-control form-control-sm" value="@startDate" required />
+            </div>
+            <div class="col-6 col-sm-auto">
+                <label for="session-acquisition-end" class="form-label small mb-1">End date (UTC)</label>
+                <input id="session-acquisition-end" name="endDate" type="date" class="form-control form-control-sm" value="@endDate" required />
+            </div>
+            <div class="col-auto d-flex flex-wrap gap-2">
+                <button type="submit" class="btn btn-sm btn-gradient shadow d-inline-flex align-items-center gap-1 text-nowrap">
+                    <svg class="flex-shrink-0" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+                         stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                        <rect x="3" y="5" width="18" height="16" rx="2" />
+                        <path d="M8 3v4m8-4v4M3 10h18m-12 5 2 2 4-4" />
+                    </svg>
+                    <span>Apply dates</span>
+                </button>
+                <a class="btn btn-sm btn-gradient-grey border-dark-subtle d-inline-flex align-items-center gap-1 text-nowrap"
+                   href="@Url.Action("SessionAcquisition", "Majordome")" title="Refresh the default date range">
+                    <svg class="flex-shrink-0" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+                         stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                        <path d="M20 4v5h-5m5 0a8 8 0 1 0-.5 7" />
+                    </svg>
+                    <span>Refresh</span>
+                </a>
+            </div>
+        </form>
+        @if (!string.IsNullOrWhiteSpace(Model.Error))
+        {
+            <div class="alert alert-warning mt-2 mb-0" role="alert">@Model.Error</div>
+        }
+        else if (Model.Rows.Count == 0)
+        {
+            <p class="alert alert-light mt-2 mb-0">No sessions were recorded in this date range.</p>
+        }
+    </header>
+
+    @if (string.IsNullOrWhiteSpace(Model.Error) && Model.Rows.Count > 0)
+    {
+        <div class="session-acquisition-panels d-grid gap-2">
+            <article class="inventory-dashboard-card inventory-dashboard-graph-card session-acquisition-source-card" aria-labelledby="session-acquisition-chart-title">
+                <header class="inventory-dashboard-card-header flex-wrap">
+                    <div>
+                        <h2 id="session-acquisition-chart-title" class="inventory-dashboard-title">Sessions by traffic category</h2>
+                        <p id="session-acquisition-chart-total" class="small mb-0 mt-1">Total sessions <strong>@totalSessions</strong></p>
+                    </div>
+                    <div class="dropdown majordome-batch-actions-dropdown inventory-dashboard-picker" id="session-acquisition-chart-picker">
+                        <button id="session-acquisition-chart-type" type="button"
+                                class="btn btn-sm btn-gradient dropdown-toggle d-flex align-items-center gap-2 text-nowrap shadow"
+                                data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}'
+                                aria-expanded="false" aria-controls="session-acquisition-chart-menu">
+                            <i class="bi bi-circle-half" data-session-chart-icon aria-hidden="true"></i>
+                            <span class="visually-hidden">Chart type</span>
+                            <span data-session-chart-label>Donut</span>
+                        </button>
+                        <div id="session-acquisition-chart-menu" class="dropdown-menu dropdown-menu-end majordome-batch-actions-menu p-1 shadow"
+                             aria-labelledby="session-acquisition-chart-type">
+                            @foreach (var chartType in chartTypes)
+                            {
+                                var selected = chartType.Key == "doughnut";
+                                <button type="button" class="dropdown-item majordome-batch-action rounded-3 @(selected ? "active" : null)"
+                                        data-session-chart-type="@chartType.Key" data-session-chart-label="@chartType.Label" data-session-chart-icon="@chartType.Icon"
+                                        aria-pressed="@(selected ? "true" : "false")">
+                                    <span class="majordome-batch-action-icon" aria-hidden="true"><i class="bi @chartType.Icon"></i></span>
+                                    <span>@chartType.Label</span>
+                                </button>
+                            }
+                        </div>
+                    </div>
+                </header>
+                <div id="session-acquisition-chart-panel" class="session-acquisition-source-chart d-flex flex-column align-items-center gap-3">
+                    <div id="session-acquisition-plot" class="session-acquisition-plot session-acquisition-round-plot">
+                        <canvas id="session-acquisition-chart" role="img" aria-label="Sessions by traffic category" aria-describedby="session-acquisition-legend"></canvas>
+                        <div id="session-acquisition-donut-total" class="inventory-dashboard-donut-center position-absolute top-0 bottom-0 start-0 end-0 text-center d-none">
+                            <strong class="inventory-dashboard-number">@totalSessions</strong>
+                            <span class="inventory-dashboard-center-label">Total sessions</span>
+                        </div>
+                    </div>
+                    <ul id="session-acquisition-legend" class="inventory-dashboard-legend list-unstyled m-0" aria-label="Session totals by traffic category"></ul>
+                </div>
+            </article>
+
+            <article class="inventory-dashboard-card inventory-dashboard-grid-card inventory-dashboard-grid-shell" aria-labelledby="session-acquisition-grid-title">
+                <header class="inventory-dashboard-grid-header flex-wrap">
+                    <h2 id="session-acquisition-grid-title" class="inventory-dashboard-title">Session breakdown</h2>
+                    <button id="session-acquisition-clear-filter" type="button"
+                            class="btn btn-sm btn-outline-secondary rounded-pill d-inline-flex align-items-center gap-1 d-none">
+                        <span class="visually-hidden">Clear category filter</span>
+                        <span data-session-filter-label></span>
+                        <i class="bi bi-x" aria-hidden="true"></i>
+                    </button>
+                    <p id="session-acquisition-grid-limit" class="small text-body-secondary mb-0 @(Model.HasMore ? null : "d-none")">
+                        Showing the first <span data-session-group-limit>@Model.Rows.Count.ToString("N0")</span> groups. Choose a shorter date range to see more detail.
+                    </p>
+                    <p id="session-acquisition-grid-status" class="small text-body-secondary mb-0 visually-hidden" role="status"></p>
+                </header>
+                <div class="inventory-dashboard-grid-wrap table-responsive" role="region" aria-label="Daily session breakdown" tabindex="0">
+                    <div id="session-acquisition-grid" class="inventory-dashboard-add-grid d-none"
+                         data-filter-url="@Url.Action("SessionAcquisition", "Majordome")"
+                         data-details-url="@Url.Action("SessionAcquisitionDetails", "Majordome")"></div>
+                    <table class="table table-hover align-middle mb-0 session-acquisition-fallback-table">
+                        <caption class="visually-hidden">Daily session counts by traffic category, source, landing page, and stock</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">Category</th>
+                                <th scope="col">Date (UTC)</th>
+                                <th scope="col">Source</th>
+                                <th scope="col">Landing page</th>
+                                <th scope="col" class="text-end">Sessions</th>
+                            </tr>
+                        </thead>
+                        @Html.Partial("_SessionAcquisitionRows", Model)
+                    </table>
+                </div>
+            </article>
+        </div>
+        <script type="application/json" id="session-acquisition-chart-data" data-start="@startDate" data-end="@endDate">@Html.Raw(chartJson)</script>
+        <script type="text/x-addgrid-template" id="session-acquisition-expand-template">
+            <button type="button" class="inventory-dashboard-expand-button" data-session-details-toggle
+                    aria-controls="{{detailId}}" aria-expanded="false" title="Session details">
+                <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                <span class="visually-hidden">Session details</span>
+            </button>
+        </script>
+        <script type="text/x-addgrid-template" id="session-acquisition-details-template">
+            <div class="p-2 p-sm-3 bg-body-tertiary">
+                <p class="small text-body-secondary mb-0" role="status" data-session-details-status></p>
+                <div tabindex="-1" data-session-details-results></div>
+            </div>
+        </script>
+    }
+</section>
+
+@section scripts {
+    @if (string.IsNullOrWhiteSpace(Model.Error) && Model.Rows.Count > 0)
+    {
+        <script src="~/Scripts/chartjs/chart.umd.min.js?v=@(System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/chartjs/chart.umd.min.js")).Ticks)"></script>
+        <script src="~/Scripts/session-acquisition.js?v=@(System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/session-acquisition.js")).Ticks)"></script>
+    }
+}

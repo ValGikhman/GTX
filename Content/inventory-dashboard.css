@@ -996,6 +996,211 @@ html[data-background-theme="dark"] .inventory-dashboard-icon {
     overflow: hidden;
 }
 
+.session-acquisition .inventory-dashboard-grid-wrap {
+    overflow: auto;
+}
+
+.session-acquisition :is(.pg-grid-table, .session-acquisition-visit-table, .session-acquisition-fallback-table) > thead {
+    --bs-table-bg: transparent;
+    --bs-table-color: var(--gtx-palette-header-ink, var(--dashboard-ink));
+    background: var(--gtx-palette-header-background, var(--dashboard-panel-surface-alt));
+    color: var(--bs-table-color);
+}
+
+.session-acquisition :is(.pg-grid-table, .session-acquisition-visit-table, .session-acquisition-fallback-table) > thead > tr > th {
+    background: transparent;
+    color: inherit;
+    font-size: .65rem;
+    white-space: normal;
+}
+
+#session-acquisition-grid .inventory-dashboard-main-row > td,
+.session-acquisition :is(.session-acquisition-visit-table, .session-acquisition-fallback-table) > tbody > tr > td {
+    font-size: .75rem;
+}
+
+#session-acquisition-grid .pg-grid-table > thead > tr > th {
+    padding: .4rem .45rem;
+}
+
+#session-acquisition-grid .pg-th-inner {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-columns: .8rem;
+    gap: .15rem;
+    padding-right: .25rem;
+}
+
+#session-acquisition-grid .pg-th-label {
+    overflow: visible;
+    white-space: normal;
+}
+
+#session-acquisition-grid .pg-sort-icon {
+    color: inherit;
+}
+
+#session-acquisition-grid .session-acquisition-sort {
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    white-space: normal;
+}
+
+@media (max-width: 575.98px) {
+    #session-acquisition-grid .pg-grid-table > thead > tr > th {
+        font-size: .625rem;
+        letter-spacing: .025em;
+        padding-inline: .25rem;
+    }
+
+    #session-acquisition-grid .pg-th-inner {
+        display: flex;
+        flex-direction: column;
+        padding-right: 0;
+    }
+
+    #session-acquisition-grid .pg-sort-icon {
+        font-size: .65rem;
+    }
+
+    #session-acquisition-grid .inventory-dashboard-main-row > td {
+        font-size: .71875rem;
+        padding-inline: .25rem;
+    }
+
+    #session-acquisition-clear-filter {
+        align-self: flex-start;
+    }
+}
+
+html[data-background-theme="dark"] #session-acquisition-clear-filter {
+    --bs-btn-color: var(--dashboard-ink);
+    --bs-btn-bg: var(--dashboard-surface);
+    --bs-btn-border-color: var(--dashboard-muted);
+    --bs-btn-hover-color: var(--dashboard-ink);
+    --bs-btn-hover-bg: var(--dashboard-panel-surface-alt);
+    --bs-btn-hover-border-color: var(--dashboard-ink);
+    --bs-btn-active-color: var(--dashboard-ink);
+    --bs-btn-active-bg: var(--dashboard-panel-surface-alt);
+    --bs-btn-active-border-color: var(--dashboard-ink);
+}
+
+html[data-background-theme="dark"] #session-acquisition-grid .pg-grid-table > tbody > .inventory-dashboard-main-row.is-expanded {
+    --pg-color-bg-row-hover: var(--gtx-grid-cell-overlay, transparent);
+}
+
+#session-acquisition-grid .session-acquisition-visit-table {
+    --bs-table-bg: var(--dashboard-panel-surface);
+    --bs-table-color: var(--dashboard-ink);
+    --bs-table-border-color: var(--dashboard-border);
+    --bs-table-hover-bg: var(--dashboard-panel-surface-alt);
+    --bs-table-hover-color: var(--dashboard-ink);
+}
+
+#session-acquisition-grid .session-acquisition-visit-table > :is(thead, tbody) > tr > * {
+    padding: .45rem .6rem;
+    border-inline-width: 0;
+    border-color: var(--bs-table-border-color);
+    background-color: var(--bs-table-bg);
+    color: var(--bs-table-color);
+}
+
+#session-acquisition-grid .session-acquisition-visit-table > thead > tr > th {
+    font-weight: 700;
+}
+
+#session-acquisition-grid .session-acquisition-visit-table .session-acquisition-ip-cell {
+    width: 8.5rem;
+    min-width: 8rem;
+    max-width: 8.5rem;
+    overflow-wrap: anywhere;
+}
+
+#session-acquisition-grid .session-acquisition-visit-table > tbody > tr:last-child > td {
+    border-bottom-width: 0;
+}
+
+.session-acquisition-panels > .inventory-dashboard-card {
+    height: auto;
+    min-width: 0;
+}
+
+.session-acquisition-plot {
+    position: relative;
+    width: 100%;
+    height: clamp(13rem, 40vh, 24rem);
+}
+
+.session-acquisition-plot canvas {
+    position: absolute;
+    inset: 0;
+    width: 100% !important;
+    height: 100% !important;
+}
+
+.session-acquisition-round-plot {
+    flex-shrink: 0;
+    width: min(19rem, 66vw, 100%);
+    height: auto;
+    aspect-ratio: 1;
+}
+
+.session-acquisition .session-acquisition-source-chart .inventory-dashboard-legend {
+    max-height: none;
+    overflow: visible;
+}
+
+@media (min-width: 1200px) {
+    .session-acquisition-panels {
+        grid-template-columns: minmax(0, 7fr) minmax(0, 13fr);
+    }
+}
+
+@media (min-width: 1200px) and (min-height: 800px) {
+    .body-content:has(> .session-acquisition) {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .body-content:has(> .session-acquisition) > .marketing-hero {
+        flex-shrink: 0;
+    }
+
+    .session-acquisition {
+        flex: 1 1 0;
+        min-height: 0;
+        padding-bottom: 4.25rem;
+    }
+
+    .session-acquisition-panels {
+        flex: 1 1 0;
+        grid-template-rows: minmax(0, 1fr);
+        min-height: 0;
+    }
+
+    .session-acquisition-source-chart {
+        flex: 1 1 0;
+        justify-content: safe center;
+        min-height: 0;
+        overflow-y: auto;
+    }
+
+    .session-acquisition-plot:not(.session-acquisition-round-plot) {
+        flex: 1 1 auto;
+        min-height: 13rem;
+    }
+
+    .session-acquisition .inventory-dashboard-grid-shell {
+        min-height: 0;
+    }
+
+    #session-acquisition-grid,
+    #session-acquisition-grid .pg-grid-wrapper {
+        height: 100%;
+        min-height: 0;
+    }
+}
+
 #inventoryDashboardStatusGrid {
     --pg-color-border: var(--dashboard-border);
     --pg-color-border-inner: var(--dashboard-border);
