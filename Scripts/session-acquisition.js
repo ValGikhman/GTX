@@ -388,13 +388,13 @@
         if (!data || typeof $.fn.addGrid !== 'function') return;
 
         const columns = [
-            { field: 'detailId', title: '', width: 42, sortable: false, resizable: false, reorderable: false,
+            { field: 'detailId', title: '', width: 38, sortable: false, resizable: false, reorderable: false,
                 cellClass: 'inventory-dashboard-expand-cell', template: '#session-acquisition-expand-template' },
-            { field: 'trafficCategory', sortField: 'trafficOrder', title: 'Category', width: 106 },
-            { field: 'date', title: 'Date (UTC)', width: 110 },
-            { field: 'source', title: 'Source', width: 110 },
-            { field: 'landingPageLabel', sortField: 'landingPage', title: 'Landing page', width: 165 },
-            { field: 'sessions', title: 'Sessions', width: 96, sortField: 'sessionCount', cellClass: 'text-end' }
+            { field: 'trafficCategory', sortField: 'trafficOrder', title: 'Category', width: 'clamp(3.5rem, 16vw, 5.5rem)' },
+            { field: 'date', title: 'Date (UTC)', width: 'clamp(4.375rem, 20vw, 6.25rem)' },
+            { field: 'source', title: 'Source', width: 'clamp(3.125rem, 14vw, 5.5rem)', cellClass: 'text-wrap text-break' },
+            { field: 'landingPageLabel', sortField: 'landingPage', title: 'Landing page', width: 'clamp(4.25rem, 19vw, 9.5rem)', cellClass: 'text-wrap text-break' },
+            { field: 'sessions', title: 'Sessions', width: 'clamp(3.5rem, 15vw, 4.75rem)', sortField: 'sessionCount', cellClass: 'text-end' }
         ];
         columns.forEach(column => {
             if (column.sortable === false) return;

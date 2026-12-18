@@ -20,7 +20,7 @@
                         <th scope="col">Referring site</th>
                         <th scope="col">Browser and device</th>
                         <th scope="col">Approximate location</th>
-                        <th scope="col">IP address and provider</th>
+                        <th scope="col" class="session-acquisition-ip-cell">IP</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -68,7 +68,7 @@
                                 }
                             </td>
                             <td class="text-wrap text-break">@(string.IsNullOrEmpty(location) ? "-" : location)</td>
-                            <td class="text-wrap text-break">
+                            <td class="session-acquisition-ip-cell text-wrap">
                                 <span class="font-monospace">@(visit.ClientIp ?? "-")</span>
                                 @if (!string.IsNullOrEmpty(visit.NetworkProvider))
                                 {
