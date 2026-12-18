@@ -150,7 +150,9 @@ namespace GTX.Controllers {
                     return new InventoryDeliveryReceipt(true, string.Format(CultureInfo.InvariantCulture,
                         "{0} sent to {1} and verified ({2:N0} bytes).", fileName, providerName, content.LongLength));
                 case InventoryDeliveryResult.PublishedNotVerified:
-                    return new InventoryDeliveryReceipt(false, providerName + " accepted " + fileName + ". GTX could not verify the published file.");
+                    return new InventoryDeliveryReceipt(true, providerName + " accepted " + fileName + ". GTX could not retrieve it for verification.");
+                case InventoryDeliveryResult.PublishedFileMismatch:
+                    return new InventoryDeliveryReceipt(false, providerName + " accepted " + fileName + ". The file read back from the provider differs from the exported inventory.");
                 case InventoryDeliveryResult.UploadFailed:
                     return new InventoryDeliveryReceipt(false, "The temporary upload to " + providerName + " failed. Check the provider connection and feed permissions.");
                 case InventoryDeliveryResult.StagingVerificationFailed:

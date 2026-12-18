@@ -80,13 +80,13 @@ DROP TABLE #GroupedSessionAcquisition;";
     WHERE EventId = @eventId
 )
 SELECT page.StartedUtc, page.ReferrerHost, page.Browser, page.BrowserMajorVersion, page.OperatingSystem,
-    page.DeviceType, page.[Language], page.ClientIp, page.CountryCode, page.Region, page.City,
+    page.DeviceType, page.[Language], page.ClientIp,
     page.Content, page.Term, page.NetworkProvider, page.Medium, page.Campaign, page.CampaignId, page.Evidence
 FROM Anchor AS anchor
 OUTER APPLY (
     SELECT visit.StartedUtc, visit.EventId, visit.ReferrerHost, visit.Browser, visit.BrowserMajorVersion,
-        visit.OperatingSystem, visit.DeviceType, visit.[Language], visit.ClientIp, visit.CountryCode,
-        visit.Region, visit.City, visit.Content, visit.Term, visit.NetworkProvider,
+        visit.OperatingSystem, visit.DeviceType, visit.[Language], visit.ClientIp,
+        visit.Content, visit.Term, visit.NetworkProvider,
         visit.Medium, visit.Campaign, visit.CampaignId, visit.Evidence
     FROM dbo.SessionAcquisition AS visit
     WHERE visit.StartedUtc >= anchor.DateUtc
@@ -129,16 +129,13 @@ ORDER BY page.StartedUtc DESC, page.EventId DESC;";
                             DeviceType = ReadNullableString(reader, 5),
                             Language = ReadNullableString(reader, 6),
                             ClientIp = ReadNullableString(reader, 7),
-                            CountryCode = ReadNullableString(reader, 8),
-                            Region = ReadNullableString(reader, 9),
-                            City = ReadNullableString(reader, 10),
-                            Content = ReadNullableString(reader, 11),
-                            Term = ReadNullableString(reader, 12),
-                            NetworkProvider = ReadNullableString(reader, 13),
-                            Medium = reader.GetString(14),
-                            Campaign = ReadNullableString(reader, 15),
-                            CampaignId = ReadNullableString(reader, 16),
-                            Evidence = reader.GetString(17)
+                            Content = ReadNullableString(reader, 8),
+                            Term = ReadNullableString(reader, 9),
+                            NetworkProvider = ReadNullableString(reader, 10),
+                            Medium = reader.GetString(11),
+                            Campaign = ReadNullableString(reader, 12),
+                            CampaignId = ReadNullableString(reader, 13),
+                            Evidence = reader.GetString(14)
                         });
                     }
                     while (await reader.ReadAsync().ConfigureAwait(false));

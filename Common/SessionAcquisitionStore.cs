@@ -11,17 +11,17 @@ namespace GTX.Common
     {
         internal async Task InsertAsync(SessionAcquisition entry, CancellationToken cancellationToken)
         {
-            var ipInfo = SessionAcquisitionIpInfo.Lookup(entry.ClientIp);
+            var networkProvider = SessionAcquisitionIpInfo.LookupNetworkProvider(entry.ClientIp);
             using (var connection = new SqlConnection(connectionString))
             using (var command = connection.CreateCommand())
             {
                 command.CommandTimeout = 5;
                 command.CommandText = @"INSERT dbo.SessionAcquisition
     (EventId, StartedUtc, LandingPath, LandingStock, ReferrerHost, [Source], Medium, Campaign, CampaignId, Content, Term,
-     Evidence, Browser, BrowserMajorVersion, OperatingSystem, DeviceType, [Language], ClientIp, CountryCode, Region, City, NetworkProvider)
+     Evidence, Browser, BrowserMajorVersion, OperatingSystem, DeviceType, [Language], ClientIp, NetworkProvider)
 VALUES
     (@eventId, @startedUtc, @landingPath, @landingStock, @referrerHost, @source, @medium, @campaign, @campaignId, @content, @term,
-     @evidence, @browser, @browserMajorVersion, @operatingSystem, @deviceType, @language, @clientIp, @countryCode, @region, @city, @networkProvider);";
+     @evidence, @browser, @browserMajorVersion, @operatingSystem, @deviceType, @language, @clientIp, @networkProvider);";
 
                 command.Parameters.Add("@eventId", SqlDbType.UniqueIdentifier).Value = entry.EventId;
                 command.Parameters.Add("@startedUtc", SqlDbType.DateTime2).Value = entry.StartedUtc;
@@ -41,10 +41,7 @@ VALUES
                 AddText(command, "@deviceType", 16, entry.DeviceType);
                 AddText(command, "@language", 32, entry.Language);
                 command.Parameters.Add("@clientIp", SqlDbType.VarChar, 45).Value = (object)entry.ClientIp ?? DBNull.Value;
-                command.Parameters.Add("@countryCode", SqlDbType.VarChar, 2).Value = (object)ipInfo?.CountryCode ?? DBNull.Value;
-                AddText(command, "@region", 100, ipInfo?.Region);
-                AddText(command, "@city", 120, ipInfo?.City);
-                AddText(command, "@networkProvider", 200, ipInfo?.NetworkProvider);
+                AddText(command, "@networkProvider", 200, networkProvider);
 
                 await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
                 try

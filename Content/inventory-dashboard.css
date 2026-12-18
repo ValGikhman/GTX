@@ -1000,6 +1000,10 @@ html[data-background-theme="dark"] .inventory-dashboard-icon {
     overflow: auto;
 }
 
+#session-acquisition-grid .pg-grid-wrapper {
+    border: 0;
+}
+
 .session-acquisition :is(.pg-grid-table, .session-acquisition-visit-table, .session-acquisition-fallback-table) > thead {
     --bs-table-bg: transparent;
     --bs-table-color: var(--gtx-palette-header-ink, var(--dashboard-ink));

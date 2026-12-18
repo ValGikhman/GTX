@@ -19,7 +19,6 @@
                         <th scope="col">Campaign and attribution</th>
                         <th scope="col">Referring site</th>
                         <th scope="col">Browser and device</th>
-                        <th scope="col">Approximate location</th>
                         <th scope="col" class="session-acquisition-ip-cell">IP</th>
                     </tr>
                 </thead>
@@ -28,7 +27,6 @@
                     {
                         var browser = string.Join(" ", new[] { visit.Browser, visit.BrowserMajorVersion }.Where(value => !string.IsNullOrWhiteSpace(value)));
                         var device = string.Join(", ", new[] { visit.DeviceType, visit.OperatingSystem }.Where(value => !string.IsNullOrWhiteSpace(value)));
-                        var location = string.Join(", ", new[] { visit.City, visit.Region, visit.CountryCode }.Where(value => !string.IsNullOrWhiteSpace(value)));
                         var medium = visit.Medium == "paid_social" ? "Paid social" : visit.Medium;
                         <tr>
                             <td class="text-nowrap">@visit.StartedUtc.ToString("HH:mm:ss", CultureInfo.InvariantCulture)</td>
@@ -67,7 +65,6 @@
                                     <small class="d-block text-body-secondary">Language @visit.Language</small>
                                 }
                             </td>
-                            <td class="text-wrap text-break">@(string.IsNullOrEmpty(location) ? "-" : location)</td>
                             <td class="session-acquisition-ip-cell text-wrap">
                                 <span class="font-monospace">@(visit.ClientIp ?? "-")</span>
                                 @if (!string.IsNullOrEmpty(visit.NetworkProvider))
@@ -80,10 +77,9 @@
                 </tbody>
             </table>
         </div>
-        if (Model.Visits.Any(visit => !string.IsNullOrEmpty(visit.City) || !string.IsNullOrEmpty(visit.Region)
-            || !string.IsNullOrEmpty(visit.CountryCode) || !string.IsNullOrEmpty(visit.NetworkProvider)))
+        if (Model.Visits.Any(visit => !string.IsNullOrEmpty(visit.NetworkProvider)))
         {
-            <p class="small mb-2"><a class="link-secondary" href="https://db-ip.com/" rel="noreferrer">IP Geolocation by DB-IP</a></p>
+            <p class="small mb-2"><a class="link-secondary" href="https://db-ip.com/" rel="noreferrer">Network provider data by DB-IP</a></p>
         }
     }
     @if (Model.Page > 1 || Model.HasNext)
