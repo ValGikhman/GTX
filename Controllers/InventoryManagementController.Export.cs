@@ -155,8 +155,6 @@ namespace GTX.Controllers {
                     return new InventoryDeliveryReceipt(false, providerName + " accepted " + fileName + ". The file read back from the provider differs from the exported inventory.");
                 case InventoryDeliveryResult.UploadFailed:
                     return new InventoryDeliveryReceipt(false, "The temporary upload to " + providerName + " failed. Check the provider connection and feed permissions.");
-                case InventoryDeliveryResult.StagingVerificationFailed:
-                    return new InventoryDeliveryReceipt(false, "GTX could not verify the temporary upload. Delivery stopped before publishing " + fileName + ".");
                 default:
                     return new InventoryDeliveryReceipt(false, "Publishing " + fileName + " could not be confirmed. Check the provider feed before sending again.");
             }

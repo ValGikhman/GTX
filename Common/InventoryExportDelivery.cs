@@ -14,7 +14,6 @@ namespace GTX.Common {
         Published,
         PublishedNotVerified,
         UploadFailed,
-        StagingVerificationFailed,
         PublicationUnconfirmed,
         PublishedFileMismatch
     }
@@ -68,7 +67,7 @@ namespace GTX.Common {
                 ? new Uri(feedUrl, Uri.EscapeDataString(fileName))
                 : feedUrl;
             reportProgress?.Invoke("Checking the published inventory file...");
-            if (TryMatchRemoteFile(targetUrl, content, "Published", ConfirmationTimeoutMilliseconds) == true) {
+            if (TryMatchPublishedFile(targetUrl, content, ConfirmationTimeoutMilliseconds) == true) {
                 return InventoryDeliveryResult.AlreadyPublished;
             }
 
@@ -88,12 +87,7 @@ namespace GTX.Common {
                     using (upload.GetResponse()) { }
                 });
 
-                failure = InventoryDeliveryResult.StagingVerificationFailed;
-                reportProgress?.Invoke("Verifying the temporary inventory file...");
-                if (MatchRemoteFileWithRetry(stagingUrl, content, "Staged") != true) {
-                    throw new IOException("The staged inventory upload could not be verified.");
-                }
-
+                // Rename after the server acknowledges the upload. Verify at the published path.
                 var rename = CreateRequest(stagingUrl, WebRequestMethods.Ftp.Rename);
                 rename.RenameTo = Uri.UnescapeDataString(targetUrl.Segments.Last());
                 failure = InventoryDeliveryResult.PublicationUnconfirmed;
@@ -111,17 +105,17 @@ namespace GTX.Common {
                 var published = false;
                 if (failure == InventoryDeliveryResult.PublicationUnconfirmed) {
                     reportProgress?.Invoke("Checking whether " + fileName + " was published...");
-                    published = TryMatchRemoteFile(targetUrl, content, "Published", ConfirmationTimeoutMilliseconds) == true;
+                    published = TryMatchPublishedFile(targetUrl, content, ConfirmationTimeoutMilliseconds) == true;
                 }
                 if (uploadAttempted) RemoveStagedFile(stagingUrl);
                 return published ? InventoryDeliveryResult.Published : failure;
             }
 
             reportProgress?.Invoke("Verifying the published inventory file...");
-            var matches = MatchRemoteFileWithRetry(targetUrl, content, "Published");
+            var matches = MatchPublishedFileWithRetry(targetUrl, content);
             if (matches == true) return InventoryDeliveryResult.Published;
             if (matches == false) {
-                Trace.TraceWarning("The published inventory file differs from the staged upload.");
+                Trace.TraceWarning("The published inventory file differs from the generated CSV.");
                 return InventoryDeliveryResult.PublishedFileMismatch;
             }
 
@@ -140,21 +134,21 @@ namespace GTX.Common {
             }
         }
 
-        private bool? MatchRemoteFileWithRetry(Uri url, byte[] content, string fileStage) {
+        private bool? MatchPublishedFileWithRetry(Uri url, byte[] content) {
             // Retry an unavailable readback once. A completed read establishes a match or mismatch.
-            return TryMatchRemoteFile(url, content, fileStage, TransferTimeoutMilliseconds) ??
-                TryMatchRemoteFile(url, content, fileStage, ConfirmationTimeoutMilliseconds);
+            return TryMatchPublishedFile(url, content, TransferTimeoutMilliseconds) ??
+                TryMatchPublishedFile(url, content, ConfirmationTimeoutMilliseconds);
         }
 
-        private bool? TryMatchRemoteFile(Uri url, byte[] content, string fileStage, int timeout) {
+        private bool? TryMatchPublishedFile(Uri url, byte[] content, int timeout) {
             try {
                 return MatchesRemoteFile(url, content, timeout);
             }
             catch (Exception ex) when (ex is WebException || ex is IOException || ex is AuthenticationException) {
                 var webError = ex as WebException;
                 var ftpResponse = webError?.Response as FtpWebResponse;
-                Trace.TraceInformation("{0} inventory readback was unavailable. Error type: {1}. Network status: {2}. FTP status: {3}.",
-                    fileStage, ex.GetType().Name, webError?.Status, ftpResponse?.StatusCode);
+                Trace.TraceInformation("Published inventory readback was unavailable. Error type: {0}. Network status: {1}. FTP status: {2}.",
+                    ex.GetType().Name, webError?.Status, ftpResponse?.StatusCode);
                 webError?.Response?.Dispose();
                 return null;
             }
