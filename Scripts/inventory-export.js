@@ -100,7 +100,9 @@
         $status.text(message);
         $progress.toggleClass("alert-success", tone === "success")
             .toggleClass("alert-danger", tone === "error")
-            .toggleClass("alert-secondary", tone !== "success" && tone !== "error");
+            .toggleClass("alert-warning", tone === "warning")
+            .toggleClass("alert-secondary", tone !== "success" && tone !== "error" && tone !== "warning");
+        $bar.toggleClass("bg-warning", tone === "warning");
     }
 
     function contentType(request) {
@@ -109,6 +111,17 @@
 
     function normalizeContentType(value) {
         return (value || "").split(";")[0].trim().toLowerCase();
+    }
+
+    function deliveryReceipt(payload) {
+        const verificationWarning = payload.verificationWarning === true;
+        const fallbackMessage = verificationWarning
+            ? "The provider accepted the inventory. GTX could not verify the published file."
+            : "Inventory sent to the provider.";
+        return {
+            message: typeof payload.message === "string" && payload.message ? payload.message : fallbackMessage,
+            verificationWarning: verificationWarning
+        };
     }
 
     function unconfirmedDeliveryError(status) {
@@ -158,7 +171,7 @@
             const message = payload && typeof payload.message === "string" ? payload.message : "";
             if (!download) {
                 if (succeeded && payload?.pending === true) return { pending: true };
-                if (succeeded && payload?.success === true) return { message: message || "Inventory sent to the provider." };
+                if (succeeded && payload?.success === true) return deliveryReceipt(payload);
                 if (!payload || (canCheckReceipt && payload.success !== false)) throw unconfirmedDeliveryError(request.status);
             }
             throw new Error(message || "The inventory export could not be completed.");
@@ -188,7 +201,7 @@
                 }
             }
 
-            if (result?.success === true) return { message: result.message || "Inventory sent to the provider." };
+            if (result?.success === true) return deliveryReceipt(result);
             if (result?.success === false) throw new Error(result.message || failure.message);
             if (result?.missing === true) {
                 if (missingSince === null) missingSince = Date.now();
@@ -303,7 +316,7 @@
             if (!download) {
                 deliveryComplete = true;
                 $start.addClass("d-none");
-                setStatus(result.message, "success");
+                setStatus(result.message, result.verificationWarning ? "warning" : "success");
                 setProgress(100);
                 return;
             }
