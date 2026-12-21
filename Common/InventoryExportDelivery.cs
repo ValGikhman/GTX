@@ -21,6 +21,7 @@ namespace GTX.Common {
     internal sealed class InventoryExportDelivery {
         private const int TransferTimeoutMilliseconds = 20000;
         private const int ConfirmationTimeoutMilliseconds = 5000;
+        private const int VerificationRetryDelayMilliseconds = 1000;
         private readonly Uri feedUrl;
         private readonly NetworkCredential credentials;
 
@@ -67,7 +68,7 @@ namespace GTX.Common {
                 ? new Uri(feedUrl, Uri.EscapeDataString(fileName))
                 : feedUrl;
             reportProgress?.Invoke("Checking the published inventory file...");
-            if (TryMatchPublishedFile(targetUrl, content, ConfirmationTimeoutMilliseconds) == true) {
+            if (TryReadPublishedFile(targetUrl, content, ConfirmationTimeoutMilliseconds)?.Matches == true) {
                 return InventoryDeliveryResult.AlreadyPublished;
             }
 
@@ -105,17 +106,18 @@ namespace GTX.Common {
                 var published = false;
                 if (failure == InventoryDeliveryResult.PublicationUnconfirmed) {
                     reportProgress?.Invoke("Checking whether " + fileName + " was published...");
-                    published = TryMatchPublishedFile(targetUrl, content, ConfirmationTimeoutMilliseconds) == true;
+                    published = TryReadPublishedFile(targetUrl, content, ConfirmationTimeoutMilliseconds)?.Matches == true;
                 }
                 if (uploadAttempted) RemoveStagedFile(stagingUrl);
                 return published ? InventoryDeliveryResult.Published : failure;
             }
 
             reportProgress?.Invoke("Verifying the published inventory file...");
-            var matches = MatchPublishedFileWithRetry(targetUrl, content);
-            if (matches == true) return InventoryDeliveryResult.Published;
-            if (matches == false) {
-                Trace.TraceWarning("The published inventory file differs from the generated CSV.");
+            var readback = VerifyPublishedFile(targetUrl, content);
+            if (readback?.Matches == true) return InventoryDeliveryResult.Published;
+            if (readback.HasValue) {
+                Trace.TraceWarning("The published inventory file differs from the generated CSV. Expected bytes: {0}. Retrieved bytes: {1}.",
+                    content.LongLength, readback.Value.BytesRead);
                 return InventoryDeliveryResult.PublishedFileMismatch;
             }
 
@@ -134,15 +136,27 @@ namespace GTX.Common {
             }
         }
 
-        private bool? MatchPublishedFileWithRetry(Uri url, byte[] content) {
-            // Retry an unavailable readback once. A completed read establishes a match or mismatch.
-            return TryMatchPublishedFile(url, content, TransferTimeoutMilliseconds) ??
-                TryMatchPublishedFile(url, content, ConfirmationTimeoutMilliseconds);
+        private (bool Matches, long BytesRead)? VerifyPublishedFile(Uri url, byte[] content) {
+            var firstReadback = TryReadPublishedFile(url, content, TransferTimeoutMilliseconds);
+            if (firstReadback?.Matches == true) return firstReadback;
+
+            // Give the provider time to return the new file. Retain evidence of a completed read if the retry is unavailable.
+            Thread.Sleep(VerificationRetryDelayMilliseconds);
+            return TryReadPublishedFile(url, content, ConfirmationTimeoutMilliseconds) ?? firstReadback;
         }
 
-        private bool? TryMatchPublishedFile(Uri url, byte[] content, int timeout) {
+        private (bool Matches, long BytesRead)? TryReadPublishedFile(Uri url, byte[] content, int timeout) {
             try {
-                return MatchesRemoteFile(url, content, timeout);
+                var download = CreateRequest(url, WebRequestMethods.Ftp.DownloadFile, timeout);
+                download.CachePolicy = new RequestCachePolicy(RequestCacheLevel.BypassCache);
+                var readback = (Matches: false, BytesRead: 0L);
+                RunRequest(download, () => {
+                    using (var response = download.GetResponse())
+                    using (var stream = response.GetResponseStream()) {
+                        readback = CompareContent(stream, content);
+                    }
+                });
+                return readback;
             }
             catch (Exception ex) when (ex is WebException || ex is IOException || ex is AuthenticationException) {
                 var webError = ex as WebException;
@@ -154,20 +168,7 @@ namespace GTX.Common {
             }
         }
 
-        private bool MatchesRemoteFile(Uri url, byte[] content, int timeout) {
-            var download = CreateRequest(url, WebRequestMethods.Ftp.DownloadFile, timeout);
-            download.CachePolicy = new RequestCachePolicy(RequestCacheLevel.BypassCache);
-            var matches = false;
-            RunRequest(download, () => {
-                using (var response = download.GetResponse())
-                using (var stream = response.GetResponseStream()) {
-                    matches = MatchesContent(stream, content);
-                }
-            });
-            return matches;
-        }
-
-        private static bool MatchesContent(Stream stream, byte[] content) {
+        private static (bool Matches, long BytesRead) CompareContent(Stream stream, byte[] content) {
             var buffer = new byte[8192];
             long offset = 0;
             var matches = true;
@@ -178,7 +179,7 @@ namespace GTX.Common {
                     matches = false;
                 offset += count;
             }
-            return matches && offset == content.Length;
+            return (matches && offset == content.Length, offset);
         }
 
         private static void RunRequest(FtpWebRequest request, Action operation) {
