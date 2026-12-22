@@ -158,12 +158,6 @@
 
     <script>
         (function () {
-            window.gtxI18n = window.gtxI18n || {};
-            window.gtxI18n = {
-                searchWithinResults: '@Html.Raw(HttpUtility.JavaScriptStringEncode(I18n.R("All_SearchInResults")))',
-                clickToSearchInventory: '@Html.Raw(HttpUtility.JavaScriptStringEncode(I18n.R("All_SearchInventory")))',
-            };
-
             var KEY = "gtx-theme";
             const THEMES = @Html.Raw(System.Web.Helpers.Json.Encode(themeKeys));
             const TEXTURES = @Html.Raw(System.Web.Helpers.Json.Encode(textureThemeKeys));

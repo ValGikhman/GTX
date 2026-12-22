@@ -782,6 +782,7 @@ html[data-theme-finish="solid"] #themeGroupColors .theme-swatch {
 
     .inventory-results-zone #filterTerm {
         min-height: var(--inventory-toolbar-control-height);
+        font-size: max(16px, 1rem);
     }
 
     .inventory-results-zone #inventory {

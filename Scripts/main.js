@@ -222,7 +222,7 @@
                     applyTerm(term);
                 }
             }
-        }).focus();
+        });
 
     $(document).on("click", "#btnTermSearch", function (e) {
         e.preventDefault();
@@ -238,7 +238,14 @@
     $("#filterTerm").on("input", function () {
         var searchText = $(this).val();
         applyFilterTerm(searchText);
-    }).focus();
+    });
+
+    // Let the first tap focus the field and open the software keyboard together.
+    const touchSearch = window.matchMedia("(pointer: coarse)").matches;
+    if (!touchSearch) {
+        $("#term").focus();
+        $("#filterTerm").focus();
+    }
 
     $(".filterLiked").on("click", function (event) {
         event.preventDefault();
@@ -248,65 +255,6 @@
     $("#filterLast").on("click", function () {
         applyFilterLast();
     });
-
-    const i18n = window.gtxI18n || {};
-    const filterResuls = ['🚗 ' + (i18n.searchWithinResults || 'Search within results...')];
-    const placeholders = ['🔍 ' + (i18n.clickToSearchInventory || 'Click here to search inventory...')];
-
-    let currentText = "";
-    let currentFilterText = "";
-    let currentIndex = 0;
-    let currentFilterIndex = 0;
-    let charIndex = 0;
-    let charFilterIndex = 0;
-
-    window.addEventListener("scroll", function () {
-        var filter = document.getElementById("filter-container");
-        if (window.scrollY > 100) {
-            filter.classList.add("fixed-top");
-        } else {
-            filter.classList.remove("fixed-top");
-        }
-    });
-
-    function typePlaceholder() {
-        const fullText = placeholders[currentIndex];
-
-        if (charIndex < fullText.length) {
-            currentText += fullText.charAt(charIndex);
-            $('.term').attr('placeholder', currentText);
-            charIndex++;
-            setTimeout(typePlaceholder, 80); // typing speed
-        } else {
-            setTimeout(() => {
-                currentText = '';
-                charIndex = 0;
-                currentIndex = (currentIndex + 1) % placeholders.length;
-                typePlaceholder();
-            }, 1000); // pause before next string
-        }
-    }
-
-    function typeFilterPlaceholder() {
-        const filterText = filterResuls[currentFilterIndex];
-
-        if (charFilterIndex < filterText.length) {
-            currentFilterText += filterText.charAt(charFilterIndex);
-            $('#filterTerm').attr('placeholder', currentFilterText);
-            charFilterIndex++;
-            setTimeout(typeFilterPlaceholder, 80); // typing speed
-        } else {
-            setTimeout(() => {
-                currentFilterText = '';
-                charFilterIndex = 0;
-                currentFilterIndex = (currentFilterIndex + 1) % filterResuls.length;
-                typeFilterPlaceholder();
-            }, 1000); // pause before next string
-        }
-    }
-
-    typePlaceholder();
-    typeFilterPlaceholder();
 })(jQuery);
 
 
