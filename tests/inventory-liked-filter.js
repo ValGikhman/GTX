@@ -43,6 +43,8 @@ const icon = new Node('filterLiked', ['bi-heart']); icon.parent = button;
 const last = new Node('filterLast', ['bi-journal']);
 const detailsLike = new Node('like-btn', ['bi-heart-fill']);
 const term = new Node('filterTerm');
+term.parent = documentNode;
+const countFields = ['make', 'color'].map(field => new Node('', ['inventory-check-hit'], { 'count-field': field }));
 const grid = new Node('inventory');
 const empty = new Node('', ['inventory-empty-filter']);
 const pageSize = new Node('', ['inventory-page-size-select']); pageSize.value = '20';
@@ -78,7 +80,7 @@ class Collection {
     hide() { return this.each(function () { this.style.display = 'none'; }); }
     toggle(show) { return show ? this.show() : this.hide(); }
     find(selector) { assert.equal(selector, '.liked'); return new Collection(this.nodes.flatMap(node => node.badge ? [node.badge] : [])); }
-    focus() { return this; }
+    focus() { return this.each(function () { this.focused = true; }); }
     on(events, selector, callback) {
         if (typeof selector === 'function') { callback = selector; selector = null; }
         return this.each(function () { events.split(/\s+/).forEach(event => this.handlers.push({ event: event.split('.')[0], selector, callback })); });
@@ -88,6 +90,7 @@ function $(selector) {
     if (selector === context.window) return new Collection([windowNode]);
     if (selector === context.document) return new Collection([documentNode]);
     if (selector instanceof Node) return new Collection([selector]);
+    if (selector === '.inventory-check-hit') return new Collection(countFields);
     if (selector === '#inventory > li.card' || selector === '#inventory > li' || selector === '.card') return new Collection(cards);
     return new Collection([icon, button, last, detailsLike, term, grid, empty, pageSize, pager].filter(node => matches(node, selector)));
 }
@@ -97,7 +100,7 @@ $.each = (values, callback) => { for (const [key, value] of Object.entries(value
 const cookies = new Map();
 const storage = new Map();
 const timers = [];
-let selected = {}, ranges = {}, applies = 0, toggles = 0, pagerState;
+let selected = {}, ranges = {}, applies = 0, toggles = 0, pagerState, counts;
 const context = vm.createContext({
     $, console, likedCars: [], cookieLike: 'fixtureLiked', lastCars: [], detailsNavigationStarted: false,
     Cookies: {
@@ -106,10 +109,10 @@ const context = vm.createContext({
     },
     localStorage: { setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key) },
     document: { getElementById: id => id === 'inventory' ? grid : null, querySelectorAll: selector => $(selector).get() },
-    window: { setTimeout: callback => timers.push(callback) },
+    window: { setTimeout: callback => timers.push(callback), matchMedia: query => ({ matches: query === '(pointer: coarse)' }) },
     selectedByField: () => selected, selectedRangeByField: () => ranges,
     syncInventoryRangeLabels() {}, syncInventoryModelPanel() {}, syncInventoryVisibleCount() {},
-    syncInventoryMobileFilterState() {}, updateInventoryFilterCounts() {}, scheduleInventoryCardImageRefresh() {},
+    syncInventoryMobileFilterState() {}, updateInventoryFilterCounts(values) { counts = values; }, scheduleInventoryCardImageRefresh() {},
     isInventoryDesktopLayout: () => true, syncInventoryPager: (...args) => pagerState = args,
     inventoryAllPageSize: 'all', inventoryPageSizes: [20, 40, 60, 80], inventoryDefaultPageSize: 'all',
     inventoryCurrentPage: 1, inventoryPageSizeSelector: '.inventory-page-size-select', inventoryPagerSelector: '.inventory-pager',
@@ -183,6 +186,11 @@ context.window.applyInventoryPanelFilters(); assert.deepEqual(matched(), ['E5'])
 last.classes.delete('bi-journal-album');
 context.applyFilterLiked(); assert.deepEqual(matched(), [' a-1 ', 'E5', 'F6'], 'Turning likes off must preserve the other filters');
 
+selected = { make: ['TOYOTA'], color: ['RED'] }; term.value = '';
+context.window.applyInventoryPanelFilters();
+assert.deepEqual(plain(counts), { make: { TOYOTA: 3, FORD: 1 }, color: { RED: 3, BLUE: 1 } },
+    'Each count ignores only its own selection and respects the price range');
+
 selected = {}; ranges = {}; term.value = '';
 cards = Array.from({ length: 25 }, (_, index) => card('STOCK-' + index, index % 2 ? 'none' : 'inline-flex'));
 context.likedCars = cards.slice(0, 22).map(node => node.dataset.stock);
@@ -195,17 +203,18 @@ assert.equal(pagerState[0], 22);
 
 // Use actual main and inventory bindings, including event bubbling from icon to button/document.
 const bindingsStart = mainSource.indexOf('    $("#filterTerm").on("input"');
-const bindingsEnd = mainSource.indexOf('    const i18n', bindingsStart);
+const bindingsEnd = mainSource.indexOf('})(jQuery);', bindingsStart);
 assert.ok(bindingsStart >= 0 && bindingsEnd > bindingsStart);
 vm.runInContext(mainSource.slice(bindingsStart, bindingsEnd), context);
-const delegateStart = inventorySource.indexOf('        $(document).on("input", "#filterTerm"');
+assert.ok(!term.focused, 'Touch search must wait for a tap before taking focus');
+const delegateStart = inventorySource.indexOf('        $(document).on("input change", ".inventory-range-input"');
 const delegateEnd = inventorySource.indexOf('        $(document).on("click", "#inventoryMobileFilterToggle"', delegateStart);
 assert.ok(delegateStart >= 0 && delegateEnd > delegateStart);
 vm.runInContext(inventorySource.slice(delegateStart, delegateEnd), context);
-function click(target) {
+function dispatch(target, type) {
     const event = { target, prevented: false, stopped: false, preventDefault() { this.prevented = true; }, stopPropagation() { this.stopped = true; } };
     for (let node = target; node; node = event.stopped ? null : node.parent) {
-        for (const handler of node.handlers.filter(handler => handler.event === 'click')) {
+        for (const handler of node.handlers.filter(handler => handler.event === type)) {
             if (!handler.selector) handler.callback.call(node, event);
             else for (let matchedNode = target; matchedNode && matchedNode !== node; matchedNode = matchedNode.parent)
                 if (matches(matchedNode, handler.selector)) handler.callback.call(matchedNode, event);
@@ -214,6 +223,15 @@ function click(target) {
     while (timers.length) timers.shift()();
     return event;
 }
+function click(target) { return dispatch(target, 'click'); }
+context.applyFilterTerm = context.window.applyInventoryPanelFilters;
+const beforeSearch = applies;
+term.value = 'STOCK-12';
+dispatch(term, 'input');
+assert.equal(applies, beforeSearch + 1, 'A search input event filters the inventory once');
+assert.deepEqual(matched(), ['STOCK-12']);
+term.value = '';
+dispatch(term, 'input');
 for (const target of [button, icon, button, icon]) {
     const before = { applies, toggles, active: icon.classes.has('bi-heart-fill') };
     assert.equal(click(target).prevented, true);
@@ -223,6 +241,9 @@ for (const target of [button, icon, button, icon]) {
     assert.equal(button.attributes['aria-pressed'], String(!before.active));
 }
 const toolbar = read('Views/Shared/_FilterByTerm.cshtml');
+assert.ok(toolbar.includes('placeholder="@I18n.R("All_SearchInResults")"'));
+assert.match(read('App_GlobalResources/Site.resx'), /name="All_SearchInResults"[^>]*>\s*<value>Search in results<\/value>/);
+assert.doesNotMatch(mainSource, /typeFilterPlaceholder|typePlaceholder/);
 assert.match(toolbar, /<button\b(?=[^>]*\bclass="filterLiked\b)(?=[^>]*\btype="button")(?=[^>]*\baria-pressed="false")[^>]*>/);
 
 // A back/forward restoration reloads the fixture cookie and reapplies only changed, active likes.

@@ -542,6 +542,8 @@ function calculateMonthlyPayment(P, rate, month) {
     }
 
     function inventoryTermMatches($vehicle, filter) {
+        if (!filter) return true;
+
         if (window.gtxInventorySearch) {
             return window.gtxInventorySearch.vehicleMatches({
                 stock: $vehicle.data("stock"),
@@ -587,11 +589,11 @@ function calculateMonthlyPayment(P, rate, month) {
         ].join(" "), splitInventoryTerms(filter));
     }
 
-    function inventoryCheckboxMatches($vehicle, selected) {
+    function inventoryCheckboxMatches($vehicle, selected, ignoredField) {
         var matched = true;
 
         $.each(selected, function (field, values) {
-            if (!values.length) return;
+            if (field === ignoredField || !values.length) return;
 
             var vehicleValue = normalizeInventoryValue($vehicle.data(field));
             if ($.inArray(vehicleValue, values) === -1) {
@@ -659,27 +661,12 @@ function calculateMonthlyPayment(P, rate, month) {
         $("[data-bs-target='#invFilterModels'] .inventory-filter-panel-count").text(visibleModels);
     }
 
-    function updateInventoryFilterCounts(selected, filter, ranges) {
+    function updateInventoryFilterCounts(counts) {
         $(".inventory-check-hit").each(function () {
             var $count = $(this);
             var field = $count.data("count-field");
             var value = normalizeInventoryValue($count.data("count-value"));
-            var count = 0;
-
-            $("#inventory > li.card").each(function () {
-                var $vehicle = $(this);
-                var scopedSelected = $.extend(true, {}, selected);
-                delete scopedSelected[field];
-
-                if (normalizeInventoryValue($vehicle.data(field)) === value &&
-                    inventoryCheckboxMatches($vehicle, scopedSelected) &&
-                    inventoryRangeMatches($vehicle, ranges) &&
-                    inventoryTermMatches($vehicle, filter) &&
-                    inventoryLikedMatches($vehicle) &&
-                    inventoryLastMatches($vehicle)) {
-                    count++;
-                }
-            });
+            var count = counts[field][value] || 0;
 
             var $row = $count.closest(".inventory-check-row");
             var isChecked = $row.find(".inventory-filter-check").is(":checked");
@@ -1130,16 +1117,30 @@ function calculateMonthlyPayment(P, rate, month) {
         syncInventoryModelPanel(selected);
         selected = selectedByField();
 
+        var counts = Object.create(null);
+        $(".inventory-check-hit").each(function () {
+            var field = $(this).data("count-field");
+            if (!counts[field]) counts[field] = Object.create(null);
+        });
+
         $("#inventory > li.card").each(function () {
             var $vehicle = $(this);
-            var isMatch = inventoryCheckboxMatches($vehicle, selected) &&
-                inventoryRangeMatches($vehicle, ranges) &&
+            var eligible = inventoryRangeMatches($vehicle, ranges) &&
                 inventoryTermMatches($vehicle, filter) &&
                 inventoryLikedMatches($vehicle) &&
                 inventoryLastMatches($vehicle);
+            var isMatch = eligible && inventoryCheckboxMatches($vehicle, selected);
+
+            // Each count honors the other checkbox fields but ignores its own selection.
+            if (eligible) {
+                $.each(counts, function (field, values) {
+                    if (!isMatch && !inventoryCheckboxMatches($vehicle, selected, field)) return;
+                    var value = normalizeInventoryValue($vehicle.data(field));
+                    values[value] = (values[value] || 0) + 1;
+                });
+            }
 
             $vehicle.attr("data-inventory-filter-match", isMatch ? "1" : "0");
-            $vehicle.toggle(isMatch);
             if (isMatch) visibleCount++;
         });
 
@@ -1147,7 +1148,7 @@ function calculateMonthlyPayment(P, rate, month) {
         syncInventoryMobileFilterState(visibleCount, selected, ranges, filter);
         $(".inventory-empty-filter").toggle(visibleCount === 0);
 
-        updateInventoryFilterCounts(selected, filter, ranges);
+        updateInventoryFilterCounts(counts);
         applyInventoryPagination({ resetPage: true });
     };
 
@@ -1188,10 +1189,6 @@ function calculateMonthlyPayment(P, rate, month) {
 
             syncInventoryRangeLabels();
             window.applyInventoryPanelFilters();
-        });
-
-        $(document).on("input", "#filterTerm", function () {
-            window.setTimeout(window.applyInventoryPanelFilters, 0);
         });
 
         $(document).on("click", "#filterLast", function () {
