@@ -3,25 +3,20 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net;
-using System.Net.Cache;
 using System.Security.Authentication;
 using System.Text.RegularExpressions;
 using System.Threading;
 
 namespace GTX.Common {
     internal enum InventoryDeliveryResult {
-        AlreadyPublished,
         Published,
-        PublishedNotVerified,
         UploadFailed,
-        PublicationUnconfirmed,
-        PublishedFileMismatch
+        PublicationUnconfirmed
     }
 
     internal sealed class InventoryExportDelivery {
         private const int TransferTimeoutMilliseconds = 20000;
-        private const int ConfirmationTimeoutMilliseconds = 5000;
-        private const int VerificationRetryDelayMilliseconds = 1000;
+        private const int CleanupTimeoutMilliseconds = 5000;
         private readonly Uri feedUrl;
         private readonly NetworkCredential credentials;
 
@@ -67,11 +62,6 @@ namespace GTX.Common {
             var targetUrl = feedUrl.AbsolutePath.EndsWith("/", StringComparison.Ordinal)
                 ? new Uri(feedUrl, Uri.EscapeDataString(fileName))
                 : feedUrl;
-            reportProgress?.Invoke("Checking the published inventory file...");
-            if (TryReadPublishedFile(targetUrl, content, ConfirmationTimeoutMilliseconds)?.Matches == true) {
-                return InventoryDeliveryResult.AlreadyPublished;
-            }
-
             // Keep partial transfers away from the filename the provider imports.
             var stagingUrl = new Uri(targetUrl, "inventory-" + Guid.NewGuid().ToString("N") + ".tmp");
             var uploadAttempted = false;
@@ -88,7 +78,7 @@ namespace GTX.Common {
                     using (upload.GetResponse()) { }
                 });
 
-                // Rename after the server acknowledges the upload. Verify at the published path.
+                // Publish only after the server acknowledges the completed upload.
                 var rename = CreateRequest(stagingUrl, WebRequestMethods.Ftp.Rename);
                 rename.RenameTo = Uri.UnescapeDataString(targetUrl.Segments.Last());
                 failure = InventoryDeliveryResult.PublicationUnconfirmed;
@@ -102,32 +92,16 @@ namespace GTX.Common {
                     failure, ex.GetType().Name, webError?.Status, ftpStatus);
                 webError?.Response?.Dispose();
 
-                // A lost rename reply can follow a successful publish. Verify the result without repeating the rename.
-                var published = false;
-                if (failure == InventoryDeliveryResult.PublicationUnconfirmed) {
-                    reportProgress?.Invoke("Checking whether " + fileName + " was published...");
-                    published = TryReadPublishedFile(targetUrl, content, ConfirmationTimeoutMilliseconds)?.Matches == true;
-                }
                 if (uploadAttempted) RemoveStagedFile(stagingUrl);
-                return published ? InventoryDeliveryResult.Published : failure;
+                return failure;
             }
 
-            reportProgress?.Invoke("Verifying the published inventory file...");
-            var readback = VerifyPublishedFile(targetUrl, content);
-            if (readback?.Matches == true) return InventoryDeliveryResult.Published;
-            if (readback.HasValue) {
-                Trace.TraceWarning("The published inventory file differs from the generated CSV. Expected bytes: {0}. Retrieved bytes: {1}.",
-                    content.LongLength, readback.Value.BytesRead);
-                return InventoryDeliveryResult.PublishedFileMismatch;
-            }
-
-            Trace.TraceWarning("The provider confirmed publication. Inventory readback was unavailable.");
-            return InventoryDeliveryResult.PublishedNotVerified;
+            return InventoryDeliveryResult.Published;
         }
 
         private void RemoveStagedFile(Uri url) {
             try {
-                var delete = CreateRequest(url, WebRequestMethods.Ftp.DeleteFile, ConfirmationTimeoutMilliseconds);
+                var delete = CreateRequest(url, WebRequestMethods.Ftp.DeleteFile, CleanupTimeoutMilliseconds);
                 RunRequest(delete, () => { using (delete.GetResponse()) { } });
             }
             catch (Exception ex) when (ex is WebException || ex is IOException || ex is AuthenticationException) {
@@ -136,54 +110,8 @@ namespace GTX.Common {
             }
         }
 
-        private (bool Matches, long BytesRead)? VerifyPublishedFile(Uri url, byte[] content) {
-            var firstReadback = TryReadPublishedFile(url, content, TransferTimeoutMilliseconds);
-            if (firstReadback?.Matches == true) return firstReadback;
-
-            // Give the provider time to return the new file. Retain evidence of a completed read if the retry is unavailable.
-            Thread.Sleep(VerificationRetryDelayMilliseconds);
-            return TryReadPublishedFile(url, content, ConfirmationTimeoutMilliseconds) ?? firstReadback;
-        }
-
-        private (bool Matches, long BytesRead)? TryReadPublishedFile(Uri url, byte[] content, int timeout) {
-            try {
-                var download = CreateRequest(url, WebRequestMethods.Ftp.DownloadFile, timeout);
-                download.CachePolicy = new RequestCachePolicy(RequestCacheLevel.BypassCache);
-                var readback = (Matches: false, BytesRead: 0L);
-                RunRequest(download, () => {
-                    using (var response = download.GetResponse())
-                    using (var stream = response.GetResponseStream()) {
-                        readback = CompareContent(stream, content);
-                    }
-                });
-                return readback;
-            }
-            catch (Exception ex) when (ex is WebException || ex is IOException || ex is AuthenticationException) {
-                var webError = ex as WebException;
-                var ftpResponse = webError?.Response as FtpWebResponse;
-                Trace.TraceInformation("Published inventory readback was unavailable. Error type: {0}. Network status: {1}. FTP status: {2}.",
-                    ex.GetType().Name, webError?.Status, ftpResponse?.StatusCode);
-                webError?.Response?.Dispose();
-                return null;
-            }
-        }
-
-        private static (bool Matches, long BytesRead) CompareContent(Stream stream, byte[] content) {
-            var buffer = new byte[8192];
-            long offset = 0;
-            var matches = true;
-            int count;
-            // Read through the end so an outdated file doesn't abort the provider's transfer before the upload starts.
-            while ((count = stream.Read(buffer, 0, buffer.Length)) > 0) {
-                if (matches && (offset + count > content.Length || !buffer.AsSpan(0, count).SequenceEqual(content.AsSpan((int)offset, count))))
-                    matches = false;
-                offset += count;
-            }
-            return (matches && offset == content.Length, offset);
-        }
-
         private static void RunRequest(FtpWebRequest request, Action operation) {
-            // FtpWebRequest.Timeout alone does not bound the complete upload or download stream.
+            // FtpWebRequest.Timeout alone does not bound the complete upload stream.
             using (var deadline = new CancellationTokenSource(request.Timeout))
             using (deadline.Token.Register(() => {
                 try { request.Abort(); }

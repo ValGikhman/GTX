@@ -151,7 +151,7 @@ $receiptMessage = $receiptType.GetProperty('Message', $receiptFlags)
 $senderType = $jobStart.GetParameters()[4].ParameterType
 $provider = [GTX.Common.InventoryExportProvider]::AutoRaptor
 $otherProvider = [Enum]::ToObject([GTX.Common.InventoryExportProvider], 999)
-$expectedReceipt = $receiptConstructor.Invoke([object[]]@($true, 'Fixture delivery verified.', $false))
+$expectedReceipt = $receiptConstructor.Invoke([object[]]@($true, 'Fixture delivery accepted.'))
 $sendState = [pscustomobject]@{ Calls = 0; FirstStep = $null; AfterCacheClear = $null }
 $successfulSend = [Management.Automation.LanguagePrimitives]::ConvertTo({
     param([Action[string]]$reportProgress)

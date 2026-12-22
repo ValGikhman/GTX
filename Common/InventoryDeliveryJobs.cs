@@ -6,15 +6,13 @@ using System.Threading;
 
 namespace GTX.Common {
     internal sealed class InventoryDeliveryReceipt {
-        internal InventoryDeliveryReceipt(bool success, string message, bool verificationWarning = false) {
+        internal InventoryDeliveryReceipt(bool success, string message) {
             Success = success;
             Message = message;
-            VerificationWarning = verificationWarning;
         }
 
         internal bool Success { get; }
         internal string Message { get; }
-        internal bool VerificationWarning { get; }
     }
 
     internal static class InventoryDeliveryJobs {
