@@ -109,7 +109,14 @@ const context = vm.createContext({
     },
     localStorage: { setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key) },
     document: { getElementById: id => id === 'inventory' ? grid : null, querySelectorAll: selector => $(selector).get() },
-    window: { setTimeout: callback => timers.push(callback), matchMedia: query => ({ matches: query === '(pointer: coarse)' }) },
+    window: {
+        setTimeout(callback) { timers.push(callback); return callback; },
+        clearTimeout(callback) {
+            const index = timers.indexOf(callback);
+            if (index >= 0) timers.splice(index, 1);
+        },
+        matchMedia: query => ({ matches: query === '(pointer: coarse)' || query === '(max-width: 991.98px)' })
+    },
     selectedByField: () => selected, selectedRangeByField: () => ranges,
     syncInventoryRangeLabels() {}, syncInventoryModelPanel() {}, syncInventoryVisibleCount() {},
     syncInventoryMobileFilterState() {}, updateInventoryFilterCounts(values) { counts = values; }, scheduleInventoryCardImageRefresh() {},
@@ -123,7 +130,7 @@ for (const name of ['parseCarCookie', 'saveCarCookie', 'loadLikedCars', 'saveLik
 for (const name of ['applyFilterLiked', 'normalizeInventoryValue', 'parseInventoryNumber', 'splitInventoryTerms',
     'inventoryContainsAllTerms', 'inventoryTermMatches', 'inventoryCheckboxMatches', 'inventoryRangeMatches',
     'inventoryLikedMatches', 'inventoryLastMatches', 'isInventoryCardMatched', 'inventoryMatchedCards',
-    'inventoryMatchedStocks', 'syncInventoryMatchedStocks', 'isInventoryAllPageSize', 'validInventoryPageSize',
+    'inventoryMatchedStocks', 'syncInventoryMatchedStocks', 'isInventoryTouchLayout', 'isInventoryAllPageSize', 'validInventoryPageSize',
     'inventoryPageSize', 'inventoryTotalPages', 'isInventoryPagingEnabled', 'applyInventoryPagination'])
     vm.runInContext(actualFunction(inventorySource, name), context);
 const panelStart = inventorySource.indexOf('window.applyInventoryPanelFilters = function');
@@ -202,7 +209,7 @@ assert.equal(matched().length, 22, 'Details navigation must retain every matchin
 assert.equal(pagerState[0], 22);
 
 // Use actual main and inventory bindings, including event bubbling from icon to button/document.
-const bindingsStart = mainSource.indexOf('    $("#filterTerm").on("input"');
+const bindingsStart = mainSource.indexOf('    const touchSearch =');
 const bindingsEnd = mainSource.indexOf('})(jQuery);', bindingsStart);
 assert.ok(bindingsStart >= 0 && bindingsEnd > bindingsStart);
 vm.runInContext(mainSource.slice(bindingsStart, bindingsEnd), context);
@@ -211,8 +218,8 @@ const delegateStart = inventorySource.indexOf('        $(document).on("input cha
 const delegateEnd = inventorySource.indexOf('        $(document).on("click", "#inventoryMobileFilterToggle"', delegateStart);
 assert.ok(delegateStart >= 0 && delegateEnd > delegateStart);
 vm.runInContext(inventorySource.slice(delegateStart, delegateEnd), context);
-function dispatch(target, type) {
-    const event = { target, prevented: false, stopped: false, preventDefault() { this.prevented = true; }, stopPropagation() { this.stopped = true; } };
+function dispatch(target, type, originalEvent) {
+    const event = { target, type, originalEvent, prevented: false, stopped: false, preventDefault() { this.prevented = true; }, stopPropagation() { this.stopped = true; } };
     for (let node = target; node; node = event.stopped ? null : node.parent) {
         for (const handler of node.handlers.filter(handler => handler.event === type)) {
             if (!handler.selector) handler.callback.call(node, event);
@@ -220,18 +227,39 @@ function dispatch(target, type) {
                 if (matches(matchedNode, handler.selector)) handler.callback.call(matchedNode, event);
         }
     }
-    while (timers.length) timers.shift()();
     return event;
 }
-function click(target) { return dispatch(target, 'click'); }
+function flushTimers() { while (timers.length) timers.shift()(); }
+function click(target) {
+    const event = dispatch(target, 'click');
+    flushTimers();
+    return event;
+}
 context.applyFilterTerm = context.window.applyInventoryPanelFilters;
 const beforeSearch = applies;
-term.value = 'STOCK-12';
-dispatch(term, 'input');
-assert.equal(applies, beforeSearch + 1, 'A search input event filters the inventory once');
+for (const value of ['STOCK-1', 'STOCK-12', 'STOCK-123', 'STOCK-12']) {
+    term.value = value;
+    dispatch(term, 'input');
+}
+assert.equal(applies, beforeSearch, 'Typing and backspacing must not render cards synchronously');
+assert.equal(timers.length, 1);
+flushTimers();
+assert.equal(applies, beforeSearch + 1, 'Only the final search term should render');
 assert.deepEqual(matched(), ['STOCK-12']);
-term.value = '';
+term.value = 'STOCK-13';
+dispatch(term, 'input', { isComposing: true });
+assert.equal(timers.length, 0);
+dispatch(term, 'compositionend');
+flushTimers();
+assert.deepEqual(matched(), ['STOCK-13']);
+term.value = 'STOCK-14';
 dispatch(term, 'input');
+term.value = '';
+flushTimers();
+assert.equal(applies, beforeSearch + 2, 'Reset invalidates a pending search');
+dispatch(term, 'input');
+flushTimers();
+assert.equal(matched().length, 22);
 for (const target of [button, icon, button, icon]) {
     const before = { applies, toggles, active: icon.classes.has('bi-heart-fill') };
     assert.equal(click(target).prevented, true);

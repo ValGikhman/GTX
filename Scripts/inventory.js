@@ -355,6 +355,8 @@ function calculateMonthlyPayment(P, rate, month) {
 
     function initInventoryCardImages() {
         refreshInventoryCardImagesNow();
+        // Native lazy loading needs no image scans when the keyboard opens or the list scrolls.
+        if (isInventoryTouchLayout() && !document.querySelector("#inventory .gtx-img[data-src]")) return;
 
         $("#inventory")
             .off("scroll.inventoryImages")
@@ -832,9 +834,16 @@ function calculateMonthlyPayment(P, rate, month) {
         }
 
         if (!pagingEnabled) {
+            var touchLayout = isInventoryTouchLayout();
             $allItems.each(function () {
                 var $vehicle = $(this);
-                $vehicle.toggle(isInventoryCardMatched($vehicle));
+                var matched = isInventoryCardMatched($vehicle);
+                if (touchLayout) {
+                    // Avoid a computed style read for each card restored by backspace.
+                    this.style.display = matched ? "" : "none";
+                } else {
+                    $vehicle.toggle(matched);
+                }
             });
             inventoryCurrentPage = Math.min(inventoryCurrentPage, totalPages);
             syncInventoryPager(totalCount, pageSize, totalPages, 0, totalCount);
@@ -907,7 +916,11 @@ function calculateMonthlyPayment(P, rate, month) {
             applyInventoryPagination({ scrollToTop: true });
         });
 
+        var wasTouchLayout = isInventoryTouchLayout();
         $(window).off("resize.inventoryPagination").on("resize.inventoryPagination", function () {
+            // Opening the software keyboard changes height without changing paging mode.
+            if (wasTouchLayout && isInventoryTouchLayout()) return;
+            wasTouchLayout = isInventoryTouchLayout();
             window.clearTimeout(inventoryPaginationResizeTimer);
             inventoryPaginationResizeTimer = window.setTimeout(function () {
                 applyInventoryPagination();
@@ -1011,6 +1024,10 @@ function calculateMonthlyPayment(P, rate, month) {
 
     function isInventoryDesktopLayout() {
         return !window.matchMedia || window.matchMedia("(min-width: 992px)").matches;
+    }
+
+    function isInventoryTouchLayout() {
+        return !isInventoryDesktopLayout() && window.matchMedia("(pointer: coarse)").matches;
     }
 
     function syncInventorySplitForViewport($split) {

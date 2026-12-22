@@ -235,13 +235,33 @@
     });
 
 
-    $("#filterTerm").on("input", function () {
-        var searchText = $(this).val();
-        applyFilterTerm(searchText);
+    const touchSearch = window.matchMedia("(pointer: coarse)").matches;
+    const mobileSearch = touchSearch && window.matchMedia("(max-width: 991.98px)").matches;
+    let searchTimer;
+    if (mobileSearch) {
+        $("#filterTerm").attr("autocomplete", "off").attr("autocorrect", "off")
+            .attr("autocapitalize", "none").attr("spellcheck", "false");
+    }
+
+    $("#filterTerm").on(mobileSearch ? "input compositionend" : "input", function (event) {
+        const input = this;
+        const term = input.value;
+        if (!mobileSearch) {
+            applyFilterTerm(term);
+            return;
+        }
+
+        // Keep typing and repeated backspaces independent of inventory rendering.
+        window.clearTimeout(searchTimer);
+        if (event.type === "input" && event.originalEvent && event.originalEvent.isComposing) return;
+        searchTimer = window.setTimeout(function () {
+            if (input.value === term && !window.inventoryAllNavigationPending) {
+                applyFilterTerm(term);
+            }
+        }, 180);
     });
 
     // Let the first tap focus the field and open the software keyboard together.
-    const touchSearch = window.matchMedia("(pointer: coarse)").matches;
     if (!touchSearch) {
         $("#term").focus();
         $("#filterTerm").focus();
