@@ -814,7 +814,16 @@
         @Html.Partial("_ChatBot")
     }
 
-    @Scripts.Render("~/scripts/jquery")
+    @if (BundleTable.EnableOptimizations)
+    {
+        @Scripts.Render("~/scripts/jquery")
+    }
+    else
+    {
+        // Individual script URLs lack the version that MVC adds to optimized bundles.
+        var mainVersion = System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/main.js")).Ticks;
+        @Scripts.RenderFormat("<script src=\"{0}?v=" + mainVersion + "\"></script>", "~/scripts/jquery")
+    }
     @if (needsAdminGrid)
     {
         if (System.Web.Optimization.BundleTable.EnableOptimizations)
