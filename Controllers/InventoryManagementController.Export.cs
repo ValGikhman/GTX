@@ -138,21 +138,14 @@ namespace GTX.Controllers {
         private JsonResult DeliveryStatus(InventoryDeliveryReceipt receipt, string step = null) {
             return receipt == null
                 ? Json(new { pending = true, message = step })
-                : Json(new { pending = false, success = receipt.Success, message = receipt.Message, verificationWarning = receipt.VerificationWarning });
+                : Json(new { pending = false, success = receipt.Success, message = receipt.Message });
         }
 
         private static InventoryDeliveryReceipt DeliverInventory(InventoryExportDelivery delivery, byte[] content, string fileName, string providerName, Action<string> reportProgress) {
             switch (delivery.Send(content, fileName, reportProgress)) {
-                case InventoryDeliveryResult.AlreadyPublished:
-                    return new InventoryDeliveryReceipt(true, string.Format(CultureInfo.InvariantCulture,
-                        "{0} is already current at {1} and verified ({2:N0} bytes).", fileName, providerName, content.LongLength));
                 case InventoryDeliveryResult.Published:
                     return new InventoryDeliveryReceipt(true, string.Format(CultureInfo.InvariantCulture,
-                        "{0} sent to {1} and verified ({2:N0} bytes).", fileName, providerName, content.LongLength));
-                case InventoryDeliveryResult.PublishedNotVerified:
-                    return new InventoryDeliveryReceipt(true, providerName + " accepted " + fileName + ". GTX could not retrieve it for verification.", verificationWarning: true);
-                case InventoryDeliveryResult.PublishedFileMismatch:
-                    return new InventoryDeliveryReceipt(true, providerName + " accepted " + fileName + ". The file GTX read back differs from the export.", verificationWarning: true);
+                        "{0} accepted {1} ({2:N0} bytes).", providerName, fileName, content.LongLength));
                 case InventoryDeliveryResult.UploadFailed:
                     return new InventoryDeliveryReceipt(false, "The temporary upload to " + providerName + " failed. Check the provider connection and feed permissions.");
                 default:
