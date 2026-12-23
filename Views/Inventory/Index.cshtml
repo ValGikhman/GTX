@@ -1176,6 +1176,9 @@
             button.remove();
             observer.observe(card);
         });
+
+        // Register financing placeholders before detaching the later batches.
+        window.prepareMobileInventory();
     })();
 </script>
 <script src="https://digital-retail.autodriven.com/loader.js" charset="utf-8" data-page-type="SRP" data-inventory-type="USED"></script>
@@ -1304,7 +1307,7 @@
         }
 
         function comparisonVehicleTitle(stock) {
-            const $card = $("#inventory .card").filter(function () {
+            const $card = window.getInventoryCards().filter(function () {
                 return String($(this).data("stock") || "").toUpperCase() === stock;
             }).first();
             const yearMake = $.trim($card.find(".gtx-title").first().text());
@@ -1313,7 +1316,7 @@
         }
 
         function renderComparisonSelection() {
-            $("#inventory .gtx-compare-toggle").each(function () {
+            window.getInventoryCards().find(".gtx-compare-toggle").each(function () {
                 const stock = String($(this).data("stock") || "").toUpperCase();
                 const selected = comparisonStocks.indexOf(stock) !== -1;
                 $(this)
@@ -1429,7 +1432,7 @@
             }
         });
 
-        $(".no-click").on("click", function (e) {
+        window.getInventoryCards().find(".no-click").on("click", function (e) {
             e.stopPropagation();
         });
 
@@ -1466,7 +1469,7 @@
     })
 
     function refreshCarLikes() {
-        $(".card").each(function () {
+        window.getInventoryCards().each(function () {
             var stock = $(this).data("stock");
             if (isCarLiked(stock)) {
                 $(this).find(".liked").show();
@@ -1484,7 +1487,7 @@
 
         if (!field) return; // Do nothing if no field selected
 
-        var $items = $container.find('.card').get();
+        var $items = window.getInventoryCards();
         var $bottomPaging = $container.find('.inventory-bottom-paging');
         var isTextField = (field === 'make' || field === 'color');
         var collator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
@@ -1507,7 +1510,7 @@
             }
         });
 
-        $container.append($items);
+        $container.append($items.filter(function () { return this.parentNode === $container[0]; }));
         $container.append($bottomPaging);
 
         if (window.refreshInventoryPagination) {

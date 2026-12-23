@@ -91,7 +91,7 @@ function $(selector) {
     if (selector === context.document) return new Collection([documentNode]);
     if (selector instanceof Node) return new Collection([selector]);
     if (selector === '.inventory-check-hit') return new Collection(countFields);
-    if (selector === '#inventory > li.card' || selector === '#inventory > li' || selector === '.card') return new Collection(cards);
+    if (selector === '#inventory > li.card' || selector === '#inventory > li' || selector === '.card') return new Collection(cards.slice());
     return new Collection([icon, button, last, detailsLike, term, grid, empty, pageSize, pager].filter(node => matches(node, selector)));
 }
 $.trim = value => String(value).trim();
@@ -125,6 +125,10 @@ const context = vm.createContext({
     inventoryCurrentPage: 1, inventoryPageSizeSelector: '.inventory-page-size-select', inventoryPagerSelector: '.inventory-pager',
     isCarLast: stock => context.lastCars.includes(stock), loadLastCars() {}, hideSpinner() {}
 });
+const mobileStart = inventorySource.indexOf('var mobileInventory = null;');
+const mobileEnd = inventorySource.indexOf('function isInventoryCardMatched(', mobileStart);
+assert.ok(mobileStart >= 0 && mobileEnd > mobileStart);
+vm.runInContext(inventorySource.slice(mobileStart, mobileEnd), context);
 for (const name of ['parseCarCookie', 'saveCarCookie', 'loadLikedCars', 'saveLikedCars', 'isCarLiked', 'updateLiked', 'updateFilterLiked'])
     vm.runInContext(actualFunction(mainSource, name), context);
 for (const name of ['applyFilterLiked', 'normalizeInventoryValue', 'parseInventoryNumber', 'splitInventoryTerms',
@@ -363,4 +367,58 @@ assert.equal(detailsLike.classes.has('bi-heart-fill'), true);
 assert.equal(context.stock, rawStock);
 assert.equal(cookies.get('fixtureLiked'), 'OTHER|ABC-1');
 
-console.log('PASS inventory liked filter: badge-independent cookie membership, numeric/zero stock normalization, legacy/panel intersections, pagination/matched stocks, single button/icon toggles, restored-page state, and Details likes without changing the navigation stock');
+// The selector returns only mounted nodes. Filtering must still see the complete catalog.
+const catalog = Array.from({ length: 29 }, (_, i) => card('VIN-' + i, null));
+cards = catalog.slice();
+const footer = new Node('footer');
+let notify, observed;
+context.window.IntersectionObserver = context.IntersectionObserver = class {
+    constructor(callback, options) { assert.equal(options.root, grid); notify = callback; }
+    observe(node) { observed = node; }
+    disconnect() { observed = null; }
+};
+context.document.createDocumentFragment = () => ({ children: [], appendChild(node) { this.children.push(node); } });
+grid.querySelector = () => footer;
+grid.querySelectorAll = () => cards.slice();
+Object.defineProperty(grid, 'firstElementChild', { get: () => cards[0] || footer });
+for (const node of catalog) {
+    node.remove = () => { if (cards.includes(node)) cards.splice(cards.indexOf(node), 1); };
+    Object.defineProperty(node, 'nextElementSibling', { get: () => cards[cards.indexOf(node) + 1] || footer });
+}
+grid.insertBefore = (item, next) => {
+    const items = item.children || [item];
+    items.forEach(node => node.remove());
+    cards.splice(next === footer ? cards.length : cards.indexOf(next), 0, ...items);
+};
+context.isInventoryDesktopLayout = () => false;
+active(false);
+term.value = '';
+context.window.prepareMobileInventory();
+context.window.applyInventoryPanelFilters();
+assert.deepEqual(cards, catalog.slice(0, 12));
+assert.equal(matched().length, 29, 'Details navigation retains even the unmounted matches');
+const previousTarget = observed;
+notify([{ target: observed, isIntersecting: true }]);
+assert.deepEqual(cards, catalog.slice(0, 24));
+notify([{ target: previousTarget, isIntersecting: true }]);
+assert.equal(cards.length, 24, 'Ignore stale observer notifications');
+term.value = 'VIN-28';
+context.window.applyInventoryPanelFilters();
+assert.deepEqual(cards, [catalog[28]]);
+assert.equal(observed, null);
+term.value = 'no match';
+context.window.applyInventoryPanelFilters();
+assert.equal(cards.length, 0);
+term.value = '';
+context.window.applyInventoryPanelFilters();
+assert.equal(cards.length, 12);
+notify([{ target: observed, isIntersecting: true }]);
+notify([{ target: observed, isIntersecting: true }]);
+assert.deepEqual(cards, catalog);
+assert.equal(observed, null);
+context.window.applyInventoryPanelFilters();
+context.isInventoryDesktopLayout = () => true;
+context.applyInventoryPagination();
+assert.deepEqual(cards, catalog, 'Desktop restores the full inventory in order');
+
+console.log('PASS inventory likes, filters, mobile batches, matched stocks, pagination and Details navigation');
