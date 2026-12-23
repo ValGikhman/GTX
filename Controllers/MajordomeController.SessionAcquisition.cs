@@ -13,13 +13,14 @@ namespace GTX.Controllers
     {
         [HttpGet]
         public async Task<ActionResult> SessionAcquisition(string startDate, string endDate, string trafficChannel = null,
-            string browser = null, string deviceType = null)
+            string browser = null, string deviceType = null, string country = null)
         {
             ViewBag.Title = "Session Acquisition";
             Response.Cache.SetNoStore();
 
             browser = string.IsNullOrWhiteSpace(browser) ? null : browser.Trim();
-            var filtered = trafficChannel != null || browser != null || deviceType != null;
+            country = string.IsNullOrWhiteSpace(country) ? null : country.Trim();
+            var filtered = trafficChannel != null || browser != null || deviceType != null || country != null;
             var today = DateTime.UtcNow.Date;
             var hasEnd = TryReadAcquisitionDate(endDate, today, out var end);
             var hasStart = TryReadAcquisitionDate(startDate, today.AddDays(-29), out var start);
@@ -37,11 +38,11 @@ namespace GTX.Controllers
             }
             if (trafficChannel != null && trafficChannel != "google_ads" && trafficChannel != "meta" && trafficChannel != "other")
                 return new HttpStatusCodeResult(400);
-            if (!ValidAcquisitionFacets(browser, deviceType)) return new HttpStatusCodeResult(400);
+            if (!ValidAcquisitionFacets(browser, deviceType, country)) return new HttpStatusCodeResult(400);
 
             try
             {
-                var report = await new SessionAcquisitionReportStore().GetAsync(start, end, trafficChannel, browser, deviceType);
+                var report = await new SessionAcquisitionReportStore().GetAsync(start, end, trafficChannel, browser, deviceType, country);
                 if (filtered) return PartialView("_SessionAcquisitionRows", report);
                 return View(report);
             }
@@ -59,17 +60,18 @@ namespace GTX.Controllers
 
         [HttpGet, RequireAdminRole(RequireMajordome = true)]
         public async Task<ActionResult> SessionAcquisitionDetails(Guid? eventId, int page = 1,
-            string browser = null, string deviceType = null)
+            string browser = null, string deviceType = null, string country = null)
         {
             Response.Cache.SetNoStore();
             browser = string.IsNullOrWhiteSpace(browser) ? null : browser.Trim();
+            country = string.IsNullOrWhiteSpace(country) ? null : country.Trim();
             if (!ModelState.IsValid || !eventId.HasValue || eventId.Value == Guid.Empty || page < 1 ||
-                !ValidAcquisitionFacets(browser, deviceType))
+                !ValidAcquisitionFacets(browser, deviceType, country))
                 return new HttpStatusCodeResult(400);
 
             try
             {
-                var details = await new SessionAcquisitionReportStore().GetDetailsAsync(eventId.Value, page, browser, deviceType);
+                var details = await new SessionAcquisitionReportStore().GetDetailsAsync(eventId.Value, page, browser, deviceType, country);
                 if (details == null) return HttpNotFound();
                 return PartialView("_SessionAcquisitionDetails", details);
             }
@@ -81,9 +83,10 @@ namespace GTX.Controllers
             }
         }
 
-        private static bool ValidAcquisitionFacets(string browser, string deviceType)
+        private static bool ValidAcquisitionFacets(string browser, string deviceType, string country)
         {
-            return (browser == null || browser.Length <= 64) && (deviceType == null || deviceType == "Mobile" ||
+            return (browser == null || browser.Length <= 64) && (country == null || country.Length <= 128) &&
+                (deviceType == null || deviceType == "Mobile" ||
                 deviceType == "Desktop" || deviceType == "Tablet" || deviceType == "Unknown");
         }
 

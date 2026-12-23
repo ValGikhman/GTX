@@ -26,6 +26,11 @@
         {
             Key = "deviceType", Title = "Device",
             Json = JsonConvert.SerializeObject(Model.DeviceTotals.Select(total => new { label = total.Label, sessions = total.Sessions }), jsonSettings)
+        },
+        new
+        {
+            Key = "country", Title = "Country",
+            Json = JsonConvert.SerializeObject(Model.CountryTotals.Select(total => new { label = total.Label, sessions = total.Sessions }), jsonSettings)
         }
     };
     var chartTypes = new[]

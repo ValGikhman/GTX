@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Data.SqlClient;
+using System.Linq;
 using System.Threading.Tasks;
 using GTX.Models;
 using Services;
@@ -12,6 +13,22 @@ namespace GTX.Common
     {
         private const int RowLimit = 500;
         private const int DetailPageSize = 20;
+        private const string UnknownCountry = "Unknown";
+        private const string DatePredicate = "visit.StartedUtc >= @startDate AND visit.StartedUtc < @endDateExclusive";
+        private const string CountryPredicate = @"
+    AND ((@includeMissingCountryIp = 1 AND visit.ClientIp IS NULL) OR EXISTS (
+        SELECT 1 FROM #SessionCountryMatch AS countryMatch WHERE countryMatch.ClientIp = visit.ClientIp
+    ))";
+        private const string DetailAnchorSql = @"WITH Anchor AS (
+    SELECT CONVERT(date, StartedUtc) AS DateUtc, TrafficChannel, [Source], LandingPath, LandingStock
+    FROM dbo.SessionAcquisition
+    WHERE EventId = @eventId
+)";
+        private const string DetailPredicate = @"visit.StartedUtc >= anchor.DateUtc
+    AND visit.StartedUtc < DATEADD(day, 1, anchor.DateUtc)
+    AND visit.TrafficChannel = anchor.TrafficChannel AND visit.[Source] = anchor.[Source]
+    AND visit.LandingPath = anchor.LandingPath
+    AND (visit.LandingStock = anchor.LandingStock OR (visit.LandingStock IS NULL AND anchor.LandingStock IS NULL))";
         private const string FacetValuesSql = @"
 CROSS APPLY (VALUES (
     COALESCE(NULLIF(LTRIM(RTRIM(visit.Browser)), N''), N'Unknown'),
@@ -24,9 +41,9 @@ CROSS APPLY (VALUES (
 )) AS facet(Browser, DeviceType)";
 
         internal async Task<SessionAcquisitionReportModel> GetAsync(DateTime startDate, DateTime endDate,
-            string trafficChannel = null, string browser = null, string deviceType = null)
+            string trafficChannel = null, string browser = null, string deviceType = null, string country = null)
         {
-            var filtered = trafficChannel != null || browser != null || deviceType != null;
+            var filtered = trafficChannel != null || browser != null || deviceType != null || country != null;
             var report = new SessionAcquisitionReportModel
             {
                 StartDate = startDate.Date,
@@ -37,6 +54,20 @@ CROSS APPLY (VALUES (
             using (var command = connection.CreateCommand())
             {
                 command.CommandTimeout = 15;
+                command.Parameters.Add("@startDate", SqlDbType.Date).Value = report.StartDate;
+                command.Parameters.Add("@endDateExclusive", SqlDbType.Date).Value = report.EndDate.AddDays(1);
+                command.Parameters.Add("@trafficChannel", SqlDbType.VarChar, 10).Value = (object)trafficChannel ?? DBNull.Value;
+                command.Parameters.Add("@rowLimit", SqlDbType.Int).Value = RowLimit;
+                AddFacetParameters(command, browser, deviceType);
+
+                var visitScope = "\nFROM dbo.SessionAcquisition AS visit" + FacetJoin(browser, deviceType)
+                    + "\nWHERE " + DatePredicate + (trafficChannel == null ? "" : " AND TrafficChannel = @trafficChannel")
+                    + FacetPredicates(browser, deviceType);
+                await connection.OpenAsync().ConfigureAwait(false);
+                if (country != null)
+                    await PrepareCountryMatchesAsync(command, country,
+                        "SELECT DISTINCT visit.ClientIp" + visitScope + " AND visit.ClientIp IS NOT NULL;").ConfigureAwait(false);
+
                 command.CommandText = @"SET NOCOUNT ON;
 
 SELECT CONVERT(date, StartedUtc) AS DateUtc, TrafficChannel, [Source], LandingPath, LandingStock,
@@ -47,11 +78,7 @@ SELECT CONVERT(date, StartedUtc) AS DateUtc, TrafficChannel, [Source], LandingPa
         OR (Evidence = N'utm' AND Medium IN (N'paid_social', N'paid-social', N'paid social', N'paidsocial',
                      N'paid', N'cpc', N'ppc', N'cpm', N'cpa', N'cpv', N'cpl'))
         ) THEN 1 END) AS MetaAdsSessions
-INTO #GroupedSessionAcquisition
-FROM dbo.SessionAcquisition AS visit" + FacetJoin(browser, deviceType) + @"
-WHERE StartedUtc >= @startDate AND StartedUtc < @endDateExclusive"
-                    + (trafficChannel == null ? "" : " AND TrafficChannel = @trafficChannel")
-                    + FacetPredicates(browser, deviceType) + @"
+INTO #GroupedSessionAcquisition" + visitScope + (country == null ? "" : CountryPredicate) + @"
 GROUP BY CONVERT(date, StartedUtc), TrafficChannel, [Source], LandingPath, LandingStock;
 
 SELECT TOP (@rowLimit) DateUtc, TrafficChannel, [Source], LandingPath, LandingStock, Sessions, ExampleEventId,
@@ -70,16 +97,15 @@ ORDER BY DateUtc DESC, Sessions DESC, TrafficChannel, [Source], LandingPath, Lan
     FROM dbo.SessionAcquisition AS visit" + FacetValuesSql + @"
     WHERE StartedUtc >= @startDate AND StartedUtc < @endDateExclusive
     GROUP BY GROUPING SETS ((facet.Browser), (facet.DeviceType))
-    ORDER BY IsDevice, Sessions DESC, Label;") + @"
+    ORDER BY IsDevice, Sessions DESC, Label;
+
+    SELECT visit.ClientIp, COUNT_BIG(*) AS Sessions
+    FROM dbo.SessionAcquisition AS visit
+    WHERE " + DatePredicate + @"
+    GROUP BY visit.ClientIp;") + @"
 
 DROP TABLE #GroupedSessionAcquisition;";
-                command.Parameters.Add("@startDate", SqlDbType.Date).Value = report.StartDate;
-                command.Parameters.Add("@endDateExclusive", SqlDbType.Date).Value = report.EndDate.AddDays(1);
-                command.Parameters.Add("@trafficChannel", SqlDbType.VarChar, 10).Value = (object)trafficChannel ?? DBNull.Value;
-                command.Parameters.Add("@rowLimit", SqlDbType.Int).Value = RowLimit;
-                AddFacetParameters(command, browser, deviceType);
 
-                await connection.OpenAsync().ConfigureAwait(false);
                 using (var reader = await command.ExecuteReaderAsync().ConfigureAwait(false))
                 {
                     await ReadRowsAsync(reader, report).ConfigureAwait(false);
@@ -88,6 +114,8 @@ DROP TABLE #GroupedSessionAcquisition;";
                         await ReadTrendAsync(reader, report).ConfigureAwait(false);
                         if (await reader.NextResultAsync().ConfigureAwait(false))
                             await ReadFacetsAsync(reader, report).ConfigureAwait(false);
+                        if (await reader.NextResultAsync().ConfigureAwait(false))
+                            await ReadCountriesAsync(reader, report).ConfigureAwait(false);
                     }
                 }
             }
@@ -96,7 +124,7 @@ DROP TABLE #GroupedSessionAcquisition;";
         }
 
         internal async Task<SessionAcquisitionDetailsModel> GetDetailsAsync(Guid eventId, int page,
-            string browser = null, string deviceType = null)
+            string browser = null, string deviceType = null, string country = null)
         {
             if (page < 1) throw new ArgumentOutOfRangeException(nameof(page));
 
@@ -104,11 +132,21 @@ DROP TABLE #GroupedSessionAcquisition;";
             using (var command = connection.CreateCommand())
             {
                 command.CommandTimeout = 15;
-                command.CommandText = @"WITH Anchor AS (
-    SELECT CONVERT(date, StartedUtc) AS DateUtc, TrafficChannel, [Source], LandingPath, LandingStock
-    FROM dbo.SessionAcquisition
-    WHERE EventId = @eventId
-)
+                command.Parameters.Add("@eventId", SqlDbType.UniqueIdentifier).Value = eventId;
+                command.Parameters.Add("@offset", SqlDbType.BigInt).Value = (page - 1L) * DetailPageSize;
+                command.Parameters.Add("@take", SqlDbType.Int).Value = DetailPageSize + 1;
+                AddFacetParameters(command, browser, deviceType);
+
+                var visitSource = "dbo.SessionAcquisition AS visit" + FacetJoin(browser, deviceType);
+                var visitPredicate = DetailPredicate + FacetPredicates(browser, deviceType);
+                await connection.OpenAsync().ConfigureAwait(false);
+                if (country != null)
+                    await PrepareCountryMatchesAsync(command, country, DetailAnchorSql + @"
+SELECT DISTINCT visit.ClientIp
+FROM Anchor AS anchor CROSS JOIN " + visitSource + "\nWHERE " + visitPredicate +
+                        " AND visit.ClientIp IS NOT NULL;").ConfigureAwait(false);
+
+                command.CommandText = DetailAnchorSql + @"
 SELECT page.StartedUtc, page.ReferrerHost, page.Browser, page.BrowserMajorVersion, page.OperatingSystem,
     page.DeviceType, page.[Language], page.ClientIp,
     page.Content, page.Term, page.NetworkProvider, page.Medium, page.Campaign, page.CampaignId, page.Evidence
@@ -118,23 +156,11 @@ OUTER APPLY (
         visit.OperatingSystem, visit.DeviceType, visit.[Language], visit.ClientIp,
         visit.Content, visit.Term, visit.NetworkProvider,
         visit.Medium, visit.Campaign, visit.CampaignId, visit.Evidence
-    FROM dbo.SessionAcquisition AS visit" + FacetJoin(browser, deviceType) + @"
-    WHERE visit.StartedUtc >= anchor.DateUtc
-        AND visit.StartedUtc < DATEADD(day, 1, anchor.DateUtc)
-        AND visit.TrafficChannel = anchor.TrafficChannel AND visit.[Source] = anchor.[Source]
-        AND visit.LandingPath = anchor.LandingPath
-        AND (visit.LandingStock = anchor.LandingStock OR (visit.LandingStock IS NULL AND anchor.LandingStock IS NULL))"
-                    + FacetPredicates(browser, deviceType) + @"
+    FROM " + visitSource + "\n    WHERE " + visitPredicate + (country == null ? "" : CountryPredicate) + @"
     ORDER BY visit.StartedUtc DESC, visit.EventId DESC
     OFFSET @offset ROWS FETCH NEXT @take ROWS ONLY
 ) AS page
 ORDER BY page.StartedUtc DESC, page.EventId DESC;";
-                command.Parameters.Add("@eventId", SqlDbType.UniqueIdentifier).Value = eventId;
-                command.Parameters.Add("@offset", SqlDbType.BigInt).Value = (page - 1L) * DetailPageSize;
-                command.Parameters.Add("@take", SqlDbType.Int).Value = DetailPageSize + 1;
-                AddFacetParameters(command, browser, deviceType);
-
-                await connection.OpenAsync().ConfigureAwait(false);
                 using (var reader = await command.ExecuteReaderAsync().ConfigureAwait(false))
                 {
                     if (!await reader.ReadAsync().ConfigureAwait(false)) return null;
@@ -178,6 +204,49 @@ ORDER BY page.StartedUtc DESC, page.EventId DESC;";
                     return details;
                 }
             }
+        }
+
+        private static string CountryLabel(string clientIp)
+        {
+            var country = SessionAcquisitionIpInfo.LookupCountry(clientIp);
+            return string.IsNullOrWhiteSpace(country) ? UnknownCountry : country.Trim();
+        }
+
+        private static async Task PrepareCountryMatchesAsync(SqlCommand command, string country, string candidatesSql)
+        {
+            using (var matches = new DataTable())
+            {
+                matches.Columns.Add("ClientIp", typeof(string));
+                command.CommandText = candidatesSql;
+                using (var reader = await command.ExecuteReaderAsync().ConfigureAwait(false))
+                {
+                    while (await reader.ReadAsync().ConfigureAwait(false))
+                    {
+                        var clientIp = reader.GetString(0);
+                        if (CountryLabel(clientIp) == country) matches.Rows.Add(clientIp);
+                    }
+                }
+
+                using (var createTable = command.Connection.CreateCommand())
+                {
+                    createTable.CommandTimeout = command.CommandTimeout;
+                    createTable.CommandText = @"CREATE TABLE #SessionCountryMatch (
+    ClientIp varchar(45) COLLATE DATABASE_DEFAULT NOT NULL PRIMARY KEY
+);";
+                    await createTable.ExecuteNonQueryAsync().ConfigureAwait(false);
+                }
+                if (matches.Rows.Count != 0)
+                {
+                    using (var bulkCopy = new SqlBulkCopy(command.Connection))
+                    {
+                        bulkCopy.DestinationTableName = "#SessionCountryMatch";
+                        bulkCopy.BulkCopyTimeout = command.CommandTimeout;
+                        bulkCopy.ColumnMappings.Add("ClientIp", "ClientIp");
+                        await bulkCopy.WriteToServerAsync(matches).ConfigureAwait(false);
+                    }
+                }
+            }
+            command.Parameters.Add("@includeMissingCountryIp", SqlDbType.Bit).Value = country == UnknownCountry;
         }
 
         private static string FacetJoin(string browser, string deviceType)
@@ -256,6 +325,21 @@ ORDER BY page.StartedUtc DESC, page.EventId DESC;";
             }
             report.BrowserTotals = browsers;
             report.DeviceTotals = devices;
+        }
+
+        private static async Task ReadCountriesAsync(SqlDataReader reader, SessionAcquisitionReportModel report)
+        {
+            var counts = new Dictionary<string, long>(StringComparer.Ordinal);
+            while (await reader.ReadAsync().ConfigureAwait(false))
+            {
+                var country = CountryLabel(ReadNullableString(reader, 0));
+                counts.TryGetValue(country, out var sessions);
+                counts[country] = sessions + reader.GetInt64(1);
+            }
+
+            report.CountryTotals = counts.OrderByDescending(count => count.Value)
+                .ThenBy(count => count.Key, StringComparer.Ordinal)
+                .Select(count => new SessionAcquisitionFacetCount { Label = count.Key, Sessions = count.Value }).ToArray();
         }
     }
 }

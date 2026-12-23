@@ -8,7 +8,7 @@
         ['other', { label: 'Other', order: 2, color: '#64748b' }]
     ]);
     const facetColors = ['#0d6efd', '#198754', '#6f42c1', '#fd7e14', '#0dcaf0', '#dc3545', '#64748b'];
-    const filterDimensions = { trafficChannel: 'traffic', browser: 'browser', deviceType: 'device' };
+    const filterDimensions = { trafficChannel: 'traffic', browser: 'browser', deviceType: 'device', country: 'country' };
     const sourceSignals = new Map([
         ['gclid', 'Google Ads click ID (GCLID)'], ['gbraid', 'Google Ads click ID (GBRAID)'], ['wbraid', 'Google Ads click ID (WBRAID)'],
         ['ttclid', 'TikTok Ads click ID'], ['msclkid', 'Microsoft Ads click ID'], ['utm', 'Campaign tags'],
@@ -386,6 +386,7 @@
             const data = { eventId: panel.eventId, page };
             if (panel.filters.browser) data.browser = panel.filters.browser.key;
             if (panel.filters.deviceType) data.deviceType = panel.filters.deviceType.key;
+            if (panel.filters.country) data.country = panel.filters.country.key;
             const request = $.ajax({
                 url,
                 data,

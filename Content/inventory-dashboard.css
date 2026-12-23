@@ -1172,6 +1172,12 @@ html[data-background-theme="dark"] #session-acquisition-grid .pg-grid-table > tb
     font-size: .72rem;
 }
 
+.session-acquisition-facet[data-session-facet="country"] .inventory-dashboard-legend {
+    max-height: 10rem;
+    overflow-y: auto;
+    align-content: flex-start;
+}
+
 @media (min-width: 1200px) {
     .session-acquisition-panels {
         grid-template-columns: minmax(0, 7fr) minmax(0, 13fr);

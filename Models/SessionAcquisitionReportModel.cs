@@ -13,6 +13,7 @@ namespace GTX.Models
         public long MetaAdsSessions { get; set; }
         public IReadOnlyList<SessionAcquisitionFacetCount> BrowserTotals { get; set; } = Array.Empty<SessionAcquisitionFacetCount>();
         public IReadOnlyList<SessionAcquisitionFacetCount> DeviceTotals { get; set; } = Array.Empty<SessionAcquisitionFacetCount>();
+        public IReadOnlyList<SessionAcquisitionFacetCount> CountryTotals { get; set; } = Array.Empty<SessionAcquisitionFacetCount>();
         public IReadOnlyList<SessionAcquisitionTrendPoint> Trend { get; set; } = Array.Empty<SessionAcquisitionTrendPoint>();
         public IReadOnlyList<SessionAcquisitionReportRow> Rows { get; set; } = Array.Empty<SessionAcquisitionReportRow>();
         public bool HasMore { get; set; }
