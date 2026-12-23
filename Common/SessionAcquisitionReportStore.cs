@@ -12,9 +12,21 @@ namespace GTX.Common
     {
         private const int RowLimit = 500;
         private const int DetailPageSize = 20;
+        private const string FacetValuesSql = @"
+CROSS APPLY (VALUES (
+    COALESCE(NULLIF(LTRIM(RTRIM(visit.Browser)), N''), N'Unknown'),
+    CASE LOWER(LTRIM(RTRIM(visit.DeviceType)))
+        WHEN N'mobile' THEN N'Mobile'
+        WHEN N'desktop' THEN N'Desktop'
+        WHEN N'tablet' THEN N'Tablet'
+        ELSE N'Unknown'
+    END
+)) AS facet(Browser, DeviceType)";
 
-        internal async Task<SessionAcquisitionReportModel> GetAsync(DateTime startDate, DateTime endDate, string trafficChannel = null)
+        internal async Task<SessionAcquisitionReportModel> GetAsync(DateTime startDate, DateTime endDate,
+            string trafficChannel = null, string browser = null, string deviceType = null)
         {
+            var filtered = trafficChannel != null || browser != null || deviceType != null;
             var report = new SessionAcquisitionReportModel
             {
                 StartDate = startDate.Date,
@@ -28,11 +40,18 @@ namespace GTX.Common
                 command.CommandText = @"SET NOCOUNT ON;
 
 SELECT CONVERT(date, StartedUtc) AS DateUtc, TrafficChannel, [Source], LandingPath, LandingStock,
-    COUNT_BIG(*) AS Sessions, MIN(EventId) AS ExampleEventId
+    COUNT_BIG(*) AS Sessions, MIN(EventId) AS ExampleEventId,
+    COUNT_BIG(CASE WHEN TrafficChannel = 'meta' AND (
+        [Source] IN (N'meta_ads', N'facebook_ads', N'instagram_ads', N'meta ads', N'facebook ads', N'instagram ads',
+                     N'meta-ads', N'facebook-ads', N'instagram-ads')
+        OR (Evidence = N'utm' AND Medium IN (N'paid_social', N'paid-social', N'paid social', N'paidsocial',
+                     N'paid', N'cpc', N'ppc', N'cpm', N'cpa', N'cpv', N'cpl'))
+        ) THEN 1 END) AS MetaAdsSessions
 INTO #GroupedSessionAcquisition
-FROM dbo.SessionAcquisition
+FROM dbo.SessionAcquisition AS visit" + FacetJoin(browser, deviceType) + @"
 WHERE StartedUtc >= @startDate AND StartedUtc < @endDateExclusive"
-                    + (trafficChannel == null ? "" : " AND TrafficChannel = @trafficChannel") + @"
+                    + (trafficChannel == null ? "" : " AND TrafficChannel = @trafficChannel")
+                    + FacetPredicates(browser, deviceType) + @"
 GROUP BY CONVERT(date, StartedUtc), TrafficChannel, [Source], LandingPath, LandingStock;
 
 SELECT TOP (@rowLimit) DateUtc, TrafficChannel, [Source], LandingPath, LandingStock, Sessions, ExampleEventId,
@@ -40,33 +59,44 @@ SELECT TOP (@rowLimit) DateUtc, TrafficChannel, [Source], LandingPath, LandingSt
 FROM #GroupedSessionAcquisition
 ORDER BY DateUtc DESC, Sessions DESC, TrafficChannel, [Source], LandingPath, LandingStock;
 
-IF @trafficChannel IS NULL
-BEGIN
-    SELECT DateUtc, TrafficChannel, SUM(Sessions) AS Sessions
+" + (filtered ? "" : @"
+    SELECT DateUtc, TrafficChannel, SUM(Sessions) AS Sessions, SUM(MetaAdsSessions) AS MetaAdsSessions
     FROM #GroupedSessionAcquisition
     GROUP BY DateUtc, TrafficChannel
     ORDER BY DateUtc, TrafficChannel;
-END;
+
+    SELECT GROUPING(facet.Browser) AS IsDevice,
+        COALESCE(facet.Browser, facet.DeviceType) AS Label, COUNT_BIG(*) AS Sessions
+    FROM dbo.SessionAcquisition AS visit" + FacetValuesSql + @"
+    WHERE StartedUtc >= @startDate AND StartedUtc < @endDateExclusive
+    GROUP BY GROUPING SETS ((facet.Browser), (facet.DeviceType))
+    ORDER BY IsDevice, Sessions DESC, Label;") + @"
 
 DROP TABLE #GroupedSessionAcquisition;";
                 command.Parameters.Add("@startDate", SqlDbType.Date).Value = report.StartDate;
                 command.Parameters.Add("@endDateExclusive", SqlDbType.Date).Value = report.EndDate.AddDays(1);
                 command.Parameters.Add("@trafficChannel", SqlDbType.VarChar, 10).Value = (object)trafficChannel ?? DBNull.Value;
                 command.Parameters.Add("@rowLimit", SqlDbType.Int).Value = RowLimit;
+                AddFacetParameters(command, browser, deviceType);
 
                 await connection.OpenAsync().ConfigureAwait(false);
                 using (var reader = await command.ExecuteReaderAsync().ConfigureAwait(false))
                 {
                     await ReadRowsAsync(reader, report).ConfigureAwait(false);
-                    if (trafficChannel == null && await reader.NextResultAsync().ConfigureAwait(false))
+                    if (!filtered && await reader.NextResultAsync().ConfigureAwait(false))
+                    {
                         await ReadTrendAsync(reader, report).ConfigureAwait(false);
+                        if (await reader.NextResultAsync().ConfigureAwait(false))
+                            await ReadFacetsAsync(reader, report).ConfigureAwait(false);
+                    }
                 }
             }
 
             return report;
         }
 
-        internal async Task<SessionAcquisitionDetailsModel> GetDetailsAsync(Guid eventId, int page)
+        internal async Task<SessionAcquisitionDetailsModel> GetDetailsAsync(Guid eventId, int page,
+            string browser = null, string deviceType = null)
         {
             if (page < 1) throw new ArgumentOutOfRangeException(nameof(page));
 
@@ -88,12 +118,13 @@ OUTER APPLY (
         visit.OperatingSystem, visit.DeviceType, visit.[Language], visit.ClientIp,
         visit.Content, visit.Term, visit.NetworkProvider,
         visit.Medium, visit.Campaign, visit.CampaignId, visit.Evidence
-    FROM dbo.SessionAcquisition AS visit
+    FROM dbo.SessionAcquisition AS visit" + FacetJoin(browser, deviceType) + @"
     WHERE visit.StartedUtc >= anchor.DateUtc
         AND visit.StartedUtc < DATEADD(day, 1, anchor.DateUtc)
         AND visit.TrafficChannel = anchor.TrafficChannel AND visit.[Source] = anchor.[Source]
         AND visit.LandingPath = anchor.LandingPath
-        AND (visit.LandingStock = anchor.LandingStock OR (visit.LandingStock IS NULL AND anchor.LandingStock IS NULL))
+        AND (visit.LandingStock = anchor.LandingStock OR (visit.LandingStock IS NULL AND anchor.LandingStock IS NULL))"
+                    + FacetPredicates(browser, deviceType) + @"
     ORDER BY visit.StartedUtc DESC, visit.EventId DESC
     OFFSET @offset ROWS FETCH NEXT @take ROWS ONLY
 ) AS page
@@ -101,6 +132,7 @@ ORDER BY page.StartedUtc DESC, page.EventId DESC;";
                 command.Parameters.Add("@eventId", SqlDbType.UniqueIdentifier).Value = eventId;
                 command.Parameters.Add("@offset", SqlDbType.BigInt).Value = (page - 1L) * DetailPageSize;
                 command.Parameters.Add("@take", SqlDbType.Int).Value = DetailPageSize + 1;
+                AddFacetParameters(command, browser, deviceType);
 
                 await connection.OpenAsync().ConfigureAwait(false);
                 using (var reader = await command.ExecuteReaderAsync().ConfigureAwait(false))
@@ -119,6 +151,7 @@ ORDER BY page.StartedUtc DESC, page.EventId DESC;";
                             break;
                         }
 
+                        var clientIp = ReadNullableString(reader, 7);
                         visits.Add(new SessionAcquisitionVisit
                         {
                             StartedUtc = DateTime.SpecifyKind(reader.GetDateTime(0), DateTimeKind.Utc),
@@ -128,7 +161,8 @@ ORDER BY page.StartedUtc DESC, page.EventId DESC;";
                             OperatingSystem = ReadNullableString(reader, 4),
                             DeviceType = ReadNullableString(reader, 5),
                             Language = ReadNullableString(reader, 6),
-                            ClientIp = ReadNullableString(reader, 7),
+                            ClientIp = clientIp,
+                            Country = SessionAcquisitionIpInfo.LookupCountry(clientIp),
                             Content = ReadNullableString(reader, 8),
                             Term = ReadNullableString(reader, 9),
                             NetworkProvider = ReadNullableString(reader, 10),
@@ -144,6 +178,23 @@ ORDER BY page.StartedUtc DESC, page.EventId DESC;";
                     return details;
                 }
             }
+        }
+
+        private static string FacetJoin(string browser, string deviceType)
+        {
+            return browser == null && deviceType == null ? "" : FacetValuesSql;
+        }
+
+        private static string FacetPredicates(string browser, string deviceType)
+        {
+            return (browser == null ? "" : " AND facet.Browser = @browser")
+                + (deviceType == null ? "" : " AND facet.DeviceType = @deviceType");
+        }
+
+        private static void AddFacetParameters(SqlCommand command, string browser, string deviceType)
+        {
+            if (browser != null) command.Parameters.Add("@browser", SqlDbType.NVarChar, 64).Value = browser;
+            if (deviceType != null) command.Parameters.Add("@deviceType", SqlDbType.NVarChar, 16).Value = deviceType;
         }
 
         private static string ReadNullableString(SqlDataReader reader, int ordinal)
@@ -181,14 +232,30 @@ ORDER BY page.StartedUtc DESC, page.EventId DESC;";
             var trend = new List<SessionAcquisitionTrendPoint>();
             while (await reader.ReadAsync().ConfigureAwait(false))
             {
-                trend.Add(new SessionAcquisitionTrendPoint
+                var point = new SessionAcquisitionTrendPoint
                 {
                     DateUtc = reader.GetDateTime(0),
                     TrafficChannel = reader.GetString(1),
                     Sessions = reader.GetInt64(2)
-                });
+                };
+                trend.Add(point);
+                if (point.TrafficChannel == "google_ads") report.GoogleAdsSessions += point.Sessions;
+                report.MetaAdsSessions += reader.GetInt64(3);
             }
             report.Trend = trend;
+        }
+
+        private static async Task ReadFacetsAsync(SqlDataReader reader, SessionAcquisitionReportModel report)
+        {
+            var browsers = new List<SessionAcquisitionFacetCount>();
+            var devices = new List<SessionAcquisitionFacetCount>();
+            while (await reader.ReadAsync().ConfigureAwait(false))
+            {
+                var counts = reader.GetByte(0) == 0 ? browsers : devices;
+                counts.Add(new SessionAcquisitionFacetCount { Label = reader.GetString(1), Sessions = reader.GetInt64(2) });
+            }
+            report.BrowserTotals = browsers;
+            report.DeviceTotals = devices;
         }
     }
 }

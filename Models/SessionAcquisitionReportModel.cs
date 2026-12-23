@@ -9,9 +9,19 @@ namespace GTX.Models
         public DateTime EndDate { get; set; }
         public string Error { get; set; }
         public long TotalSessions { get; set; }
+        public long GoogleAdsSessions { get; set; }
+        public long MetaAdsSessions { get; set; }
+        public IReadOnlyList<SessionAcquisitionFacetCount> BrowserTotals { get; set; } = Array.Empty<SessionAcquisitionFacetCount>();
+        public IReadOnlyList<SessionAcquisitionFacetCount> DeviceTotals { get; set; } = Array.Empty<SessionAcquisitionFacetCount>();
         public IReadOnlyList<SessionAcquisitionTrendPoint> Trend { get; set; } = Array.Empty<SessionAcquisitionTrendPoint>();
         public IReadOnlyList<SessionAcquisitionReportRow> Rows { get; set; } = Array.Empty<SessionAcquisitionReportRow>();
         public bool HasMore { get; set; }
+    }
+
+    public sealed class SessionAcquisitionFacetCount
+    {
+        public string Label { get; set; }
+        public long Sessions { get; set; }
     }
 
     public sealed class SessionAcquisitionTrendPoint
@@ -54,6 +64,7 @@ namespace GTX.Models
         public string DeviceType { get; set; }
         public string Language { get; set; }
         public string ClientIp { get; set; }
+        public string Country { get; set; }
         public string NetworkProvider { get; set; }
         public string Content { get; set; }
         public string Term { get; set; }

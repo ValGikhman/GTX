@@ -7,14 +7,16 @@
         ['meta', { label: 'Meta', order: 1, color: '#198754' }],
         ['other', { label: 'Other', order: 2, color: '#64748b' }]
     ]);
+    const facetColors = ['#0d6efd', '#198754', '#6f42c1', '#fd7e14', '#0dcaf0', '#dc3545', '#64748b'];
+    const filterDimensions = { trafficChannel: 'traffic', browser: 'browser', deviceType: 'device' };
     const sourceSignals = new Map([
         ['gclid', 'Google Ads click ID (GCLID)'], ['gbraid', 'Google Ads click ID (GBRAID)'], ['wbraid', 'Google Ads click ID (WBRAID)'],
         ['ttclid', 'TikTok Ads click ID'], ['msclkid', 'Microsoft Ads click ID'], ['utm', 'Campaign tags'],
-        ['fbclid', 'Meta click ID'], ['referrer', 'Referring site'], ['none', 'No source information']
+        ['fbclid', 'Meta click ID'], ['referrer', 'Referring site'], ['none', 'Direct / unknown']
     ]);
 
     function signalLabel(evidence) {
-        return sourceSignals.get(evidence) || evidence || 'No source information';
+        return sourceSignals.get(evidence) || evidence || 'Direct / unknown';
     }
 
     function dateBuckets(startDate, endDate) {
@@ -92,7 +94,126 @@
         });
     }
 
-    function renderChannelChart(data, grid) {
+    function bindFilters(grid) {
+        const charts = new Map();
+        let applied = {};
+        let requested = applied;
+
+        function apply(next) {
+            requested = next;
+            grid.filter(next, success => {
+                if (requested !== next) return;
+                if (success) {
+                    applied = next;
+                    charts.forEach((chart, dimension) => chart.update(applied[dimension]?.key));
+                } else {
+                    requested = applied;
+                }
+            });
+        }
+
+        grid.clearButton.addEventListener('click', () => {
+            const active = Object.keys(filterDimensions).find(dimension => applied[dimension]);
+            if (active) charts.get(active)?.focus(applied[active].key);
+            apply({});
+        });
+
+        return {
+            watch(dimension, chart) { charts.set(dimension, chart); },
+            toggle(dimension, group) {
+                const next = { ...requested };
+                if (next[dimension]?.key === group.key) delete next[dimension];
+                else next[dimension] = group;
+                apply(next);
+            }
+        };
+    }
+
+    function bindChartLegend(legend, groups, formatNumber, filters, dimension, updateChart) {
+        const controls = renderLegend(legend, groups, formatNumber, filters ? group => filters.toggle(dimension, group) : null);
+        if (!filters) return;
+
+        filters.watch(dimension, {
+            update(selectedKey) {
+                controls.forEach((button, index) => {
+                    const active = groups[index].key === selectedKey;
+                    button.classList.toggle('is-active', active);
+                    button.setAttribute('aria-pressed', String(active));
+                });
+                updateChart(selectedKey);
+            },
+            focus(selectedKey) {
+                const index = groups.findIndex(group => group.key === selectedKey);
+                if (index >= 0) controls[index].focus();
+            }
+        });
+    }
+
+    function sliceOffsets(groups, selectedKey) {
+        return groups.map(group => group.key === selectedKey ? 8 : 0);
+    }
+
+    function configureDonut(options, dataset, canvas, groups, filters, dimension, selectedKey) {
+        options.cutout = '68%';
+        if (!filters) return;
+
+        dataset.offset = sliceOffsets(groups, selectedKey);
+        dataset.hoverOffset = 4;
+        options.onHover = (_, elements) => { canvas.style.cursor = elements.length ? 'pointer' : ''; };
+        options.onClick = (_, elements) => {
+            if (elements.length) filters.toggle(dimension, groups[elements[0].index]);
+        };
+    }
+
+    function radialTooltip(groups, formatNumber) {
+        const total = groups.reduce((sum, group) => sum + group.count, 0);
+        const formatShare = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 });
+        return {
+            callbacks: {
+                label(item) {
+                    return ' ' + formatNumber.format(item.raw) + ' sessions (' + formatShare.format(item.raw / total) + ')';
+                }
+            }
+        };
+    }
+
+    function renderFacetChart(card, filters) {
+        const dimension = card.dataset.sessionFacet;
+        const canvas = card.querySelector('[data-session-facet-canvas]');
+        const data = card.querySelector('[data-session-facet-data]');
+        const legend = card.querySelector('[data-session-facet-legend]');
+        if (!canvas || !data || !legend) return;
+
+        const groups = JSON.parse(data.textContent).map(({ label, sessions }, index) => ({
+            key: label, label, count: sessions, color: facetColors[index % facetColors.length]
+        }));
+        if (!groups.length) return;
+        const formatNumber = new Intl.NumberFormat();
+        let chart;
+        bindChartLegend(legend, groups, formatNumber, filters, dimension, selectedKey => {
+            if (chart) {
+                chart.data.datasets[0].offset = sliceOffsets(groups, selectedKey);
+                chart.update('none');
+            }
+        });
+        if (typeof window.Chart !== 'function') return;
+
+        const dataset = { data: groups.map(group => group.count), backgroundColor: groups.map(group => group.color), borderWidth: 0 };
+        const options = {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: false,
+            plugins: { legend: { display: false }, tooltip: radialTooltip(groups, formatNumber) }
+        };
+        configureDonut(options, dataset, canvas, groups, filters, dimension);
+        chart = new window.Chart(canvas, {
+            type: 'doughnut',
+            data: { labels: groups.map(group => group.label), datasets: [dataset] },
+            options
+        });
+    }
+
+    function renderChannelChart(data, filters) {
         const canvas = document.getElementById('session-acquisition-chart');
         if (!canvas) return;
 
@@ -105,46 +226,16 @@
         const picker = document.getElementById('session-acquisition-chart-picker');
         const chartTotal = document.getElementById('session-acquisition-chart-total');
         const donutTotal = document.getElementById('session-acquisition-donut-total');
-        const total = groups.reduce((sum, group) => sum + group.count, 0);
-        const formatShare = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 });
         let chart;
         let chartType = 'doughnut';
-        let selectedKey = null;
-        let requestedKey = null;
-        const legend = renderLegend(document.getElementById('session-acquisition-legend'), groups, formatNumber, grid ? selectChannel : null);
-
-        function sliceOffsets() {
-            return groups.map(group => group.key === selectedKey ? 8 : 0);
-        }
-
-        function selectChannel(group) {
-            const next = group && group.key !== requestedKey ? group : null;
-            requestedKey = next ? next.key : null;
-            grid.filter(next, applied => {
-                if (!applied) {
-                    requestedKey = selectedKey;
-                    return;
-                }
-                selectedKey = requestedKey;
-                legend.forEach((button, index) => {
-                    const active = groups[index].key === selectedKey;
-                    button.classList.toggle('is-active', active);
-                    button.setAttribute('aria-pressed', String(active));
-                });
-                if (chart && chartType === 'doughnut') {
-                    chart.data.datasets[0].offset = sliceOffsets();
-                    chart.update('none');
-                }
-            });
-        }
-
-        if (grid) {
-            grid.clearButton.addEventListener('click', () => {
-                const active = groups.findIndex(group => group.key === selectedKey);
-                if (active >= 0) legend[active].focus();
-                selectChannel(null);
-            });
-        }
+        let selectedKey;
+        bindChartLegend(document.getElementById('session-acquisition-legend'), groups, formatNumber, filters, 'trafficChannel', key => {
+            selectedKey = key;
+            if (chart && chartType === 'doughnut') {
+                chart.data.datasets[0].offset = sliceOffsets(groups, selectedKey);
+                chart.update('none');
+            }
+        });
         if (typeof window.Chart !== 'function') return;
 
         function drawChart(type) {
@@ -169,25 +260,9 @@
                 plugins: { legend: { display: false } }
             };
             if (radial) {
-                options.plugins.tooltip = {
-                    callbacks: {
-                        label(item) {
-                            return ' ' + formatNumber.format(item.raw) + ' sessions (' + formatShare.format(item.raw / total) + ')';
-                        }
-                    }
-                };
+                options.plugins.tooltip = radialTooltip(groups, formatNumber);
                 const dataset = { data: groups.map(group => group.count), backgroundColor: groups.map(group => group.color), borderWidth: 0 };
-                if (donut) {
-                    options.cutout = '68%';
-                    if (grid) {
-                        dataset.offset = sliceOffsets();
-                        dataset.hoverOffset = 4;
-                        options.onHover = (_, elements) => { canvas.style.cursor = elements.length ? 'pointer' : ''; };
-                        options.onClick = (_, elements) => {
-                            if (elements.length) selectChannel(groups[elements[0].index]);
-                        };
-                    }
-                }
+                if (donut) configureDonut(options, dataset, canvas, groups, filters, 'trafficChannel', selectedKey);
                 if (type === 'polarArea') {
                     options.scales = {
                         r: {
@@ -289,7 +364,7 @@
         }
     }
 
-    function bindDetails($grid) {
+    function bindDetails($grid, getFilters) {
         const url = $grid.attr('data-details-url');
         let expanded = null;
 
@@ -308,9 +383,12 @@
             if (panel.request) return;
             panel.status.textContent = 'Loading sessions...';
             panel.results.setAttribute('aria-busy', 'true');
+            const data = { eventId: panel.eventId, page };
+            if (panel.filters.browser) data.browser = panel.filters.browser.key;
+            if (panel.filters.deviceType) data.deviceType = panel.filters.deviceType.key;
             const request = $.ajax({
                 url,
-                data: { eventId: panel.eventId, page },
+                data,
                 dataType: 'html',
                 cache: false
             });
@@ -351,6 +429,7 @@
                 button: this,
                 row,
                 eventId: item.eventId,
+                filters: getFilters(),
                 status: row.querySelector('[data-session-details-status]'),
                 results: row.querySelector('[data-session-details-results]')
             };
@@ -403,6 +482,7 @@
         const rows = readGridRows(data);
         const hasMore = data.dataset.hasMore === 'true';
         const $grid = $('#session-acquisition-grid');
+        let appliedFilters = {};
         $grid.removeClass('d-none').addGrid({
             data: rows,
             columns,
@@ -425,7 +505,7 @@
             exportToExcel: false,
             exportToPdf: false
         });
-        bindDetails($grid);
+        bindDetails($grid, () => appliedFilters);
         $(data).closest('table').remove();
 
         const clearButton = document.getElementById('session-acquisition-clear-filter');
@@ -442,7 +522,7 @@
             status.textContent = message;
         }
 
-        function filter(group, completed) {
+        function filter(selections, completed) {
             if (pending) {
                 const previous = pending;
                 pending = null;
@@ -450,43 +530,56 @@
             }
             $grid.removeAttr('aria-busy');
 
+            const activeDimensions = Object.keys(filterDimensions).filter(dimension => selections[dimension]);
+            const labels = activeDimensions.map(dimension => {
+                const label = selections[dimension].label;
+                return dimension === 'trafficChannel' ? label : label + ' (' + filterDimensions[dimension] + ')';
+            }).join(', ');
+
             function apply(filteredRows, truncated) {
+                appliedFilters = selections;
                 $grid.addGrid('setData', filteredRows, { preserveState: true, resetPage: true });
-                clearButton.classList.toggle('d-none', !group);
-                filterLabel.textContent = group ? group.label : '';
+                clearButton.classList.toggle('d-none', !labels);
+                filterLabel.textContent = labels;
                 limit.classList.toggle('d-none', !truncated);
                 groupLimit.textContent = formatNumber.format(filteredRows.length);
-                announce(group ? 'Showing session groups for ' + group.label + '.' : 'Showing all traffic categories.', false);
+                announce(labels ? 'Showing session groups for ' + labels + '.' : 'Showing all session groups.', false);
                 completed(true);
             }
 
-            if (!group) {
+            if (!activeDimensions.length) {
                 apply(rows, hasMore);
                 return;
             }
 
-            const loaded = loadedChannels.get(group.key);
-            if (loaded) {
-                apply(loaded.rows, loaded.hasMore);
-                return;
-            }
+            const channel = selections.trafficChannel;
+            const trafficOnly = channel && activeDimensions.length === 1;
+            if (trafficOnly) {
+                const loaded = loadedChannels.get(channel.key);
+                if (loaded) {
+                    apply(loaded.rows, loaded.hasMore);
+                    return;
+                }
 
-            const matches = rows.filter(row => row.trafficChannel === group.key);
-            if (!hasMore || matches.reduce((sum, row) => sum + row.sessionCount, 0) === group.count) {
-                apply(matches, false);
-                return;
+                const matches = rows.filter(row => row.trafficChannel === channel.key);
+                if (!hasMore || matches.reduce((sum, row) => sum + row.sessionCount, 0) === channel.count) {
+                    apply(matches, false);
+                    return;
+                }
             }
 
             function failed() {
-                announce('Could not filter sessions. Select the category again to retry.', true);
+                announce('Could not filter sessions. Select the chart item again to retry.', true);
                 completed(false);
             }
 
             $grid.attr('aria-busy', 'true');
-            announce('Loading session groups for ' + group.label + '...', true);
+            announce('Loading session groups for ' + labels + '...', true);
+            const query = { startDate: dates.start, endDate: dates.end };
+            activeDimensions.forEach(dimension => { query[dimension] = selections[dimension].key; });
             const request = $.ajax({
                 url: $grid.attr('data-filter-url'),
-                data: { startDate: dates.start, endDate: dates.end, trafficChannel: group.key },
+                data: query,
                 dataType: 'html',
                 cache: false
             });
@@ -500,7 +593,7 @@
                     return;
                 }
                 const filtered = { rows: readGridRows(body), hasMore: body.dataset.hasMore === 'true' };
-                loadedChannels.set(group.key, filtered);
+                if (trafficOnly) loadedChannels.set(channel.key, filtered);
                 apply(filtered.rows, filtered.hasMore);
             }).fail((_, reason) => {
                 if (pending === request && reason !== 'abort') failed();
@@ -516,6 +609,11 @@
 
     $(() => {
         const data = document.getElementById('session-acquisition-chart-data');
-        if (data) renderChannelChart(data, renderGrid(data.dataset));
+        if (!data) return;
+
+        const grid = renderGrid(data.dataset);
+        const filters = grid ? bindFilters(grid) : null;
+        renderChannelChart(data, filters);
+        document.querySelectorAll('[data-session-facet]').forEach(card => renderFacetChart(card, filters));
     });
 }(jQuery, window));

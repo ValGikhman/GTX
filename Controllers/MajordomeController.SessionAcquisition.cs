@@ -12,11 +12,14 @@ namespace GTX.Controllers
     public partial class MajordomeController
     {
         [HttpGet]
-        public async Task<ActionResult> SessionAcquisition(string startDate, string endDate, string trafficChannel = null)
+        public async Task<ActionResult> SessionAcquisition(string startDate, string endDate, string trafficChannel = null,
+            string browser = null, string deviceType = null)
         {
             ViewBag.Title = "Session Acquisition";
             Response.Cache.SetNoStore();
 
+            browser = string.IsNullOrWhiteSpace(browser) ? null : browser.Trim();
+            var filtered = trafficChannel != null || browser != null || deviceType != null;
             var today = DateTime.UtcNow.Date;
             var hasEnd = TryReadAcquisitionDate(endDate, today, out var end);
             var hasStart = TryReadAcquisitionDate(startDate, today.AddDays(-29), out var start);
@@ -28,24 +31,25 @@ namespace GTX.Controllers
 
             if (!hasStart || !hasEnd || start > end || end == DateTime.MaxValue.Date)
             {
-                if (trafficChannel != null) return new HttpStatusCodeResult(400);
+                if (filtered) return new HttpStatusCodeResult(400);
                 model.Error = "Enter a valid UTC date range. The start date must be on or before the end date.";
                 return SessionAcquisitionError(model, 400);
             }
             if (trafficChannel != null && trafficChannel != "google_ads" && trafficChannel != "meta" && trafficChannel != "other")
                 return new HttpStatusCodeResult(400);
+            if (!ValidAcquisitionFacets(browser, deviceType)) return new HttpStatusCodeResult(400);
 
             try
             {
-                var report = await new SessionAcquisitionReportStore().GetAsync(start, end, trafficChannel);
-                if (trafficChannel != null) return PartialView("_SessionAcquisitionRows", report);
+                var report = await new SessionAcquisitionReportStore().GetAsync(start, end, trafficChannel, browser, deviceType);
+                if (filtered) return PartialView("_SessionAcquisitionRows", report);
                 return View(report);
             }
             catch (Exception ex) when (ex is SqlException || ex is InvalidOperationException)
             {
                 var errorNumber = (ex as SqlException)?.Number;
                 Trace.TraceWarning("Unable to load session acquisition ({0}, SQL error {1}).", ex.GetType().Name, errorNumber);
-                if (trafficChannel != null) return new HttpStatusCodeResult(503);
+                if (filtered) return new HttpStatusCodeResult(503);
                 if (errorNumber == 208) model.Error = "Session logging needs to be set up in this database.";
                 else if (errorNumber == 207) model.Error = "Session logging needs a database update.";
                 else model.Error = "The session report is temporarily unavailable. Try again shortly.";
@@ -54,15 +58,18 @@ namespace GTX.Controllers
         }
 
         [HttpGet, RequireAdminRole(RequireMajordome = true)]
-        public async Task<ActionResult> SessionAcquisitionDetails(Guid? eventId, int page = 1)
+        public async Task<ActionResult> SessionAcquisitionDetails(Guid? eventId, int page = 1,
+            string browser = null, string deviceType = null)
         {
             Response.Cache.SetNoStore();
-            if (!ModelState.IsValid || !eventId.HasValue || eventId.Value == Guid.Empty || page < 1)
+            browser = string.IsNullOrWhiteSpace(browser) ? null : browser.Trim();
+            if (!ModelState.IsValid || !eventId.HasValue || eventId.Value == Guid.Empty || page < 1 ||
+                !ValidAcquisitionFacets(browser, deviceType))
                 return new HttpStatusCodeResult(400);
 
             try
             {
-                var details = await new SessionAcquisitionReportStore().GetDetailsAsync(eventId.Value, page);
+                var details = await new SessionAcquisitionReportStore().GetDetailsAsync(eventId.Value, page, browser, deviceType);
                 if (details == null) return HttpNotFound();
                 return PartialView("_SessionAcquisitionDetails", details);
             }
@@ -72,6 +79,12 @@ namespace GTX.Controllers
                 Trace.TraceWarning("Unable to load session acquisition details ({0}, SQL error {1}).", ex.GetType().Name, errorNumber);
                 return new HttpStatusCodeResult(503);
             }
+        }
+
+        private static bool ValidAcquisitionFacets(string browser, string deviceType)
+        {
+            return (browser == null || browser.Length <= 64) && (deviceType == null || deviceType == "Mobile" ||
+                deviceType == "Desktop" || deviceType == "Tablet" || deviceType == "Unknown");
         }
 
         private ActionResult SessionAcquisitionError(SessionAcquisitionReportModel model, int statusCode)

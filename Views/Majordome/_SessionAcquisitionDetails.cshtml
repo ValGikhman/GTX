@@ -31,7 +31,7 @@
                         <tr>
                             <td class="text-nowrap">@visit.StartedUtc.ToString("HH:mm:ss", CultureInfo.InvariantCulture)</td>
                             <td class="text-wrap text-break">
-                                <span data-session-signal="@visit.Evidence">@visit.Evidence</span>
+                                <span data-session-signal="@visit.Evidence">@(visit.Evidence == "none" ? "Direct / unknown" : visit.Evidence)</span>
                                 @if (!string.IsNullOrWhiteSpace(medium))
                                 {
                                     <small class="d-block text-body-secondary">Medium @medium</small>
@@ -53,7 +53,17 @@
                                     <small class="d-block text-body-secondary">Term @visit.Term</small>
                                 }
                             </td>
-                            <td class="text-wrap text-break">@(visit.ReferrerHost ?? "-")</td>
+                            <td class="text-wrap text-break">
+                                @if (visit.ReferrerHost != null && visit.Evidence == "none")
+                                {
+                                    <span>Internal navigation</span>
+                                    <small class="d-block text-body-secondary">@visit.ReferrerHost</small>
+                                }
+                                else
+                                {
+                                    @(visit.ReferrerHost ?? "-")
+                                }
+                            </td>
                             <td class="text-wrap text-break">
                                 @(string.IsNullOrEmpty(browser) ? (string.IsNullOrEmpty(device) ? "-" : device) : browser)
                                 @if (!string.IsNullOrEmpty(browser) && !string.IsNullOrEmpty(device))
@@ -67,6 +77,10 @@
                             </td>
                             <td class="session-acquisition-ip-cell text-wrap">
                                 <span class="font-monospace">@(visit.ClientIp ?? "-")</span>
+                                @if (!string.IsNullOrEmpty(visit.Country))
+                                {
+                                    <small class="d-block text-body-secondary">Country @visit.Country</small>
+                                }
                                 @if (!string.IsNullOrEmpty(visit.NetworkProvider))
                                 {
                                     <small class="d-block text-body-secondary">@visit.NetworkProvider</small>
@@ -77,9 +91,9 @@
                 </tbody>
             </table>
         </div>
-        if (Model.Visits.Any(visit => !string.IsNullOrEmpty(visit.NetworkProvider)))
+        if (Model.Visits.Any(visit => !string.IsNullOrEmpty(visit.Country) || !string.IsNullOrEmpty(visit.NetworkProvider)))
         {
-            <p class="small mb-2"><a class="link-secondary" href="https://db-ip.com/" rel="noreferrer">Network provider data by DB-IP</a></p>
+            <p class="small mb-2"><a class="link-secondary" href="https://db-ip.com/" rel="noreferrer">IP data by DB-IP</a></p>
         }
     }
     @if (Model.Page > 1 || Model.HasNext)

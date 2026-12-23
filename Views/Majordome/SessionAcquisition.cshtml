@@ -8,12 +8,26 @@
     var startDate = Model.StartDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
     var endDate = Model.EndDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
     var totalSessions = Model.TotalSessions.ToString("N0");
+    var jsonSettings = new JsonSerializerSettings { StringEscapeHandling = StringEscapeHandling.EscapeHtml };
     var chartJson = JsonConvert.SerializeObject(Model.Trend.Select(point => new
     {
         date = point.DateUtc.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
         trafficChannel = point.TrafficChannel,
         sessions = point.Sessions
-    }), new JsonSerializerSettings { StringEscapeHandling = StringEscapeHandling.EscapeHtml });
+    }), jsonSettings);
+    var facets = new[]
+    {
+        new
+        {
+            Key = "browser", Title = "Browser",
+            Json = JsonConvert.SerializeObject(Model.BrowserTotals.Select(total => new { label = total.Label, sessions = total.Sessions }), jsonSettings)
+        },
+        new
+        {
+            Key = "deviceType", Title = "Device",
+            Json = JsonConvert.SerializeObject(Model.DeviceTotals.Select(total => new { label = total.Label, sessions = total.Sessions }), jsonSettings)
+        }
+    };
     var chartTypes = new[]
     {
         new { Key = "bar", Label = "Columns", Icon = "bi-bar-chart" },
@@ -115,6 +129,11 @@
                         </div>
                     </div>
                 </header>
+                <div class="d-flex flex-wrap align-items-baseline gap-2 small mt-2 mb-3">
+                    <span class="fw-semibold">Ad sessions</span>
+                    <span class="text-nowrap">Google Ads <strong>@Model.GoogleAdsSessions.ToString("N0")</strong></span>
+                    <span class="text-nowrap">Meta Ads <strong>@Model.MetaAdsSessions.ToString("N0")</strong></span>
+                </div>
                 <div id="session-acquisition-chart-panel" class="session-acquisition-source-chart d-flex flex-column align-items-center gap-3">
                     <div id="session-acquisition-plot" class="session-acquisition-plot session-acquisition-round-plot">
                         <canvas id="session-acquisition-chart" role="img" aria-label="Sessions by traffic category" aria-describedby="session-acquisition-legend"></canvas>
@@ -124,6 +143,21 @@
                         </div>
                     </div>
                     <ul id="session-acquisition-legend" class="inventory-dashboard-legend list-unstyled m-0" aria-label="Session totals by traffic category"></ul>
+                    <div class="session-acquisition-facets d-grid gap-2 w-100 flex-shrink-0">
+                        @foreach (var facet in facets)
+                        {
+                            var titleId = "session-acquisition-" + facet.Key + "-title";
+                            var legendId = "session-acquisition-" + facet.Key + "-legend";
+                            <section class="session-acquisition-facet rounded-3 border p-2" data-session-facet="@facet.Key" aria-labelledby="@titleId">
+                                <h3 id="@titleId" class="h6 text-center mb-2">@facet.Title</h3>
+                                <div class="session-acquisition-plot session-acquisition-round-plot session-acquisition-facet-plot mx-auto mb-2">
+                                    <canvas data-session-facet-canvas role="img" aria-label="@("Sessions by " + facet.Title.ToLowerInvariant())" aria-describedby="@legendId"></canvas>
+                                </div>
+                                <ul id="@legendId" data-session-facet-legend class="inventory-dashboard-legend list-unstyled m-0" aria-label="@(facet.Title + " filters")"></ul>
+                                <script type="application/json" data-session-facet-data>@Html.Raw(facet.Json)</script>
+                            </section>
+                        }
+                    </div>
                 </div>
             </article>
 
@@ -132,7 +166,7 @@
                     <h2 id="session-acquisition-grid-title" class="inventory-dashboard-title">Session breakdown</h2>
                     <button id="session-acquisition-clear-filter" type="button"
                             class="btn btn-sm btn-outline-secondary rounded-pill d-inline-flex align-items-center gap-1 d-none">
-                        <span class="visually-hidden">Clear category filter</span>
+                        <span class="visually-hidden">Clear filters</span>
                         <span data-session-filter-label></span>
                         <i class="bi bi-x" aria-hidden="true"></i>
                     </button>
