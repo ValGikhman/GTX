@@ -1177,6 +1177,52 @@ html[data-background-theme="dark"] #session-acquisition-grid .pg-grid-table > tb
     scrollbar-width: thin;
 }
 
+@media (min-width: 992px) and (min-height: 760px) {
+    .body-content:has(> .session-acquisition .inventory-dashboard-grid-shell) {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .body-content:has(> .session-acquisition) > .marketing-hero {
+        flex-shrink: 0;
+    }
+
+    .session-acquisition:has(.inventory-dashboard-grid-shell) {
+        flex: 1 1 0;
+        min-height: min-content;
+        padding-bottom: 4.25rem;
+    }
+
+    .session-acquisition-panels:has(> .inventory-dashboard-grid-shell) {
+        flex: 1 1 0;
+        grid-template-rows: auto minmax(10rem, 1fr);
+        min-height: min-content;
+    }
+
+    .session-acquisition-chart-row {
+        --session-plot-size: clamp(8.5rem, 17.5dvh, 11rem);
+    }
+
+    .session-acquisition .session-acquisition-chart-card .inventory-dashboard-legend {
+        max-height: min(6rem, 8dvh);
+    }
+
+    .session-acquisition .inventory-dashboard-grid-shell {
+        min-height: 0;
+    }
+
+    .session-acquisition .inventory-dashboard-grid-wrap:has(#session-acquisition-grid:not(.d-none)) {
+        contain: size;
+        overflow: hidden;
+    }
+
+    #session-acquisition-grid,
+    #session-acquisition-grid .pg-grid-wrapper {
+        height: 100%;
+        min-height: 0;
+    }
+}
+
 #inventoryDashboardStatusGrid {
     --pg-color-border: var(--dashboard-border);
     --pg-color-border-inner: var(--dashboard-border);
