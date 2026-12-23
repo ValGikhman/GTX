@@ -240,7 +240,14 @@
     let searchTimer;
     if (mobileSearch) {
         $("#filterTerm").attr("autocomplete", "off").attr("autocorrect", "off")
-            .attr("autocapitalize", "none").attr("spellcheck", "false");
+            .attr("autocapitalize", "none").attr("spellcheck", "false")
+            .on("pointerup", function (event) {
+                // Focus within the tap gesture, before the browser synthesizes a mouse click.
+                // A scroll cancels the pointer, and an active input keeps native caret handling.
+                if (event.pointerType === "touch" && event.originalEvent.isPrimary && document.activeElement !== this) {
+                    this.focus({ preventScroll: true });
+                }
+            });
     }
 
     $("#filterTerm").on(mobileSearch ? "input compositionend" : "input", function (event) {

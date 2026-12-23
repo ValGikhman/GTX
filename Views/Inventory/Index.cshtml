@@ -1138,6 +1138,46 @@
     </div>
 </div>
 
+<script>
+    (function () {
+        const grid = document.getElementById("inventory");
+        if (!grid || !window.IntersectionObserver ||
+            !window.matchMedia("(max-width: 991.98px) and (pointer: coarse)").matches) return;
+
+        // Let the provider initialize nearby cards without building hundreds of widgets at once.
+        const pending = new WeakMap();
+        const nearby = new Set();
+        let renderTimer;
+
+        function insertButtons() {
+            nearby.forEach(function (card) {
+                observer.unobserve(card);
+                card.querySelector(".gtx-card-finance").appendChild(pending.get(card));
+                pending.delete(card);
+            });
+            nearby.clear();
+        }
+
+        const observer = new IntersectionObserver(function (entries) {
+            entries.forEach(function (entry) {
+                if (entry.isIntersecting) nearby.add(entry.target);
+                else nearby.delete(entry.target);
+            });
+            // The provider can miss insertions during a filter update. Add the batch together
+            // after the cards settle, skipping any that scrolled out of range.
+            window.clearTimeout(renderTimer);
+            if (nearby.size) renderTimer = window.setTimeout(insertButtons, 200);
+        }, { root: grid, rootMargin: "900px 0px" });
+
+        grid.querySelectorAll(".gtx-card-finance .capital-one-stacked-button").forEach(function (button, index) {
+            if (index < 4) return;
+            const card = button.closest(".gtx-card");
+            pending.set(card, button);
+            button.remove();
+            observer.observe(card);
+        });
+    })();
+</script>
 <script src="https://digital-retail.autodriven.com/loader.js" charset="utf-8" data-page-type="SRP" data-inventory-type="USED"></script>
 <script type="text/javascript">
     $(function () {
