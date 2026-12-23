@@ -792,7 +792,7 @@ html[data-theme-finish="solid"] #themeGroupColors .theme-swatch {
 }
 
 @media (max-width: 991.98px) and (pointer: coarse) {
-    html.inventory-page-loading #loadingOverlay .inventory-loading-label {
+    html.inventory-page-loading .inventory-results-zone .inventory-loading-label {
         display: inline !important;
     }
 
@@ -2155,8 +2155,10 @@ html.inventory-page-loading #inventorySplit {
     visibility: visible;
 }
 
-html.inventory-page-loading #loadingOverlay {
-    display: flex !important;
+@media not all and (max-width: 991.98px) and (pointer: coarse) {
+    html.inventory-page-loading #loadingOverlay {
+        display: flex !important;
+    }
 }
 
 .hand-pointer {

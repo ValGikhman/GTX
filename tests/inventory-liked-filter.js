@@ -208,6 +208,31 @@ assert.deepEqual(visible(), ['STOCK-20', 'STOCK-21']);
 assert.equal(matched().length, 22, 'Details navigation must retain every matching liked stock, including other pages');
 assert.equal(pagerState[0], 22);
 
+// Keep the mobile loading label in the search slot until the page load event.
+const startup = [];
+const initStart = inventorySource.lastIndexOf('        syncRouteTypeFilter();');
+const initEnd = inventorySource.indexOf('\n    });', initStart);
+assert.ok(initStart >= 0 && initEnd > initStart);
+vm.runInNewContext(inventorySource.slice(initStart, initEnd), {
+    syncRouteTypeFilter() { startup.push('route'); },
+    isInventoryTouchLayout: () => true,
+    window: { applyInventoryPanelFilters() { startup.push('filters'); } },
+    document: { readyState: 'interactive', documentElement: { classList: { remove(name) { startup.push(name); } } } }
+});
+assert.deepEqual(startup, ['route', 'filters']);
+const loadingStart = viewSource.indexOf('var root = document.documentElement;');
+const loadingEnd = viewSource.indexOf('})();', loadingStart);
+assert.ok(loadingStart >= 0 && loadingEnd > loadingStart);
+const loadingClasses = new Set();
+let onLoad;
+vm.runInNewContext(viewSource.slice(loadingStart, loadingEnd), {
+    document: { documentElement: { classList: { add: name => loadingClasses.add(name), remove: name => loadingClasses.delete(name) } } },
+    window: { addEventListener(name, handler) { if (name === 'load') onLoad = handler; } }
+});
+assert.ok(loadingClasses.has('inventory-page-loading'));
+onLoad();
+assert.ok(!loadingClasses.has('inventory-page-loading'));
+
 // Use actual main and inventory bindings, including event bubbling from icon to button/document.
 const bindingsStart = mainSource.indexOf('    const touchSearch =');
 const bindingsEnd = mainSource.indexOf('})(jQuery);', bindingsStart);
