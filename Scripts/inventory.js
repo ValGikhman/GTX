@@ -1289,6 +1289,9 @@ function calculateMonthlyPayment(P, rate, month) {
 
         syncRouteTypeFilter();
         window.applyInventoryPanelFilters();
-        document.documentElement.classList.remove("inventory-page-loading");
+        // On mobile, the inventory view reveals search at window.load.
+        if (!isInventoryTouchLayout()) {
+            document.documentElement.classList.remove("inventory-page-loading");
+        }
     });
 })();
