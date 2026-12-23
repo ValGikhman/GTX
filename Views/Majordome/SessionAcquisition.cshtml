@@ -104,11 +104,12 @@
     @if (string.IsNullOrWhiteSpace(Model.Error) && Model.Rows.Count > 0)
     {
         <div class="session-acquisition-panels d-grid gap-2">
-            <article class="inventory-dashboard-card inventory-dashboard-graph-card session-acquisition-source-card" aria-labelledby="session-acquisition-chart-title">
+            <article class="inventory-dashboard-card inventory-dashboard-graph-card" aria-label="Session charts">
                 <header class="inventory-dashboard-card-header flex-wrap">
-                    <div>
-                        <h2 id="session-acquisition-chart-title" class="inventory-dashboard-title">Sessions by traffic category</h2>
-                        <p id="session-acquisition-chart-total" class="small mb-0 mt-1">Total sessions <strong>@totalSessions</strong></p>
+                    <div class="d-flex flex-wrap align-items-baseline gap-2 small">
+                        <span class="fw-semibold">Ad sessions</span>
+                        <span class="text-nowrap">Google Ads <strong>@Model.GoogleAdsSessions.ToString("N0")</strong></span>
+                        <span class="text-nowrap">Meta Ads <strong>@Model.MetaAdsSessions.ToString("N0")</strong></span>
                     </div>
                     <div class="dropdown majordome-batch-actions-dropdown inventory-dashboard-picker" id="session-acquisition-chart-picker">
                         <button id="session-acquisition-chart-type" type="button"
@@ -116,7 +117,7 @@
                                 data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}'
                                 aria-expanded="false" aria-controls="session-acquisition-chart-menu">
                             <i class="bi bi-circle-half" data-session-chart-icon aria-hidden="true"></i>
-                            <span class="visually-hidden">Chart type</span>
+                            <span class="visually-hidden">Traffic chart type</span>
                             <span data-session-chart-label>Donut</span>
                         </button>
                         <div id="session-acquisition-chart-menu" class="dropdown-menu dropdown-menu-end majordome-batch-actions-menu p-1 shadow"
@@ -134,35 +135,32 @@
                         </div>
                     </div>
                 </header>
-                <div class="d-flex flex-wrap align-items-baseline gap-2 small mt-2 mb-3">
-                    <span class="fw-semibold">Ad sessions</span>
-                    <span class="text-nowrap">Google Ads <strong>@Model.GoogleAdsSessions.ToString("N0")</strong></span>
-                    <span class="text-nowrap">Meta Ads <strong>@Model.MetaAdsSessions.ToString("N0")</strong></span>
-                </div>
-                <div id="session-acquisition-chart-panel" class="session-acquisition-source-chart d-flex flex-column align-items-center gap-3">
-                    <div id="session-acquisition-plot" class="session-acquisition-plot session-acquisition-round-plot">
-                        <canvas id="session-acquisition-chart" role="img" aria-label="Sessions by traffic category" aria-describedby="session-acquisition-legend"></canvas>
-                        <div id="session-acquisition-donut-total" class="inventory-dashboard-donut-center position-absolute top-0 bottom-0 start-0 end-0 text-center d-none">
-                            <strong class="inventory-dashboard-number">@totalSessions</strong>
-                            <span class="inventory-dashboard-center-label">Total sessions</span>
+                <div class="session-acquisition-chart-row d-grid gap-2" role="region" aria-label="Traffic, browser, device, and country charts" tabindex="0">
+                    <section id="session-acquisition-chart-panel" class="session-acquisition-chart-card rounded-3 border p-2" aria-labelledby="session-acquisition-chart-title">
+                        <h2 id="session-acquisition-chart-title" class="h6 text-center mb-2">Traffic category</h2>
+                        <div id="session-acquisition-plot" class="session-acquisition-plot session-acquisition-round-plot mx-auto mb-2">
+                            <canvas id="session-acquisition-chart" role="img" aria-label="Sessions by traffic category" aria-describedby="session-acquisition-legend"></canvas>
+                            <div id="session-acquisition-donut-total" class="inventory-dashboard-donut-center position-absolute top-0 bottom-0 start-0 end-0 text-center d-none">
+                                <strong class="inventory-dashboard-number">@totalSessions</strong>
+                                <span class="inventory-dashboard-center-label">Total sessions</span>
+                            </div>
                         </div>
-                    </div>
-                    <ul id="session-acquisition-legend" class="inventory-dashboard-legend list-unstyled m-0" aria-label="Session totals by traffic category"></ul>
-                    <div class="session-acquisition-facets d-grid gap-2 w-100 flex-shrink-0">
-                        @foreach (var facet in facets)
-                        {
-                            var titleId = "session-acquisition-" + facet.Key + "-title";
-                            var legendId = "session-acquisition-" + facet.Key + "-legend";
-                            <section class="session-acquisition-facet rounded-3 border p-2" data-session-facet="@facet.Key" aria-labelledby="@titleId">
-                                <h3 id="@titleId" class="h6 text-center mb-2">@facet.Title</h3>
-                                <div class="session-acquisition-plot session-acquisition-round-plot session-acquisition-facet-plot mx-auto mb-2">
-                                    <canvas data-session-facet-canvas role="img" aria-label="@("Sessions by " + facet.Title.ToLowerInvariant())" aria-describedby="@legendId"></canvas>
-                                </div>
-                                <ul id="@legendId" data-session-facet-legend class="inventory-dashboard-legend list-unstyled m-0" aria-label="@(facet.Title + " filters")"></ul>
-                                <script type="application/json" data-session-facet-data>@Html.Raw(facet.Json)</script>
-                            </section>
-                        }
-                    </div>
+                        <p id="session-acquisition-chart-total" class="small text-center mb-2">Total sessions <strong>@totalSessions</strong></p>
+                        <ul id="session-acquisition-legend" class="inventory-dashboard-legend list-unstyled m-0" aria-label="Traffic category filters"></ul>
+                    </section>
+                    @foreach (var facet in facets)
+                    {
+                        var titleId = "session-acquisition-" + facet.Key + "-title";
+                        var legendId = "session-acquisition-" + facet.Key + "-legend";
+                        <section class="session-acquisition-chart-card rounded-3 border p-2" data-session-facet="@facet.Key" aria-labelledby="@titleId">
+                            <h2 id="@titleId" class="h6 text-center mb-2">@facet.Title</h2>
+                            <div class="session-acquisition-plot session-acquisition-round-plot mx-auto mb-2">
+                                <canvas data-session-facet-canvas role="img" aria-label="@("Sessions by " + facet.Title.ToLowerInvariant())" aria-describedby="@legendId"></canvas>
+                            </div>
+                            <ul id="@legendId" data-session-facet-legend class="inventory-dashboard-legend list-unstyled m-0" aria-label="@(facet.Title + " filters")"></ul>
+                            <script type="application/json" data-session-facet-data>@Html.Raw(facet.Json)</script>
+                        </section>
+                    }
                 </div>
             </article>
 
