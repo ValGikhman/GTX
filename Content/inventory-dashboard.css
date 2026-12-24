@@ -1125,6 +1125,7 @@ html[data-background-theme="dark"] #session-acquisition-grid .pg-grid-table > tb
 }
 
 .session-acquisition-panels {
+    --session-panel-rows: auto minmax(10rem, 1fr);
     grid-template-columns: minmax(0, 1fr);
 }
 
@@ -1136,6 +1137,7 @@ html[data-background-theme="dark"] #session-acquisition-grid .pg-grid-table > tb
 
 .session-acquisition-chart-row {
     --session-plot-size: 11rem;
+    --session-legend-height: 6rem;
     grid-template-columns: repeat(4, minmax(10.5rem, 1fr));
     overflow-x: auto;
     scrollbar-width: thin;
@@ -1171,14 +1173,26 @@ html[data-background-theme="dark"] #session-acquisition-grid .pg-grid-table > tb
 }
 
 .session-acquisition .session-acquisition-chart-card .inventory-dashboard-legend {
-    max-height: 6rem;
+    max-height: var(--session-legend-height);
     overflow-y: auto;
     align-content: flex-start;
     scrollbar-width: thin;
 }
 
+@media (min-width: 1200px) {
+    .session-acquisition-panels {
+        --session-panel-rows: minmax(14rem, 1fr);
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .session-acquisition-chart-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-content: start;
+    }
+}
+
 @media (min-width: 992px) and (min-height: 760px) {
-    .body-content:has(> .session-acquisition .inventory-dashboard-grid-shell) {
+    .body-content:has(> .session-acquisition > .session-acquisition-panels) {
         display: flex;
         flex-direction: column;
     }
@@ -1187,24 +1201,21 @@ html[data-background-theme="dark"] #session-acquisition-grid .pg-grid-table > tb
         flex-shrink: 0;
     }
 
-    .session-acquisition:has(.inventory-dashboard-grid-shell) {
+    .session-acquisition:has(> .session-acquisition-panels) {
         flex: 1 1 0;
         min-height: min-content;
         padding-bottom: 4.25rem;
     }
 
-    .session-acquisition-panels:has(> .inventory-dashboard-grid-shell) {
+    .session-acquisition-panels {
         flex: 1 1 0;
-        grid-template-rows: auto minmax(10rem, 1fr);
+        grid-template-rows: var(--session-panel-rows);
         min-height: min-content;
     }
 
     .session-acquisition-chart-row {
         --session-plot-size: clamp(8.5rem, 17.5dvh, 11rem);
-    }
-
-    .session-acquisition .session-acquisition-chart-card .inventory-dashboard-legend {
-        max-height: min(6rem, 8dvh);
+        --session-legend-height: min(6rem, 8dvh);
     }
 
     .session-acquisition .inventory-dashboard-grid-shell {
@@ -1220,6 +1231,25 @@ html[data-background-theme="dark"] #session-acquisition-grid .pg-grid-table > tb
     #session-acquisition-grid .pg-grid-wrapper {
         height: 100%;
         min-height: 0;
+    }
+}
+
+@media (min-width: 1200px) and (min-height: 760px) {
+    .session-acquisition-chart-row {
+        --session-plot-size: clamp(7rem, 14.5dvh, 10rem);
+        --session-legend-height: min(4rem, 6dvh);
+        flex: 1 1 auto;
+        min-height: 0;
+        contain: size;
+        overflow: auto;
+    }
+
+    #session-acquisition-donut-total .inventory-dashboard-number {
+        font-size: clamp(1.25rem, 2.6dvh, 2rem);
+    }
+
+    #session-acquisition-donut-total .inventory-dashboard-center-label {
+        font-size: .625rem;
     }
 }
 
