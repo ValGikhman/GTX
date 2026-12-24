@@ -4,7 +4,9 @@ using System.Data;
 using System.Data.SqlClient;
 using System.Linq;
 using System.Threading.Tasks;
+using System.Xml.Linq;
 using GTX.Models;
+using NodaTime;
 using Services;
 
 namespace GTX.Common
@@ -14,18 +16,26 @@ namespace GTX.Common
         private const int RowLimit = 500;
         private const int DetailPageSize = 20;
         private const string UnknownCountry = "Unknown";
-        private const string DatePredicate = "visit.StartedUtc >= @startDate AND visit.StartedUtc < @endDateExclusive";
+        private const string DatePredicate = "visit.StartedUtc >= @startUtc AND visit.StartedUtc < @endUtcExclusive";
+        private const string OffsetWindowJoin = @"
+JOIN (
+    SELECT span.value('(@start)[1]', 'datetime2(3)') AS StartUtc,
+        span.value('(@end)[1]', 'datetime2(3)') AS EndUtc,
+        span.value('(@seconds)[1]', 'int') AS OffsetSeconds
+    FROM @zoneOffsets.nodes('/offsets/span') AS intervalRows(span)
+) AS zone ON visit.StartedUtc >= zone.StartUtc AND visit.StartedUtc < zone.EndUtc";
+        private const string LocalDateColumn = @"
+CROSS APPLY (VALUES (CONVERT(date, DATEADD(second, zone.OffsetSeconds, visit.StartedUtc)))) AS calendar(LocalDate)";
         private const string CountryPredicate = @"
     AND ((@includeMissingCountryIp = 1 AND visit.ClientIp IS NULL) OR EXISTS (
         SELECT 1 FROM #SessionCountryMatch AS countryMatch WHERE countryMatch.ClientIp = visit.ClientIp
     ))";
         private const string DetailAnchorSql = @"WITH Anchor AS (
-    SELECT CONVERT(date, StartedUtc) AS DateUtc, TrafficChannel, [Source], LandingPath, LandingStock
+    SELECT TrafficChannel, [Source], LandingPath, LandingStock
     FROM dbo.SessionAcquisition
     WHERE EventId = @eventId
 )";
-        private const string DetailPredicate = @"visit.StartedUtc >= anchor.DateUtc
-    AND visit.StartedUtc < DATEADD(day, 1, anchor.DateUtc)
+        private const string DetailPredicate = DatePredicate + @"
     AND visit.TrafficChannel = anchor.TrafficChannel AND visit.[Source] = anchor.[Source]
     AND visit.LandingPath = anchor.LandingPath
     AND (visit.LandingStock = anchor.LandingStock OR (visit.LandingStock IS NULL AND anchor.LandingStock IS NULL))";
@@ -39,38 +49,47 @@ CROSS APPLY (VALUES (
         ELSE N'Unknown'
     END
 )) AS facet(Browser, DeviceType)";
+        private static readonly Instant EarliestStoredInstant = Instant.FromUtc(1, 1, 1, 0, 0);
+
+        internal static DateTimeZone ResolveTimeZone(string timeZoneId)
+        {
+            return string.IsNullOrEmpty(timeZoneId) ? DateTimeZone.Utc :
+                DateTimeZoneProviders.Tzdb.GetZoneOrNull(timeZoneId) ?? DateTimeZone.Utc;
+        }
 
         internal async Task<SessionAcquisitionReportModel> GetAsync(DateTime startDate, DateTime endDate,
-            string trafficChannel = null, string browser = null, string deviceType = null, string country = null)
+            string trafficChannel = null, string browser = null, string deviceType = null, string country = null,
+            string timeZoneId = null)
         {
+            var timeZone = ResolveTimeZone(timeZoneId);
             var filtered = trafficChannel != null || browser != null || deviceType != null || country != null;
             var report = new SessionAcquisitionReportModel
             {
                 StartDate = startDate.Date,
-                EndDate = endDate.Date
+                EndDate = endDate.Date,
+                TimeZoneId = timeZone.Id
             };
-
             using (var connection = new SqlConnection(connectionString))
             using (var command = connection.CreateCommand())
             {
                 command.CommandTimeout = 15;
-                command.Parameters.Add("@startDate", SqlDbType.Date).Value = report.StartDate;
-                command.Parameters.Add("@endDateExclusive", SqlDbType.Date).Value = report.EndDate.AddDays(1);
+                if (!AddDateRange(command, timeZone, LocalDate.FromDateTime(report.StartDate),
+                    LocalDate.FromDateTime(report.EndDate).PlusDays(1))) return report;
                 command.Parameters.Add("@trafficChannel", SqlDbType.VarChar, 10).Value = (object)trafficChannel ?? DBNull.Value;
                 command.Parameters.Add("@rowLimit", SqlDbType.Int).Value = RowLimit;
                 AddFacetParameters(command, browser, deviceType);
 
-                var visitScope = "\nFROM dbo.SessionAcquisition AS visit" + FacetJoin(browser, deviceType)
-                    + "\nWHERE " + DatePredicate + (trafficChannel == null ? "" : " AND TrafficChannel = @trafficChannel")
+                var visitSource = "\nFROM dbo.SessionAcquisition AS visit" + OffsetWindowJoin + FacetJoin(browser, deviceType);
+                var visitFilter = "\nWHERE " + DatePredicate + (trafficChannel == null ? "" : " AND TrafficChannel = @trafficChannel")
                     + FacetPredicates(browser, deviceType);
                 await connection.OpenAsync().ConfigureAwait(false);
                 if (country != null)
                     await PrepareCountryMatchesAsync(command, country,
-                        "SELECT DISTINCT visit.ClientIp" + visitScope + " AND visit.ClientIp IS NOT NULL;").ConfigureAwait(false);
+                        "SELECT DISTINCT visit.ClientIp" + visitSource + visitFilter + " AND visit.ClientIp IS NOT NULL;").ConfigureAwait(false);
 
                 command.CommandText = @"SET NOCOUNT ON;
 
-SELECT CONVERT(date, StartedUtc) AS DateUtc, TrafficChannel, [Source], LandingPath, LandingStock,
+SELECT calendar.LocalDate, TrafficChannel, [Source], LandingPath, LandingStock,
     COUNT_BIG(*) AS Sessions, MIN(EventId) AS ExampleEventId,
     COUNT_BIG(CASE WHEN TrafficChannel = 'meta' AND (
         [Source] IN (N'meta_ads', N'facebook_ads', N'instagram_ads', N'meta ads', N'facebook ads', N'instagram ads',
@@ -78,29 +97,29 @@ SELECT CONVERT(date, StartedUtc) AS DateUtc, TrafficChannel, [Source], LandingPa
         OR (Evidence = N'utm' AND Medium IN (N'paid_social', N'paid-social', N'paid social', N'paidsocial',
                      N'paid', N'cpc', N'ppc', N'cpm', N'cpa', N'cpv', N'cpl'))
         ) THEN 1 END) AS MetaAdsSessions
-INTO #GroupedSessionAcquisition" + visitScope + (country == null ? "" : CountryPredicate) + @"
-GROUP BY CONVERT(date, StartedUtc), TrafficChannel, [Source], LandingPath, LandingStock;
+INTO #GroupedSessionAcquisition" + visitSource + LocalDateColumn + visitFilter + (country == null ? "" : CountryPredicate) + @"
+GROUP BY calendar.LocalDate, TrafficChannel, [Source], LandingPath, LandingStock;
 
-SELECT TOP (@rowLimit) DateUtc, TrafficChannel, [Source], LandingPath, LandingStock, Sessions, ExampleEventId,
+SELECT TOP (@rowLimit) LocalDate, TrafficChannel, [Source], LandingPath, LandingStock, Sessions, ExampleEventId,
     SUM(Sessions) OVER () AS TotalSessions, COUNT_BIG(*) OVER () AS TotalGroups
 FROM #GroupedSessionAcquisition
-ORDER BY DateUtc DESC, Sessions DESC, TrafficChannel, [Source], LandingPath, LandingStock;
+ORDER BY LocalDate DESC, Sessions DESC, TrafficChannel, [Source], LandingPath, LandingStock;
 
 " + (filtered ? "" : @"
-    SELECT DateUtc, TrafficChannel, SUM(Sessions) AS Sessions, SUM(MetaAdsSessions) AS MetaAdsSessions
+    SELECT LocalDate, TrafficChannel, SUM(Sessions) AS Sessions, SUM(MetaAdsSessions) AS MetaAdsSessions
     FROM #GroupedSessionAcquisition
-    GROUP BY DateUtc, TrafficChannel
-    ORDER BY DateUtc, TrafficChannel;
+    GROUP BY LocalDate, TrafficChannel
+    ORDER BY LocalDate, TrafficChannel;
 
     SELECT GROUPING(facet.Browser) AS IsDevice,
         COALESCE(facet.Browser, facet.DeviceType) AS Label, COUNT_BIG(*) AS Sessions
-    FROM dbo.SessionAcquisition AS visit" + FacetValuesSql + @"
-    WHERE StartedUtc >= @startDate AND StartedUtc < @endDateExclusive
+    FROM dbo.SessionAcquisition AS visit" + OffsetWindowJoin + FacetValuesSql + @"
+    WHERE " + DatePredicate + @"
     GROUP BY GROUPING SETS ((facet.Browser), (facet.DeviceType))
     ORDER BY IsDevice, Sessions DESC, Label;
 
     SELECT visit.ClientIp, COUNT_BIG(*) AS Sessions
-    FROM dbo.SessionAcquisition AS visit
+    FROM dbo.SessionAcquisition AS visit" + OffsetWindowJoin + @"
     WHERE " + DatePredicate + @"
     GROUP BY visit.ClientIp;") + @"
 
@@ -124,9 +143,10 @@ DROP TABLE #GroupedSessionAcquisition;";
         }
 
         internal async Task<SessionAcquisitionDetailsModel> GetDetailsAsync(Guid eventId, int page,
-            string browser = null, string deviceType = null, string country = null)
+            string browser = null, string deviceType = null, string country = null, string timeZoneId = null)
         {
             if (page < 1) throw new ArgumentOutOfRangeException(nameof(page));
+            var timeZone = ResolveTimeZone(timeZoneId);
 
             using (var connection = new SqlConnection(connectionString))
             using (var command = connection.CreateCommand())
@@ -137,9 +157,15 @@ DROP TABLE #GroupedSessionAcquisition;";
                 command.Parameters.Add("@take", SqlDbType.Int).Value = DetailPageSize + 1;
                 AddFacetParameters(command, browser, deviceType);
 
-                var visitSource = "dbo.SessionAcquisition AS visit" + FacetJoin(browser, deviceType);
+                var visitSource = "dbo.SessionAcquisition AS visit" + OffsetWindowJoin + FacetJoin(browser, deviceType);
                 var visitPredicate = DetailPredicate + FacetPredicates(browser, deviceType);
                 await connection.OpenAsync().ConfigureAwait(false);
+                command.CommandText = "SELECT StartedUtc FROM dbo.SessionAcquisition WHERE EventId = @eventId;";
+                if (!(await command.ExecuteScalarAsync().ConfigureAwait(false) is DateTime startedUtc)) return null;
+                var localDate = ToLocalTime(startedUtc, timeZone).Date;
+                var details = new SessionAcquisitionDetailsModel { ExampleEventId = eventId, Page = page, TimeZoneId = timeZone.Id };
+                if (!AddDateRange(command, timeZone, localDate, localDate.PlusDays(1))) return details;
+
                 if (country != null)
                     await PrepareCountryMatchesAsync(command, country, DetailAnchorSql + @"
 SELECT DISTINCT visit.ClientIp
@@ -165,7 +191,6 @@ ORDER BY page.StartedUtc DESC, page.EventId DESC;";
                 {
                     if (!await reader.ReadAsync().ConfigureAwait(false)) return null;
 
-                    var details = new SessionAcquisitionDetailsModel { ExampleEventId = eventId, Page = page };
                     if (reader.IsDBNull(0)) return details;
 
                     var visits = new List<SessionAcquisitionVisit>();
@@ -180,7 +205,7 @@ ORDER BY page.StartedUtc DESC, page.EventId DESC;";
                         var clientIp = ReadNullableString(reader, 7);
                         visits.Add(new SessionAcquisitionVisit
                         {
-                            StartedUtc = DateTime.SpecifyKind(reader.GetDateTime(0), DateTimeKind.Utc),
+                            StartedLocal = ToLocalTime(reader.GetDateTime(0), timeZone).ToDateTimeOffset(),
                             ReferrerHost = ReadNullableString(reader, 1),
                             Browser = ReadNullableString(reader, 2),
                             BrowserMajorVersion = ReadNullableString(reader, 3),
@@ -204,6 +229,43 @@ ORDER BY page.StartedUtc DESC, page.EventId DESC;";
                     return details;
                 }
             }
+        }
+
+        private static ZonedDateTime ToLocalTime(DateTime utc, DateTimeZone timeZone)
+        {
+            return Instant.FromDateTimeUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc)).InZone(timeZone);
+        }
+
+        private static bool AddDateRange(SqlCommand command, DateTimeZone timeZone, LocalDate start, LocalDate endExclusive)
+        {
+            // A local date can skip or repeat midnight. Intersect its range with each UTC offset span.
+            var startAsUtc = start.AtMidnight().InUtc().ToInstant();
+            var endAsUtc = endExclusive.AtMidnight().InUtc().ToInstant();
+            var earliestUtc = Instant.Max(EarliestStoredInstant, startAsUtc - Duration.FromSeconds(timeZone.MaxOffset.Seconds));
+            var latestUtc = endAsUtc - Duration.FromSeconds(timeZone.MinOffset.Seconds);
+            var spans = new XElement("offsets");
+            Instant? firstUtc = null;
+            Instant lastUtc = default;
+            foreach (var interval in timeZone.GetZoneIntervals(earliestUtc, latestUtc))
+            {
+                var offset = Duration.FromSeconds(interval.WallOffset.Seconds);
+                var spanStart = Instant.Max(earliestUtc, startAsUtc - offset);
+                var spanEnd = endAsUtc - offset;
+                if (interval.HasStart) spanStart = Instant.Max(spanStart, interval.Start);
+                if (interval.HasEnd) spanEnd = Instant.Min(spanEnd, interval.End);
+                if (spanStart >= spanEnd) continue;
+
+                firstUtc = firstUtc ?? spanStart;
+                lastUtc = spanEnd;
+                spans.Add(new XElement("span", new XAttribute("start", spanStart.ToDateTimeUtc()),
+                    new XAttribute("end", spanEnd.ToDateTimeUtc()), new XAttribute("seconds", interval.WallOffset.Seconds)));
+            }
+
+            if (!firstUtc.HasValue) return false;
+            command.Parameters.Add("@startUtc", SqlDbType.DateTime2).Value = firstUtc.Value.ToDateTimeUtc();
+            command.Parameters.Add("@endUtcExclusive", SqlDbType.DateTime2).Value = lastUtc.ToDateTimeUtc();
+            command.Parameters.Add("@zoneOffsets", SqlDbType.Xml).Value = spans.ToString(SaveOptions.DisableFormatting);
+            return true;
         }
 
         private static string CountryLabel(string clientIp)
@@ -282,7 +344,7 @@ ORDER BY page.StartedUtc DESC, page.EventId DESC;";
             {
                 rows.Add(new SessionAcquisitionReportRow
                 {
-                    DateUtc = reader.GetDateTime(0),
+                    LocalDate = reader.GetDateTime(0),
                     TrafficChannel = reader.GetString(1),
                     Source = reader.GetString(2),
                     LandingPath = reader.GetString(3),
@@ -303,7 +365,7 @@ ORDER BY page.StartedUtc DESC, page.EventId DESC;";
             {
                 var point = new SessionAcquisitionTrendPoint
                 {
-                    DateUtc = reader.GetDateTime(0),
+                    LocalDate = reader.GetDateTime(0),
                     TrafficChannel = reader.GetString(1),
                     Sessions = reader.GetInt64(2)
                 };

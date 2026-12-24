@@ -1,6 +1,9 @@
 @using System.Globalization
 @using System.Linq
 @model GTX.Models.SessionAcquisitionDetailsModel
+@{
+    var utcSuffix = Model.TimeZoneId == "UTC" ? " (UTC)" : "";
+}
 
 <div data-session-details-response="@Model.ExampleEventId">
     @if (Model.Visits.Count == 0)
@@ -15,7 +18,7 @@
                 <caption class="visually-hidden">Individual sessions in this group</caption>
                 <thead>
                     <tr>
-                        <th scope="col">Started (UTC)</th>
+                        <th scope="col">Started@(utcSuffix)</th>
                         <th scope="col">Campaign and attribution</th>
                         <th scope="col">Referring site</th>
                         <th scope="col">Browser and device</th>
@@ -29,7 +32,11 @@
                         var device = string.Join(", ", new[] { visit.DeviceType, visit.OperatingSystem }.Where(value => !string.IsNullOrWhiteSpace(value)));
                         var medium = visit.Medium == "paid_social" ? "Paid social" : visit.Medium;
                         <tr>
-                            <td class="text-nowrap">@visit.StartedUtc.ToString("HH:mm:ss", CultureInfo.InvariantCulture)</td>
+                            <td class="text-nowrap">
+                                <time datetime="@visit.StartedLocal.ToString("O", CultureInfo.InvariantCulture)">
+                                    @visit.StartedLocal.ToString("HH:mm:ss", CultureInfo.InvariantCulture)
+                                </time>
+                            </td>
                             <td class="text-wrap text-break">
                                 <span data-session-signal="@visit.Evidence">@(visit.Evidence == "none" ? "Direct / unknown" : visit.Evidence)</span>
                                 @if (!string.IsNullOrWhiteSpace(medium))

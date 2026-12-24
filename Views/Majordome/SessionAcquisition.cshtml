@@ -7,12 +7,13 @@
     ViewData["SuppressPageTitle"] = true;
     var startDate = Model.StartDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
     var endDate = Model.EndDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    var utcSuffix = Model.TimeZoneId == "UTC" ? " (UTC)" : "";
     var hasSessions = string.IsNullOrWhiteSpace(Model.Error) && Model.Rows.Count > 0;
     var totalSessions = Model.TotalSessions.ToString("N0");
     var jsonSettings = new JsonSerializerSettings { StringEscapeHandling = StringEscapeHandling.EscapeHtml };
     var chartJson = JsonConvert.SerializeObject(Model.Trend.Select(point => new
     {
-        date = point.DateUtc.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+        date = point.LocalDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
         trafficChannel = point.TrafficChannel,
         sessions = point.Sessions
     }), jsonSettings);
@@ -96,12 +97,13 @@
             </div>
         }
         <form class="d-flex flex-wrap align-items-center gap-2 ms-auto fw-normal" action="@Url.Action("SessionAcquisition", "Majordome")" method="get" aria-label="Session date range">
+            <input id="session-acquisition-time-zone" type="hidden" name="timeZone" value="@Model.TimeZoneId" />
             <div class="d-flex align-items-center gap-2">
-                <label for="session-acquisition-start" class="form-label small mb-0 text-nowrap">Start date (UTC)</label>
+                <label for="session-acquisition-start" class="form-label small mb-0 text-nowrap">Start date@(utcSuffix)</label>
                 <input id="session-acquisition-start" name="startDate" type="date" class="form-control form-control-sm w-auto" value="@startDate" required />
             </div>
             <div class="d-flex align-items-center gap-2">
-                <label for="session-acquisition-end" class="form-label small mb-0 text-nowrap">End date (UTC)</label>
+                <label for="session-acquisition-end" class="form-label small mb-0 text-nowrap">End date@(utcSuffix)</label>
                 <input id="session-acquisition-end" name="endDate" type="date" class="form-control form-control-sm w-auto" value="@endDate" required />
             </div>
             <button type="submit" class="btn btn-sm btn-gradient shadow d-inline-flex align-items-center gap-1 text-nowrap">
@@ -171,7 +173,7 @@
                         <thead>
                             <tr>
                                 <th scope="col">Category</th>
-                                <th scope="col">Date (UTC)</th>
+                                <th scope="col">Date@(utcSuffix)</th>
                                 <th scope="col">Source</th>
                                 <th scope="col">Landing page</th>
                                 <th scope="col" class="text-end">Sessions</th>
@@ -211,6 +213,6 @@
     @if (hasSessions)
     {
         <script src="~/Scripts/chartjs/chart.umd.min.js?v=@(System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/chartjs/chart.umd.min.js")).Ticks)"></script>
-        <script src="~/Scripts/session-acquisition.js?v=@(System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/session-acquisition.js")).Ticks)"></script>
     }
+    <script src="~/Scripts/session-acquisition.js?v=@(System.IO.File.GetLastWriteTimeUtc(Server.MapPath("~/Scripts/session-acquisition.js")).Ticks)"></script>
 }

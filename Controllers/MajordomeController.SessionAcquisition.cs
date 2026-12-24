@@ -6,6 +6,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Threading.Tasks;
 using System.Web.Mvc;
+using NodaTime;
 
 namespace GTX.Controllers
 {
@@ -13,7 +14,7 @@ namespace GTX.Controllers
     {
         [HttpGet]
         public async Task<ActionResult> SessionAcquisition(string startDate, string endDate, string trafficChannel = null,
-            string browser = null, string deviceType = null, string country = null)
+            string browser = null, string deviceType = null, string country = null, string timeZone = null)
         {
             ViewBag.Title = "Session Acquisition";
             Response.Cache.SetNoStore();
@@ -21,19 +22,21 @@ namespace GTX.Controllers
             browser = string.IsNullOrWhiteSpace(browser) ? null : browser.Trim();
             country = string.IsNullOrWhiteSpace(country) ? null : country.Trim();
             var filtered = trafficChannel != null || browser != null || deviceType != null || country != null;
-            var today = DateTime.UtcNow.Date;
+            var reportTimeZone = SessionAcquisitionReportStore.ResolveTimeZone(timeZone);
+            var today = SystemClock.Instance.GetCurrentInstant().InZone(reportTimeZone).Date.ToDateTimeUnspecified();
             var hasEnd = TryReadAcquisitionDate(endDate, today, out var end);
             var hasStart = TryReadAcquisitionDate(startDate, today.AddDays(-29), out var start);
             var model = new SessionAcquisitionReportModel
             {
                 StartDate = start,
-                EndDate = end
+                EndDate = end,
+                TimeZoneId = reportTimeZone.Id
             };
 
             if (!hasStart || !hasEnd || start > end || end == DateTime.MaxValue.Date)
             {
                 if (filtered) return new HttpStatusCodeResult(400);
-                model.Error = "Enter a valid UTC date range. The start date must be on or before the end date.";
+                model.Error = "Enter a valid date range. The start date must be on or before the end date.";
                 return SessionAcquisitionError(model, 400);
             }
             if (trafficChannel != null && trafficChannel != "google_ads" && trafficChannel != "meta" && trafficChannel != "other")
@@ -42,7 +45,7 @@ namespace GTX.Controllers
 
             try
             {
-                var report = await new SessionAcquisitionReportStore().GetAsync(start, end, trafficChannel, browser, deviceType, country);
+                var report = await new SessionAcquisitionReportStore().GetAsync(start, end, trafficChannel, browser, deviceType, country, reportTimeZone.Id);
                 if (filtered) return PartialView("_SessionAcquisitionRows", report);
                 return View(report);
             }
@@ -60,7 +63,7 @@ namespace GTX.Controllers
 
         [HttpGet, RequireAdminRole(RequireMajordome = true)]
         public async Task<ActionResult> SessionAcquisitionDetails(Guid? eventId, int page = 1,
-            string browser = null, string deviceType = null, string country = null)
+            string browser = null, string deviceType = null, string country = null, string timeZone = null)
         {
             Response.Cache.SetNoStore();
             browser = string.IsNullOrWhiteSpace(browser) ? null : browser.Trim();
@@ -71,7 +74,7 @@ namespace GTX.Controllers
 
             try
             {
-                var details = await new SessionAcquisitionReportStore().GetDetailsAsync(eventId.Value, page, browser, deviceType, country);
+                var details = await new SessionAcquisitionReportStore().GetDetailsAsync(eventId.Value, page, browser, deviceType, country, timeZone);
                 if (details == null) return HttpNotFound();
                 return PartialView("_SessionAcquisitionDetails", details);
             }

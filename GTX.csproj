@@ -96,6 +96,9 @@
     <Reference Include="Newtonsoft.Json.Bson, Version=1.0.0.0, Culture=neutral, PublicKeyToken=30ad4fe6b2a6aeed, processorArchitecture=MSIL">
       <HintPath>packages\Newtonsoft.Json.Bson.1.0.3\lib\net45\Newtonsoft.Json.Bson.dll</HintPath>
     </Reference>
+    <Reference Include="NodaTime">
+      <HintPath>packages\NodaTime.3.3.7\lib\netstandard2.0\NodaTime.dll</HintPath>
+    </Reference>
     <Reference Include="OpenAI, Version=2.4.0.0, Culture=neutral, PublicKeyToken=b4187f3e65366280, processorArchitecture=MSIL">
       <HintPath>packages\OpenAI.2.4.0\lib\netstandard2.0\OpenAI.dll</HintPath>
     </Reference>

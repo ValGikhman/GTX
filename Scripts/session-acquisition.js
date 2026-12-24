@@ -364,7 +364,7 @@
         }
     }
 
-    function bindDetails($grid, getFilters) {
+    function bindDetails($grid, getFilters, timeZone) {
         const url = $grid.attr('data-details-url');
         let expanded = null;
 
@@ -383,7 +383,7 @@
             if (panel.request) return;
             panel.status.textContent = 'Loading sessions...';
             panel.results.setAttribute('aria-busy', 'true');
-            const data = { eventId: panel.eventId, page };
+            const data = { eventId: panel.eventId, page, timeZone };
             if (panel.filters.browser) data.browser = panel.filters.browser.key;
             if (panel.filters.deviceType) data.deviceType = panel.filters.deviceType.key;
             if (panel.filters.country) data.country = panel.filters.country.key;
@@ -463,7 +463,7 @@
         });
     }
 
-    function renderGrid(dates) {
+    function renderGrid(dates, timeZone) {
         const data = document.getElementById('session-acquisition-grid-data');
         if (!data || typeof $.fn.addGrid !== 'function') return;
 
@@ -471,7 +471,7 @@
             { field: 'detailId', title: '', width: 38, sortable: false, resizable: false, reorderable: false,
                 cellClass: 'inventory-dashboard-expand-cell', template: '#session-acquisition-expand-template' },
             { field: 'trafficCategory', sortField: 'trafficOrder', title: 'Category', width: 'clamp(3.5rem, 16vw, 5.5rem)' },
-            { field: 'date', title: 'Date (UTC)', width: 'clamp(4.375rem, 20vw, 6.25rem)' },
+            { field: 'date', title: timeZone === 'UTC' ? 'Date (UTC)' : 'Date', width: 'clamp(4.375rem, 20vw, 6.25rem)' },
             { field: 'source', title: 'Source', width: 'clamp(3.125rem, 14vw, 5.5rem)', cellClass: 'text-wrap text-break' },
             { field: 'landingPageLabel', sortField: 'landingPage', title: 'Landing page', width: 'clamp(4.25rem, 19vw, 9.5rem)', cellClass: 'text-wrap text-break' },
             { field: 'sessions', title: 'Sessions', width: 'clamp(3.5rem, 15vw, 4.75rem)', sortField: 'sessionCount', cellClass: 'text-end' }
@@ -506,7 +506,7 @@
             exportToExcel: false,
             exportToPdf: false
         });
-        bindDetails($grid, () => appliedFilters);
+        bindDetails($grid, () => appliedFilters, timeZone);
         $(data).closest('table').remove();
 
         const clearButton = document.getElementById('session-acquisition-clear-filter');
@@ -576,7 +576,7 @@
 
             $grid.attr('aria-busy', 'true');
             announce('Loading session groups for ' + labels + '...', true);
-            const query = { startDate: dates.start, endDate: dates.end };
+            const query = { startDate: dates.start, endDate: dates.end, timeZone };
             activeDimensions.forEach(dimension => { query[dimension] = selections[dimension].key; });
             const request = $.ajax({
                 url: $grid.attr('data-filter-url'),
@@ -608,11 +608,41 @@
         return { filter, clearButton };
     }
 
-    $(() => {
-        const data = document.getElementById('session-acquisition-chart-data');
-        if (!data) return;
+    function redirectForBrowserTimeZone(input) {
+        if (typeof window.Intl === 'undefined' || typeof window.Intl.DateTimeFormat !== 'function') return false;
 
-        const grid = renderGrid(data.dataset);
+        let timeZone;
+        try {
+            timeZone = new window.Intl.DateTimeFormat().resolvedOptions().timeZone;
+        } catch (error) {
+            return false;
+        }
+        if (!timeZone) return false;
+
+        const url = new URL(window.location.href);
+        const requestedZones = url.searchParams.getAll('timeZone');
+        if (requestedZones.length === 0 && timeZone === input.value) return false;
+        if (requestedZones.length === 1 && requestedZones[0] === timeZone) {
+            // Retain the request even when the server had to fall back to UTC.
+            input.value = timeZone;
+            return false;
+        }
+
+        url.searchParams.set('timeZone', timeZone);
+        window.location.replace(url.href);
+        return true;
+    }
+
+    $(() => {
+        const timeZoneInput = document.getElementById('session-acquisition-time-zone');
+        if (!timeZoneInput) return;
+        const timeZone = timeZoneInput.value;
+        if (redirectForBrowserTimeZone(timeZoneInput)) return;
+
+        const data = document.getElementById('session-acquisition-chart-data');
+        if (!data || typeof window.Intl === 'undefined' || typeof window.Intl.NumberFormat !== 'function') return;
+
+        const grid = renderGrid(data.dataset, timeZone);
         const filters = grid ? bindFilters(grid) : null;
         renderChannelChart(data, filters);
         document.querySelectorAll('[data-session-facet]').forEach(card => renderFacetChart(card, filters));
