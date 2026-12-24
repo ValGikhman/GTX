@@ -11,11 +11,14 @@ namespace GTX.Common {
     internal enum InventoryDeliveryResult {
         Published,
         UploadFailed,
+        UploadSizeUnconfirmed,
+        IncompleteUpload,
         PublicationUnconfirmed
     }
 
     internal sealed class InventoryExportDelivery {
         private const int TransferTimeoutMilliseconds = 20000;
+        private const int SizeTimeoutMilliseconds = 5000;
         private const int CleanupTimeoutMilliseconds = 5000;
         private readonly Uri feedUrl;
         private readonly NetworkCredential credentials;
@@ -62,6 +65,14 @@ namespace GTX.Common {
             var targetUrl = feedUrl.AbsolutePath.EndsWith("/", StringComparison.Ordinal)
                 ? new Uri(feedUrl, Uri.EscapeDataString(fileName))
                 : feedUrl;
+            var result = SendOnce(targetUrl, content, reportProgress);
+            if (result != InventoryDeliveryResult.IncompleteUpload) return result;
+
+            reportProgress?.Invoke("Retrying the incomplete upload...");
+            return SendOnce(targetUrl, content, reportProgress);
+        }
+
+        private InventoryDeliveryResult SendOnce(Uri targetUrl, byte[] content, Action<string> reportProgress) {
             // Keep partial transfers away from the filename the provider imports.
             var stagingUrl = new Uri(targetUrl, "inventory-" + Guid.NewGuid().ToString("N") + ".tmp");
             var uploadAttempted = false;
@@ -69,6 +80,7 @@ namespace GTX.Common {
             try {
                 reportProgress?.Invoke("Uploading the temporary inventory file...");
                 var upload = CreateRequest(stagingUrl, WebRequestMethods.Ftp.UploadFile);
+                upload.KeepAlive = true;
                 RunRequest(upload, () => {
                     // The server can create the staging file before the data stream opens.
                     uploadAttempted = true;
@@ -78,9 +90,19 @@ namespace GTX.Common {
                     using (upload.GetResponse()) { }
                 });
 
-                // Publish only after the server acknowledges the completed upload.
+                failure = InventoryDeliveryResult.UploadSizeUnconfirmed;
+                reportProgress?.Invoke("Checking the uploaded byte count...");
+                var uploadedBytes = ReadStagedSize(stagingUrl);
+                if (uploadedBytes != content.LongLength) {
+                    Trace.TraceWarning("Inventory upload size mismatch. Sent {0} bytes. The server reported {1} bytes.",
+                        content.LongLength, uploadedBytes);
+                    RemoveStagedFile(stagingUrl);
+                    return InventoryDeliveryResult.IncompleteUpload;
+                }
+
+                var fileName = Uri.UnescapeDataString(targetUrl.Segments.Last());
                 var rename = CreateRequest(stagingUrl, WebRequestMethods.Ftp.Rename);
-                rename.RenameTo = Uri.UnescapeDataString(targetUrl.Segments.Last());
+                rename.RenameTo = fileName;
                 failure = InventoryDeliveryResult.PublicationUnconfirmed;
                 reportProgress?.Invoke("Publishing " + fileName + "...");
                 RunRequest(rename, () => { using (rename.GetResponse()) { } });
@@ -97,6 +119,20 @@ namespace GTX.Common {
             }
 
             return InventoryDeliveryResult.Published;
+        }
+
+        private long ReadStagedSize(Uri url) {
+            // Keep the binary upload control connection open for SIZE and rename.
+            var size = CreateRequest(url, WebRequestMethods.Ftp.GetFileSize, SizeTimeoutMilliseconds);
+            size.KeepAlive = true;
+            var length = -1L;
+            RunRequest(size, () => {
+                using (var response = (FtpWebResponse)size.GetResponse()) {
+                    if (response.StatusCode == FtpStatusCode.FileStatus) length = response.ContentLength;
+                }
+            });
+            if (length < 0) throw new IOException("The provider did not report the temporary file size.");
+            return length;
         }
 
         private void RemoveStagedFile(Uri url) {
@@ -129,6 +165,7 @@ namespace GTX.Common {
         private FtpWebRequest CreateRequest(Uri url, string method, int timeout = TransferTimeoutMilliseconds) {
             var request = (FtpWebRequest)WebRequest.Create(url);
             request.Method = method;
+            request.ConnectionGroupName = nameof(InventoryExportDelivery);
             request.Credentials = credentials;
             request.EnableSsl = true;
             request.UseBinary = true;

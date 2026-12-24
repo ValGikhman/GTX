@@ -46,7 +46,8 @@
         </div>
     }
     <!-- Quick Search -->
-    <div class="inventory-term-search d-flex justify-content-center">
+    <div class="inventory-term-search d-flex justify-content-center position-relative">
+        <span class="inventory-loading-label d-none position-absolute top-50 start-50 translate-middle fw-semibold" role="status">loading....</span>
         <div id="filterWrapper" class="input-group rounded-4">
             <!-- Search box -->
             <input type="search" id="filterTerm" class="form-control rounded-start-4 rounded-end-4 shadow" placeholder="@I18n.R("All_SearchInResults")" aria-label="@I18n.R("All_SearchInResults")">

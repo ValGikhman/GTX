@@ -626,7 +626,7 @@ function calculateMonthlyPayment(P, rate, month) {
         var $modelInstruction = $modelPanel.find("[data-empty-panel-for='model']");
 
         if (hasMakes) {
-            $("#inventory > li.card").each(function () {
+            window.getInventoryCards().each(function () {
                 var $vehicle = $(this);
                 var make = normalizeInventoryValue($vehicle.data("make"));
                 var model = normalizeInventoryValue($vehicle.data("model"));
@@ -696,13 +696,82 @@ function calculateMonthlyPayment(P, rate, month) {
     var inventoryPageSizeSelector = ".inventory-page-size-select";
     var inventoryPagerSelector = ".inventory-pager";
     var inventoryPageSizeDefaultKey = "inventoryPageSizeDefault";
+    var mobileInventory = null;
+
+    // Detached cards retain their data, event handlers and original order for filtering.
+    window.getInventoryCards = function () {
+        return mobileInventory ? mobileInventory.cards : $("#inventory > li.card");
+    };
+
+    function createMobileInventory(grid, cards) {
+        var batchSize = 12;
+        var footer = grid.querySelector(".inventory-bottom-paging");
+        var matches;
+        var shown;
+        var observer = new IntersectionObserver(function (entries) {
+            if (entries.some(function (entry) {
+                return entry.isIntersecting && entry.target === matches[shown - 1];
+            })) {
+                appendBatch();
+                scheduleInventoryCardImageRefresh();
+            }
+        }, { root: grid, rootMargin: "0px 0px 900px" });
+
+        function watchLastCard() {
+            observer.disconnect();
+            if (shown < matches.length) observer.observe(matches[shown - 1]);
+        }
+
+        function appendBatch() {
+            var end = Math.min(shown + batchSize, matches.length);
+            var fragment = document.createDocumentFragment();
+            while (shown < end) fragment.appendChild(matches[shown++]);
+            grid.insertBefore(fragment, footer);
+            watchLastCard();
+        }
+
+        function render(items, limit) {
+            matches = items;
+            shown = Math.min(limit, matches.length);
+            var keep = new Set(matches.slice(0, shown).get());
+            grid.querySelectorAll("li.card").forEach(function (card) {
+                if (!keep.has(card)) card.remove();
+            });
+
+            // Leave cards already in place alone, especially their financing widgets.
+            var next = grid.firstElementChild;
+            for (var i = 0; i < shown; i++) {
+                var card = matches[i];
+                if (card !== next) grid.insertBefore(card, next);
+                next = card.nextElementSibling;
+            }
+            watchLastCard();
+        }
+
+        cards.each(function () { this.style.display = ""; });
+        return {
+            cards: cards,
+            reset: function (items) {
+                grid.scrollTop = 0;
+                render(items, batchSize);
+            },
+            restore: function () { render(cards, cards.length); }
+        };
+    }
+
+    window.prepareMobileInventory = function () {
+        var grid = document.getElementById("inventory");
+        if (!grid || !window.IntersectionObserver || !isInventoryTouchLayout() || mobileInventory) return;
+        mobileInventory = createMobileInventory(grid, window.getInventoryCards());
+        mobileInventory.reset(inventoryMatchedCards());
+    };
 
     function isInventoryCardMatched($vehicle) {
         return $vehicle.attr("data-inventory-filter-match") !== "0";
     }
 
     function inventoryMatchedCards() {
-        return $("#inventory > li.card").filter(function () {
+        return window.getInventoryCards().filter(function () {
             return isInventoryCardMatched($(this));
         });
     }
@@ -818,7 +887,7 @@ function calculateMonthlyPayment(P, rate, month) {
     function applyInventoryPagination(options) {
         options = options || {};
 
-        var $allItems = $("#inventory > li.card");
+        var $allItems = window.getInventoryCards();
         if (!$allItems.length) return;
 
         var $matched = inventoryMatchedCards();
@@ -831,6 +900,17 @@ function calculateMonthlyPayment(P, rate, month) {
 
         if (options.resetPage) {
             inventoryCurrentPage = 1;
+        }
+
+        if (mobileInventory) {
+            if (isInventoryTouchLayout()) {
+                mobileInventory.reset($matched);
+                syncInventoryPager(totalCount, pageSize, totalPages, 0, totalCount);
+                scheduleInventoryCardImageRefresh();
+                return;
+            }
+            mobileInventory.restore();
+            mobileInventory = null;
         }
 
         if (!pagingEnabled) {
@@ -876,7 +956,21 @@ function calculateMonthlyPayment(P, rate, month) {
 
         if (!$pageSize.length || !$pager.length || !$("#inventory").length) return;
 
-        if ($pageSize.first().closest("[hidden]").length) {
+        var pagerHidden = $pageSize.first().closest("[hidden]").length > 0;
+        var wasTouchLayout = isInventoryTouchLayout();
+        $(window).off("resize.inventoryPagination").on("resize.inventoryPagination", function () {
+            // A keyboard resize must not discard batches. A layout switch must restore them.
+            var touchLayout = isInventoryTouchLayout();
+            if (wasTouchLayout === touchLayout && (touchLayout || pagerHidden)) return;
+            wasTouchLayout = touchLayout;
+            window.clearTimeout(inventoryPaginationResizeTimer);
+            inventoryPaginationResizeTimer = window.setTimeout(function () {
+                window.prepareMobileInventory();
+                applyInventoryPagination();
+            }, 80);
+        });
+
+        if (pagerHidden) {
             syncInventoryPageSizeControls(inventoryAllPageSize);
             return;
         }
@@ -914,17 +1008,6 @@ function calculateMonthlyPayment(P, rate, month) {
             }
 
             applyInventoryPagination({ scrollToTop: true });
-        });
-
-        var wasTouchLayout = isInventoryTouchLayout();
-        $(window).off("resize.inventoryPagination").on("resize.inventoryPagination", function () {
-            // Opening the software keyboard changes height without changing paging mode.
-            if (wasTouchLayout && isInventoryTouchLayout()) return;
-            wasTouchLayout = isInventoryTouchLayout();
-            window.clearTimeout(inventoryPaginationResizeTimer);
-            inventoryPaginationResizeTimer = window.setTimeout(function () {
-                applyInventoryPagination();
-            }, 80);
         });
     }
 
@@ -1140,7 +1223,7 @@ function calculateMonthlyPayment(P, rate, month) {
             if (!counts[field]) counts[field] = Object.create(null);
         });
 
-        $("#inventory > li.card").each(function () {
+        window.getInventoryCards().each(function () {
             var $vehicle = $(this);
             var eligible = inventoryRangeMatches($vehicle, ranges) &&
                 inventoryTermMatches($vehicle, filter) &&
@@ -1289,6 +1372,9 @@ function calculateMonthlyPayment(P, rate, month) {
 
         syncRouteTypeFilter();
         window.applyInventoryPanelFilters();
-        document.documentElement.classList.remove("inventory-page-loading");
+        // On mobile, the inventory view reveals search at window.load.
+        if (!isInventoryTouchLayout()) {
+            document.documentElement.classList.remove("inventory-page-loading");
+        }
     });
 })();

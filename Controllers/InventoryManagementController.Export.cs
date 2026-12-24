@@ -148,6 +148,10 @@ namespace GTX.Controllers {
                         "{0} accepted {1} ({2:N0} bytes).", providerName, fileName, content.LongLength));
                 case InventoryDeliveryResult.UploadFailed:
                     return new InventoryDeliveryReceipt(false, "The temporary upload to " + providerName + " failed. Check the provider connection and feed permissions.");
+                case InventoryDeliveryResult.UploadSizeUnconfirmed:
+                    return new InventoryDeliveryReceipt(false, providerName + " could not confirm the uploaded byte count. Publication stopped before replacing " + fileName + ".");
+                case InventoryDeliveryResult.IncompleteUpload:
+                    return new InventoryDeliveryReceipt(false, providerName + " reported a different file size after two uploads. Publication stopped before replacing " + fileName + ".");
                 default:
                     return new InventoryDeliveryReceipt(false, "Publishing " + fileName + " could not be confirmed. Check the provider feed before sending again.");
             }

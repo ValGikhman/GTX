@@ -7,7 +7,7 @@
         <tr data-event-id="@row.ExampleEventId" data-sessions="@row.Sessions.ToString(CultureInfo.InvariantCulture)"
             data-traffic-channel="@row.TrafficChannel" data-landing-stock="@row.LandingStock">
             <td class="text-nowrap">@category</td>
-            <td class="text-nowrap">@row.DateUtc.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</td>
+            <td class="text-nowrap">@row.LocalDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</td>
             <td class="text-break">@(row.Source == "(direct)" ? "Direct / unknown" : row.Source)</td>
             <td class="text-break">
                 <span data-session-landing-path>@row.LandingPath</span>

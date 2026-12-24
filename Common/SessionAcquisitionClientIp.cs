@@ -74,7 +74,7 @@ namespace GTX.Common
             return (IPAddress.Parse(address).GetAddressBytes(), prefixLength);
         }
 
-        private static bool IsCloudflareProxy(IPAddress peer)
+        internal static bool IsCloudflareProxy(IPAddress peer)
         {
             var address = peer.GetAddressBytes();
             foreach (var network in CloudflareNetworks)

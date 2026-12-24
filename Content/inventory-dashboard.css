@@ -1124,15 +1124,34 @@ html[data-background-theme="dark"] #session-acquisition-grid .pg-grid-table > tb
     border-bottom-width: 0;
 }
 
+.session-acquisition-panels {
+    --session-panel-rows: auto minmax(10rem, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+}
+
 .session-acquisition-panels > .inventory-dashboard-card {
     height: auto;
+    max-height: none;
+    min-width: 0;
+}
+
+.session-acquisition-chart-row {
+    --session-plot-size: 11rem;
+    --session-legend-height: 6rem;
+    grid-template-columns: repeat(4, minmax(10.5rem, 1fr));
+    overflow-x: auto;
+    scrollbar-width: thin;
+}
+
+.session-acquisition-chart-card {
+    background: var(--dashboard-panel-surface);
     min-width: 0;
 }
 
 .session-acquisition-plot {
     position: relative;
     width: 100%;
-    height: clamp(13rem, 40vh, 24rem);
+    height: var(--session-plot-size);
 }
 
 .session-acquisition-plot canvas {
@@ -1143,25 +1162,37 @@ html[data-background-theme="dark"] #session-acquisition-grid .pg-grid-table > tb
 }
 
 .session-acquisition-round-plot {
-    flex-shrink: 0;
-    width: min(19rem, 66vw, 100%);
+    width: min(var(--session-plot-size), 100%);
     height: auto;
     aspect-ratio: 1;
 }
 
-.session-acquisition .session-acquisition-source-chart .inventory-dashboard-legend {
-    max-height: none;
-    overflow: visible;
+.session-acquisition-chart-card .inventory-dashboard-legend-item {
+    padding: .25rem .45rem;
+    font-size: .72rem;
+}
+
+.session-acquisition .session-acquisition-chart-card .inventory-dashboard-legend {
+    max-height: var(--session-legend-height);
+    overflow-y: auto;
+    align-content: flex-start;
+    scrollbar-width: thin;
 }
 
 @media (min-width: 1200px) {
     .session-acquisition-panels {
-        grid-template-columns: minmax(0, 7fr) minmax(0, 13fr);
+        --session-panel-rows: minmax(14rem, 1fr);
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .session-acquisition-chart-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-content: start;
     }
 }
 
-@media (min-width: 1200px) and (min-height: 800px) {
-    .body-content:has(> .session-acquisition) {
+@media (min-width: 992px) and (min-height: 760px) {
+    .body-content:has(> .session-acquisition > .session-acquisition-panels) {
         display: flex;
         flex-direction: column;
     }
@@ -1170,38 +1201,55 @@ html[data-background-theme="dark"] #session-acquisition-grid .pg-grid-table > tb
         flex-shrink: 0;
     }
 
-    .session-acquisition {
+    .session-acquisition:has(> .session-acquisition-panels) {
         flex: 1 1 0;
-        min-height: 0;
+        min-height: min-content;
         padding-bottom: 4.25rem;
     }
 
     .session-acquisition-panels {
         flex: 1 1 0;
-        grid-template-rows: minmax(0, 1fr);
-        min-height: 0;
+        grid-template-rows: var(--session-panel-rows);
+        min-height: min-content;
     }
 
-    .session-acquisition-source-chart {
-        flex: 1 1 0;
-        justify-content: safe center;
-        min-height: 0;
-        overflow-y: auto;
-    }
-
-    .session-acquisition-plot:not(.session-acquisition-round-plot) {
-        flex: 1 1 auto;
-        min-height: 13rem;
+    .session-acquisition-chart-row {
+        --session-plot-size: clamp(8.5rem, 17.5dvh, 11rem);
+        --session-legend-height: min(6rem, 8dvh);
     }
 
     .session-acquisition .inventory-dashboard-grid-shell {
         min-height: 0;
     }
 
+    .session-acquisition .inventory-dashboard-grid-wrap:has(#session-acquisition-grid:not(.d-none)) {
+        contain: size;
+        overflow: hidden;
+    }
+
     #session-acquisition-grid,
     #session-acquisition-grid .pg-grid-wrapper {
         height: 100%;
         min-height: 0;
+    }
+}
+
+@media (min-width: 1200px) and (min-height: 760px) {
+    .session-acquisition-chart-row {
+        --session-plot-size: clamp(7rem, 14.5dvh, 10rem);
+        --session-legend-height: min(4rem, 6dvh);
+        flex: 1 1 auto;
+        min-height: 0;
+        contain: size;
+        overflow: auto;
+    }
+
+    #session-acquisition-donut-total .inventory-dashboard-number {
+        font-size: clamp(1.25rem, 2.6dvh, 2rem);
+    }
+
+    #session-acquisition-donut-total .inventory-dashboard-center-label {
+        font-size: .625rem;
     }
 }
 
