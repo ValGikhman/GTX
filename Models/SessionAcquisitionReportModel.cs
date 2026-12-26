@@ -38,9 +38,6 @@ namespace GTX.Models
         public Guid ExampleEventId { get; set; }
         public DateTime LocalDate { get; set; }
         public string TrafficChannel { get; set; }
-        public string Source { get; set; }
-        public string LandingPath { get; set; }
-        public string LandingStock { get; set; }
         public long Sessions { get; set; }
     }
 
@@ -56,6 +53,9 @@ namespace GTX.Models
     public sealed class SessionAcquisitionVisit
     {
         public DateTimeOffset StartedLocal { get; set; }
+        public string Source { get; set; }
+        public string LandingPath { get; set; }
+        public string LandingStock { get; set; }
         public string ReferrerHost { get; set; }
         public string Medium { get; set; }
         public string Campaign { get; set; }

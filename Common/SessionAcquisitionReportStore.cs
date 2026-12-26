@@ -14,6 +14,7 @@ namespace GTX.Common
     internal sealed class SessionAcquisitionReportStore : BaseService
     {
         private const int RowLimit = 500;
+        private const int TrafficChannelCount = 3;
         private const int DetailPageSize = 20;
         private const string UnknownCountry = "Unknown";
         private const string DatePredicate = "visit.StartedUtc >= @startUtc AND visit.StartedUtc < @endUtcExclusive";
@@ -31,14 +32,11 @@ CROSS APPLY (VALUES (CONVERT(date, DATEADD(second, zone.OffsetSeconds, visit.Sta
         SELECT 1 FROM #SessionCountryMatch AS countryMatch WHERE countryMatch.ClientIp = visit.ClientIp
     ))";
         private const string DetailAnchorSql = @"WITH Anchor AS (
-    SELECT TrafficChannel, [Source], LandingPath, LandingStock
+    SELECT TrafficChannel
     FROM dbo.SessionAcquisition
     WHERE EventId = @eventId
 )";
-        private const string DetailPredicate = DatePredicate + @"
-    AND visit.TrafficChannel = anchor.TrafficChannel AND visit.[Source] = anchor.[Source]
-    AND visit.LandingPath = anchor.LandingPath
-    AND (visit.LandingStock = anchor.LandingStock OR (visit.LandingStock IS NULL AND anchor.LandingStock IS NULL))";
+        private const string DetailPredicate = DatePredicate + " AND visit.TrafficChannel = anchor.TrafficChannel";
         private const string FacetValuesSql = @"
 CROSS APPLY (VALUES (
     COALESCE(NULLIF(LTRIM(RTRIM(visit.Browser)), N''), N'Unknown'),
@@ -63,6 +61,7 @@ CROSS APPLY (VALUES (
         {
             var timeZone = ResolveTimeZone(timeZoneId);
             var filtered = trafficChannel != null || browser != null || deviceType != null || country != null;
+            var dayLimit = trafficChannel == null ? RowLimit / TrafficChannelCount : RowLimit;
             var report = new SessionAcquisitionReportModel
             {
                 StartDate = startDate.Date,
@@ -76,7 +75,7 @@ CROSS APPLY (VALUES (
                 if (!AddDateRange(command, timeZone, LocalDate.FromDateTime(report.StartDate),
                     LocalDate.FromDateTime(report.EndDate).PlusDays(1))) return report;
                 command.Parameters.Add("@trafficChannel", SqlDbType.VarChar, 10).Value = (object)trafficChannel ?? DBNull.Value;
-                command.Parameters.Add("@rowLimit", SqlDbType.Int).Value = RowLimit;
+                command.Parameters.Add("@dayLimit", SqlDbType.Int).Value = dayLimit;
                 AddFacetParameters(command, browser, deviceType);
 
                 var visitSource = "\nFROM dbo.SessionAcquisition AS visit" + OffsetWindowJoin + FacetJoin(browser, deviceType);
@@ -89,7 +88,7 @@ CROSS APPLY (VALUES (
 
                 command.CommandText = @"SET NOCOUNT ON;
 
-SELECT calendar.LocalDate, TrafficChannel, [Source], LandingPath, LandingStock,
+SELECT calendar.LocalDate, TrafficChannel,
     COUNT_BIG(*) AS Sessions, MIN(EventId) AS ExampleEventId,
     COUNT_BIG(CASE WHEN TrafficChannel = 'meta' AND (
         [Source] IN (N'meta_ads', N'facebook_ads', N'instagram_ads', N'meta ads', N'facebook ads', N'instagram ads',
@@ -98,17 +97,33 @@ SELECT calendar.LocalDate, TrafficChannel, [Source], LandingPath, LandingStock,
                      N'paid', N'cpc', N'ppc', N'cpm', N'cpa', N'cpv', N'cpl'))
         ) THEN 1 END) AS MetaAdsSessions
 INTO #GroupedSessionAcquisition" + visitSource + LocalDateColumn + visitFilter + (country == null ? "" : CountryPredicate) + @"
-GROUP BY calendar.LocalDate, TrafficChannel, [Source], LandingPath, LandingStock;
+GROUP BY calendar.LocalDate, TrafficChannel;
 
-SELECT TOP (@rowLimit) LocalDate, TrafficChannel, [Source], LandingPath, LandingStock, Sessions, ExampleEventId,
-    SUM(Sessions) OVER () AS TotalSessions, COUNT_BIG(*) OVER () AS TotalGroups
-FROM #GroupedSessionAcquisition
-ORDER BY LocalDate DESC, Sessions DESC, TrafficChannel, [Source], LandingPath, LandingStock;
+WITH VisibleDates AS (
+    SELECT TOP (@dayLimit) LocalDate
+    FROM #GroupedSessionAcquisition
+    GROUP BY LocalDate
+    ORDER BY LocalDate DESC
+), TrafficChannels AS (
+    SELECT TrafficChannel, SortOrder
+    FROM (VALUES ('google_ads', 0), ('meta', 1), ('other', 2)) AS channel(TrafficChannel, SortOrder)
+    WHERE @trafficChannel IS NULL OR TrafficChannel = @trafficChannel
+), Totals AS (
+    SELECT SUM(Sessions) AS TotalSessions, COUNT(DISTINCT LocalDate) AS TotalDays
+    FROM #GroupedSessionAcquisition
+)
+SELECT reportDate.LocalDate, channel.TrafficChannel, COALESCE(grouped.Sessions, 0), grouped.ExampleEventId,
+    totals.TotalSessions, totals.TotalDays
+FROM VisibleDates AS reportDate
+CROSS JOIN TrafficChannels AS channel
+CROSS JOIN Totals AS totals
+LEFT JOIN #GroupedSessionAcquisition AS grouped
+    ON grouped.LocalDate = reportDate.LocalDate AND grouped.TrafficChannel = channel.TrafficChannel
+ORDER BY reportDate.LocalDate DESC, channel.SortOrder;
 
 " + (filtered ? "" : @"
-    SELECT LocalDate, TrafficChannel, SUM(Sessions) AS Sessions, SUM(MetaAdsSessions) AS MetaAdsSessions
+    SELECT LocalDate, TrafficChannel, Sessions, MetaAdsSessions
     FROM #GroupedSessionAcquisition
-    GROUP BY LocalDate, TrafficChannel
     ORDER BY LocalDate, TrafficChannel;
 
     SELECT GROUPING(facet.Browser) AS IsDevice,
@@ -127,7 +142,7 @@ DROP TABLE #GroupedSessionAcquisition;";
 
                 using (var reader = await command.ExecuteReaderAsync().ConfigureAwait(false))
                 {
-                    await ReadRowsAsync(reader, report).ConfigureAwait(false);
+                    await ReadRowsAsync(reader, report, dayLimit).ConfigureAwait(false);
                     if (!filtered && await reader.NextResultAsync().ConfigureAwait(false))
                     {
                         await ReadTrendAsync(reader, report).ConfigureAwait(false);
@@ -175,18 +190,19 @@ FROM Anchor AS anchor CROSS JOIN " + visitSource + "\nWHERE " + visitPredicate +
                 command.CommandText = DetailAnchorSql + @"
 SELECT page.StartedUtc, page.ReferrerHost, page.Browser, page.BrowserMajorVersion, page.OperatingSystem,
     page.DeviceType, page.[Language], page.ClientIp,
-    page.Content, page.Term, page.NetworkProvider, page.Medium, page.Campaign, page.CampaignId, page.Evidence
+    page.Content, page.Term, page.NetworkProvider, page.Medium, page.Campaign, page.CampaignId, page.Evidence,
+    page.[Source], page.LandingPath, page.LandingStock
 FROM Anchor AS anchor
 OUTER APPLY (
     SELECT visit.StartedUtc, visit.EventId, visit.ReferrerHost, visit.Browser, visit.BrowserMajorVersion,
         visit.OperatingSystem, visit.DeviceType, visit.[Language], visit.ClientIp,
         visit.Content, visit.Term, visit.NetworkProvider,
-        visit.Medium, visit.Campaign, visit.CampaignId, visit.Evidence
+        visit.Medium, visit.Campaign, visit.CampaignId, visit.Evidence, visit.[Source], visit.LandingPath, visit.LandingStock
     FROM " + visitSource + "\n    WHERE " + visitPredicate + (country == null ? "" : CountryPredicate) + @"
-    ORDER BY visit.StartedUtc DESC, visit.EventId DESC
+    ORDER BY visit.StartedUtc DESC, visit.[Source] ASC, visit.Campaign ASC, visit.LandingPath ASC, visit.EventId DESC
     OFFSET @offset ROWS FETCH NEXT @take ROWS ONLY
 ) AS page
-ORDER BY page.StartedUtc DESC, page.EventId DESC;";
+ORDER BY page.StartedUtc DESC, page.[Source] ASC, page.Campaign ASC, page.LandingPath ASC, page.EventId DESC;";
                 using (var reader = await command.ExecuteReaderAsync().ConfigureAwait(false))
                 {
                     if (!await reader.ReadAsync().ConfigureAwait(false)) return null;
@@ -220,7 +236,10 @@ ORDER BY page.StartedUtc DESC, page.EventId DESC;";
                             Medium = reader.GetString(11),
                             Campaign = ReadNullableString(reader, 12),
                             CampaignId = ReadNullableString(reader, 13),
-                            Evidence = reader.GetString(14)
+                            Evidence = reader.GetString(14),
+                            Source = reader.GetString(15),
+                            LandingPath = reader.GetString(16),
+                            LandingStock = ReadNullableString(reader, 17)
                         });
                     }
                     while (await reader.ReadAsync().ConfigureAwait(false));
@@ -333,12 +352,12 @@ ORDER BY page.StartedUtc DESC, page.EventId DESC;";
             return reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);
         }
 
-        private static async Task ReadRowsAsync(SqlDataReader reader, SessionAcquisitionReportModel report)
+        private static async Task ReadRowsAsync(SqlDataReader reader, SessionAcquisitionReportModel report, int dayLimit)
         {
             if (!await reader.ReadAsync().ConfigureAwait(false)) return;
 
-            report.TotalSessions = reader.GetInt64(7);
-            report.HasMore = reader.GetInt64(8) > RowLimit;
+            report.TotalSessions = reader.GetInt64(4);
+            report.HasMore = reader.GetInt32(5) > dayLimit;
             var rows = new List<SessionAcquisitionReportRow>();
             do
             {
@@ -346,11 +365,8 @@ ORDER BY page.StartedUtc DESC, page.EventId DESC;";
                 {
                     LocalDate = reader.GetDateTime(0),
                     TrafficChannel = reader.GetString(1),
-                    Source = reader.GetString(2),
-                    LandingPath = reader.GetString(3),
-                    LandingStock = ReadNullableString(reader, 4),
-                    Sessions = reader.GetInt64(5),
-                    ExampleEventId = reader.GetGuid(6)
+                    Sessions = reader.GetInt64(2),
+                    ExampleEventId = reader.IsDBNull(3) ? Guid.Empty : reader.GetGuid(3)
                 });
             }
             while (await reader.ReadAsync().ConfigureAwait(false));

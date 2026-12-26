@@ -143,7 +143,23 @@
                             <div class="session-acquisition-plot session-acquisition-round-plot mx-auto mb-2">
                                 <canvas data-session-facet-canvas role="img" aria-label="@("Sessions by " + facet.Title.ToLowerInvariant())" aria-describedby="@legendId"></canvas>
                             </div>
-                            <ul id="@legendId" data-session-facet-legend class="inventory-dashboard-legend list-unstyled m-0" aria-label="@(facet.Title + " filters")"></ul>
+                            @if (facet.Key == "country")
+                            {
+                                <div class="dropdown inventory-dashboard-picker text-center">
+                                    <button id="session-acquisition-country-toggle" type="button"
+                                            class="btn btn-sm btn-gradient dropdown-toggle d-inline-flex align-items-center gap-2 mw-100"
+                                            data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}'
+                                            aria-expanded="false" aria-controls="@legendId">
+                                        <span class="visually-hidden">Country filter</span>
+                                        <span class="text-truncate" data-session-country-selection>All countries</span>
+                                    </button>
+                                    <ul id="@legendId" data-session-facet-legend class="dropdown-menu majordome-batch-actions-menu p-1 shadow" aria-labelledby="session-acquisition-country-toggle"></ul>
+                                </div>
+                            }
+                            else
+                            {
+                                <ul id="@legendId" data-session-facet-legend class="inventory-dashboard-legend list-unstyled m-0" aria-label="@(facet.Title + " filters")"></ul>
+                            }
                             <script type="application/json" data-session-facet-data>@Html.Raw(facet.Json)</script>
                         </section>
                     }
@@ -169,13 +185,11 @@
                          data-filter-url="@Url.Action("SessionAcquisition", "Majordome")"
                          data-details-url="@Url.Action("SessionAcquisitionDetails", "Majordome")"></div>
                     <table class="table table-hover align-middle mb-0 session-acquisition-fallback-table">
-                        <caption class="visually-hidden">Daily session counts by traffic category, source, landing page, and stock</caption>
+                        <caption class="visually-hidden">Daily session counts by traffic category</caption>
                         <thead>
                             <tr>
-                                <th scope="col">Category</th>
                                 <th scope="col">Date@(utcSuffix)</th>
-                                <th scope="col">Source</th>
-                                <th scope="col">Landing page</th>
+                                <th scope="col">Category</th>
                                 <th scope="col" class="text-end">Sessions</th>
                             </tr>
                         </thead>
@@ -186,11 +200,13 @@
         </div>
         <script type="application/json" id="session-acquisition-chart-data" data-start="@startDate" data-end="@endDate">@Html.Raw(chartJson)</script>
         <script type="text/x-addgrid-template" id="session-acquisition-expand-template">
+            {{#if eventId}}
             <button type="button" class="inventory-dashboard-expand-button" data-session-details-toggle
                     aria-controls="{{detailId}}" aria-expanded="false" title="Session details">
                 <i class="bi bi-chevron-right" aria-hidden="true"></i>
                 <span class="visually-hidden">Session details</span>
             </button>
+            {{/if}}
         </script>
         <script type="text/x-addgrid-template" id="session-acquisition-details-template">
             <div class="p-2 p-sm-3 bg-body-tertiary">

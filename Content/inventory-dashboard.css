@@ -150,6 +150,11 @@ html.theme-red .inventory-dashboard {
     max-height: min(26rem, 45dvh);
 }
 
+.inventory-dashboard-picker #session-acquisition-country-legend {
+    max-height: min(18rem, 40dvh);
+    overscroll-behavior: contain;
+}
+
 #inventoryDashboardRange {
     height: 2.15rem;
 }

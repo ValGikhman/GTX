@@ -19,6 +19,8 @@
                 <thead>
                     <tr>
                         <th scope="col">Started@(utcSuffix)</th>
+                        <th scope="col">Source</th>
+                        <th scope="col">Landing page</th>
                         <th scope="col">Campaign and attribution</th>
                         <th scope="col">Referring site</th>
                         <th scope="col">Browser and device</th>
@@ -36,6 +38,14 @@
                                 <time datetime="@visit.StartedLocal.ToString("O", CultureInfo.InvariantCulture)">
                                     @visit.StartedLocal.ToString("HH:mm:ss", CultureInfo.InvariantCulture)
                                 </time>
+                            </td>
+                            <td class="text-wrap text-break">@(visit.Source == "(direct)" ? "Direct / unknown" : visit.Source ?? "-")</td>
+                            <td class="text-wrap text-break">
+                                @(visit.LandingPath ?? "-")
+                                @if (!string.IsNullOrEmpty(visit.LandingStock))
+                                {
+                                    <small class="d-block text-body-secondary">Stock @visit.LandingStock</small>
+                                }
                             </td>
                             <td class="text-wrap text-break">
                                 <span data-session-signal="@visit.Evidence">@(visit.Evidence == "none" ? "Direct / unknown" : visit.Evidence)</span>
