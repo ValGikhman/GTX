@@ -65,18 +65,25 @@
         return Array.from(groups.values()).sort((a, b) => a.order - b.order);
     }
 
-    function renderLegend(legend, groups, formatNumber, onSelect) {
+    function renderLegend(legend, groups, formatNumber, onSelect, dropdownToggle) {
         return groups.map(group => {
             const item = document.createElement('li');
             item.className = 'mw-100';
             const control = onSelect ? document.createElement('button') : item;
-            control.classList.add('inventory-dashboard-legend-item', 'mw-100');
+            if (dropdownToggle) {
+                control.classList.add('dropdown-item', 'd-flex', 'align-items-center', 'gap-2', 'rounded-2', 'small', 'text-wrap');
+            } else {
+                control.classList.add('inventory-dashboard-legend-item', 'mw-100');
+            }
             control.style.setProperty('--dashboard-location-color', group.color);
             if (onSelect) {
                 control.type = 'button';
                 control.setAttribute('aria-pressed', 'false');
                 control.setAttribute('aria-controls', 'session-acquisition-grid');
-                control.addEventListener('click', () => onSelect(group));
+                control.addEventListener('click', () => {
+                    onSelect(group);
+                    dropdownToggle?.focus();
+                });
                 item.appendChild(control);
             }
             const swatch = document.createElement('span');
@@ -87,6 +94,7 @@
             label.textContent = group.label;
             const count = document.createElement('strong');
             count.className = 'text-nowrap';
+            if (dropdownToggle) count.classList.add('ms-auto');
             count.textContent = formatNumber.format(group.count);
             control.append(swatch, label, count);
             legend.appendChild(item);
@@ -129,22 +137,26 @@
         };
     }
 
-    function bindChartLegend(legend, groups, formatNumber, filters, dimension, updateChart) {
-        const controls = renderLegend(legend, groups, formatNumber, filters ? group => filters.toggle(dimension, group) : null);
+    function bindChartLegend(legend, groups, formatNumber, filters, dimension, updateChart, dropdownToggle) {
+        const controls = renderLegend(legend, groups, formatNumber, filters ? group => filters.toggle(dimension, group) : null, dropdownToggle);
         if (!filters) return;
 
+        const selection = dropdownToggle?.querySelector('[data-session-country-selection]');
+        const defaultLabel = selection?.textContent;
+        const activeClass = dropdownToggle ? 'active' : 'is-active';
         filters.watch(dimension, {
             update(selectedKey) {
                 controls.forEach((button, index) => {
                     const active = groups[index].key === selectedKey;
-                    button.classList.toggle('is-active', active);
+                    button.classList.toggle(activeClass, active);
                     button.setAttribute('aria-pressed', String(active));
                 });
+                if (selection) selection.textContent = groups.find(group => group.key === selectedKey)?.label ?? defaultLabel;
                 updateChart(selectedKey);
             },
             focus(selectedKey) {
-                const index = groups.findIndex(group => group.key === selectedKey);
-                if (index >= 0) controls[index].focus();
+                const control = dropdownToggle ?? controls[groups.findIndex(group => group.key === selectedKey)];
+                control?.focus();
             }
         });
     }
@@ -182,6 +194,7 @@
         const canvas = card.querySelector('[data-session-facet-canvas]');
         const data = card.querySelector('[data-session-facet-data]');
         const legend = card.querySelector('[data-session-facet-legend]');
+        const dropdownToggle = card.querySelector('[data-bs-toggle="dropdown"]');
         if (!canvas || !data || !legend) return;
 
         const groups = JSON.parse(data.textContent).map(({ label, sessions }, index) => ({
@@ -195,7 +208,7 @@
                 chart.data.datasets[0].offset = sliceOffsets(groups, selectedKey);
                 chart.update('none');
             }
-        });
+        }, dropdownToggle);
         if (typeof window.Chart !== 'function') return;
 
         const dataset = { data: groups.map(group => group.count), backgroundColor: groups.map(group => group.color), borderWidth: 0 };
@@ -424,7 +437,7 @@
 
             const item = $grid.addGrid('getDataItem', this.closest('tr'));
             const row = document.getElementById(this.getAttribute('aria-controls'));
-            if (!item || !row) return;
+            if (!item || !item.eventId || !row) return;
 
             expanded = {
                 button: this,
@@ -445,21 +458,21 @@
     }
 
     function readGridRows(data) {
-        const fields = ['trafficCategory', 'date', 'source', 'landingPage', 'sessions'];
         return Array.from(data.rows, row => {
             const key = trafficChannels.has(row.dataset.trafficChannel) ? row.dataset.trafficChannel : 'other';
-            const item = {
-                detailId: 'session-acquisition-detail-' + row.dataset.eventId,
-                eventId: row.dataset.eventId,
-                sessionCount: Number(row.dataset.sessions),
+            const localDate = row.dataset.localDate;
+            const sessionCount = Number(row.dataset.sessions);
+            return {
+                detailId: 'session-acquisition-detail-' + localDate + '-' + key,
+                eventId: sessionCount > 0 ? row.dataset.eventId : null,
+                sessionCount,
+                localDate,
+                date: row.cells[0].textContent,
+                trafficCategory: row.cells[1].textContent,
+                sessions: row.cells[2].textContent,
                 trafficChannel: key,
                 trafficOrder: trafficChannels.get(key).order
             };
-            fields.forEach((field, cellIndex) => { item[field] = row.cells[cellIndex].textContent; });
-            item.landingPage = row.querySelector('[data-session-landing-path]').textContent;
-            const stock = row.dataset.landingStock;
-            item.landingPageLabel = stock ? 'Stock ' + stock + ' | ' + item.landingPage : item.landingPage;
-            return item;
         });
     }
 
@@ -470,10 +483,8 @@
         const columns = [
             { field: 'detailId', title: '', width: 38, sortable: false, resizable: false, reorderable: false,
                 cellClass: 'inventory-dashboard-expand-cell', template: '#session-acquisition-expand-template' },
+            { field: 'date', sortField: 'localDate', title: timeZone === 'UTC' ? 'Date (UTC)' : 'Date', width: 'clamp(4.375rem, 20vw, 6.25rem)' },
             { field: 'trafficCategory', sortField: 'trafficOrder', title: 'Category', width: 'clamp(3.5rem, 16vw, 5.5rem)' },
-            { field: 'date', title: timeZone === 'UTC' ? 'Date (UTC)' : 'Date', width: 'clamp(4.375rem, 20vw, 6.25rem)' },
-            { field: 'source', title: 'Source', width: 'clamp(3.125rem, 14vw, 5.5rem)', cellClass: 'text-wrap text-break' },
-            { field: 'landingPageLabel', sortField: 'landingPage', title: 'Landing page', width: 'clamp(4.25rem, 19vw, 9.5rem)', cellClass: 'text-wrap text-break' },
             { field: 'sessions', title: 'Sessions', width: 'clamp(3.5rem, 15vw, 4.75rem)', sortField: 'sessionCount', cellClass: 'text-end' }
         ];
         columns.forEach(column => {
@@ -492,9 +503,9 @@
             detailCellClass: 'p-0',
             rowClass: 'inventory-dashboard-main-row',
             tableClass: 'table align-middle mb-0',
-            pageSize: 25,
+            pageSize: 24, // Eight complete days when sorted by date.
             height: null,
-            defaultSort: [{ field: 'trafficCategory', dir: 'asc' }, { field: 'date', dir: 'desc' }],
+            defaultSort: [{ field: 'date', dir: 'desc' }, { field: 'trafficCategory', dir: 'asc' }],
             searchable: false,
             showSearch: false,
             filterable: false,
@@ -562,7 +573,7 @@
                     return;
                 }
 
-                const matches = rows.filter(row => row.trafficChannel === channel.key);
+                const matches = rows.filter(row => row.trafficChannel === channel.key && row.sessionCount > 0);
                 if (!hasMore || matches.reduce((sum, row) => sum + row.sessionCount, 0) === channel.count) {
                     apply(matches, false);
                     return;

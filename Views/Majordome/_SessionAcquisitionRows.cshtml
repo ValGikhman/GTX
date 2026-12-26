@@ -4,18 +4,10 @@
     @foreach (var row in Model.Rows)
     {
         var category = row.TrafficChannel == "google_ads" ? "Google Ads" : row.TrafficChannel == "meta" ? "Meta" : "Other";
-        <tr data-event-id="@row.ExampleEventId" data-sessions="@row.Sessions.ToString(CultureInfo.InvariantCulture)"
-            data-traffic-channel="@row.TrafficChannel" data-landing-stock="@row.LandingStock">
+        <tr data-event-id="@(row.Sessions > 0 ? row.ExampleEventId.ToString() : null)" data-local-date="@row.LocalDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)"
+            data-sessions="@row.Sessions.ToString(CultureInfo.InvariantCulture)" data-traffic-channel="@row.TrafficChannel">
+            <td class="text-nowrap">@row.LocalDate.ToString("MM/dd/yyyy", CultureInfo.InvariantCulture)</td>
             <td class="text-nowrap">@category</td>
-            <td class="text-nowrap">@row.LocalDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</td>
-            <td class="text-break">@(row.Source == "(direct)" ? "Direct / unknown" : row.Source)</td>
-            <td class="text-break">
-                <span data-session-landing-path>@row.LandingPath</span>
-                @if (!string.IsNullOrEmpty(row.LandingStock))
-                {
-                    <small class="d-block text-body-secondary">Stock @row.LandingStock</small>
-                }
-            </td>
             <td class="text-end text-nowrap">@row.Sessions.ToString("N0")</td>
         </tr>
     }
