@@ -126,7 +126,7 @@
             })
             .fail(function () {
                 $("#messageBody").html('<div class="staff-contact-error"><i class="bi bi-exclamation-circle" aria-hidden="true"></i><strong>We could not load the form.</strong><span></span></div>')
-                    .find(".staff-contact-error span").text("Please try again or call us at " + @Html.Raw(System.Web.HttpUtility.JavaScriptStringEncode(siteProfile.Phone, true)) + ".");
+                    .find(".staff-contact-error span").text("Please try again or call us at " + $("#telephone").text() + ".");
             })
             .always(function () {
                 $button.removeClass("is-loading").prop("disabled", false);
