@@ -1280,6 +1280,56 @@
 
         })();
     </script>
+    @if (!isSiteRoleSignedIn)
+    {
+        <!-- phone insertion script begins -->
+        <script defer src="https://reports.hibu.com/analytics/js/ybDynamicPhoneInsertion.js"></script>
+        <script>
+            document.addEventListener("DOMContentLoaded", function () {
+                if (typeof window.ybFun_ReplaceText !== "function") return;
+
+                window.ybFindPhNums = ["15134892886", "", "", "", "15134892886", "15134892886", "15134892886"];
+                window.ybReplacePhNums = ["15132165312", "", "", "", "15132160662", "15132161574", "15132161831"];
+                window.ybFindPhNumsNoIndx = ["15134892886"];
+                window.ybReplacePhNumsNoIndx = ["15132165967"];
+
+                // Keep Hibu's campaign selection and update only the dealer's existing call links in place.
+                window.ybFun_CustomFindAndReplace = function (dealerNumber, trackingNumber) {
+                    if (!/^1\d{10}$/.test(dealerNumber) || !/^1\d{10}$/.test(trackingNumber)) return;
+
+                    function replacePhoneDigits(value) {
+                        var digits = value.replace(/\D/g, "");
+                        if (digits !== dealerNumber && digits !== dealerNumber.slice(1)) return value;
+
+                        var index = trackingNumber.length - digits.length;
+                        return value.replace(/\d/g, function () { return trackingNumber.charAt(index++); });
+                    }
+
+                    document.querySelectorAll('a[href="tel:+' + dealerNumber + '"]').forEach(function (link) {
+                        link.setAttribute("href", "tel:+" + trackingNumber);
+                        if (link.hasAttribute("aria-label")) {
+                            link.setAttribute("aria-label", replacePhoneDigits(link.getAttribute("aria-label")));
+                        }
+
+                        var textNodes = document.createTreeWalker(link, NodeFilter.SHOW_TEXT);
+                        while (textNodes.nextNode()) {
+                            var text = textNodes.currentNode;
+                            text.nodeValue = replacePhoneDigits(text.nodeValue);
+                        }
+                    });
+                };
+
+                document.addEventListener("YextPhoneChangeEvent", function (event) {
+                    event.preventDefault();
+                    window.ybFun_ReplaceText();
+                });
+                window.addEventListener("load", function () {
+                    window.setTimeout(window.ybFun_ReplaceText, 500);
+                });
+            });
+        </script>
+        <!-- phone insertion script ends -->
+    }
 </body>
 </html>
 
